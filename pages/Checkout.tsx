@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Send, MapPin } from 'lucide-react';
+import { Send, MapPin, CheckCircle2, ExternalLink } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { CURRENCY_SYMBOL, WHATSAPP_NUMBER } from '../constants';
@@ -13,6 +13,11 @@ const Checkout: React.FC = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState<StoreSettings | null>(null);
+  const [orderConfirmation, setOrderConfirmation] = useState<{
+    orderId: string;
+    whatsappUrl: string;
+    total: number;
+  } | null>(null);
   
   const [couponCodeInput, setCouponCodeInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
@@ -23,7 +28,8 @@ const Checkout: React.FC = () => {
     name: '',
     phone: '',
     address: '',
-    city: ''
+    city: '',
+    postalCode: ''
   });
 
   // Pre-fill data if user is logged in
@@ -84,7 +90,57 @@ const Checkout: React.FC = () => {
   };
 
   const discountAmount = getDiscountAmount();
-  const finalTotal = cartTotal - discountAmount;
+  const finalTotal = Math.max(0, Math.round(cartTotal - discountAmount));
+
+  if (orderConfirmation) {
+    return (
+      <div className="pt-32 pb-20 px-6 max-w-xl mx-auto min-h-screen flex items-center justify-center">
+        <div className="glass-panel p-8 md:p-10 rounded-3xl text-center space-y-6 w-full animate-fade-in-up">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-green-500/15 border border-green-500/30 flex items-center justify-center text-green-500">
+            <CheckCircle2 size={36} />
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Order Placed</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              Reference ID: <span className="font-mono font-semibold text-purple-500">{orderConfirmation.orderId}</span>
+            </p>
+            <p className="text-lg font-bold text-gray-900 dark:text-white mt-3">
+              Total: {CURRENCY_SYMBOL} {orderConfirmation.total.toLocaleString()}
+            </p>
+          </div>
+          <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+            Tap below to send your order details directly to our WhatsApp team to confirm delivery.
+          </p>
+          <a
+            href={orderConfirmation.whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-4 bg-[#25D366] text-white rounded-xl font-bold text-base shadow-lg hover:shadow-green-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
+          >
+            <Send size={18} /> Confirm via WhatsApp <ExternalLink size={16} />
+          </a>
+          <div className="flex gap-3 pt-2">
+            {user && (
+              <button
+                type="button"
+                onClick={() => navigate('/profile')}
+                className="flex-1 py-3 rounded-xl border border-gray-200 dark:border-white/10 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-white/10 transition-colors"
+              >
+                View My Orders
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate('/shop')}
+              className="flex-1 py-3 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold hover:opacity-90 transition-opacity"
+            >
+              Continue Shopping
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (cart.length === 0) {
     return (
@@ -103,7 +159,9 @@ const Checkout: React.FC = () => {
     e.preventDefault();
     setLoading(true);
 
-    const fullAddress = `${formData.address}, ${formData.city}`;
+    const fullAddress = [formData.address.trim(), formData.city.trim(), formData.postalCode.trim()]
+      .filter(Boolean)
+      .join(', ');
 
     // 1. Create Order in Backend (LocalStorage / Firestore)
     let createdOrder = null;
@@ -150,36 +208,37 @@ const Checkout: React.FC = () => {
       if (item.selectedMaterial) variantSpecs.push(`Mat: ${item.selectedMaterial}`);
       const variantStr = variantSpecs.length > 0 ? ` (${variantSpecs.join(', ')})` : '';
       const unitPrice = item.price_retail * (1 - (item.discount || 0) / 100);
-      return `• ${item.title}${variantStr} (x${item.qty}) - ${CURRENCY_SYMBOL} ${(unitPrice * item.qty).toLocaleString()}`;
+      return `• ${item.title}${variantStr} (x${item.qty}) - ${CURRENCY_SYMBOL} ${Math.round(unitPrice * item.qty).toLocaleString()}`;
     }).join('%0a');
     
     let couponMessagePart = '';
     if (appliedCoupon) {
-      couponMessagePart = `*Subtotal:* ${CURRENCY_SYMBOL} ${cartTotal.toLocaleString()}%0a` +
-        `*Coupon Code:* ${appliedCoupon.code} (-${CURRENCY_SYMBOL} ${discountAmount.toLocaleString()})%0a`;
+      couponMessagePart = `*Subtotal:* ${CURRENCY_SYMBOL} ${Math.round(cartTotal).toLocaleString()}%0a` +
+        `*Coupon Code:* ${appliedCoupon.code} (-${CURRENCY_SYMBOL} ${Math.round(discountAmount).toLocaleString()})%0a`;
     }
 
+    const orderRefLine = createdOrder?.id ? `*Order ID:* ${createdOrder.id}%0a` : '';
     const message = `*New Order Request* 🛍️%0a%0a` +
-      `*Customer:* ${formData.name}%0a` +
-      `*Phone:* ${formData.phone}%0a` +
-      `*Address:* ${fullAddress}%0a%0a` +
+      orderRefLine +
+      `*Customer:* ${encodeURIComponent(formData.name.trim())}%0a` +
+      `*Phone:* ${encodeURIComponent(formData.phone.trim())}%0a` +
+      `*Address:* ${encodeURIComponent(fullAddress)}%0a%0a` +
       `*Items:*%0a${itemsList}%0a%0a` +
       couponMessagePart +
       `*Total:* ${CURRENCY_SYMBOL} ${finalTotal.toLocaleString()}`;
 
-    // 3. Clear Cart & Redirect
+    const targetWhatsapp = settings?.whatsappNumber || WHATSAPP_NUMBER;
+    const whatsappUrl = `https://wa.me/${targetWhatsapp}?text=${message}`;
+
+    // 3. Clear Cart & show confirmation screen (plus attempt opening WhatsApp)
     clearCart();
     setLoading(false);
-    
-    const targetWhatsapp = settings?.whatsappNumber || WHATSAPP_NUMBER;
-    setTimeout(() => {
-      window.open(`https://wa.me/${targetWhatsapp}?text=${message}`, '_blank');
-      if (user) {
-        navigate('/profile');
-      } else {
-        navigate('/');
-      }
-    }, 500);
+    setOrderConfirmation({
+      orderId: createdOrder?.id || 'WHATSAPP-ORDER',
+      whatsappUrl,
+      total: finalTotal,
+    });
+    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -340,6 +399,9 @@ const Checkout: React.FC = () => {
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Postal Code</label>
                 <input 
+                  name="postalCode"
+                  value={formData.postalCode}
+                  onChange={handleInputChange}
                   type="text" 
                   className="w-full px-4 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white dark:border-gray-600 border border-gray-200 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
                   placeholder="10000"

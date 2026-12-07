@@ -2,7 +2,10 @@ import { Product } from './types';
 
 export const APP_NAME = "WR Smile & Supplies";
 export const CURRENCY_SYMBOL = "LKR";
-export const WHATSAPP_NUMBER = "947649500844"; 
+export const WHATSAPP_NUMBER = "94719336848";
+export const CONTACT_EMAIL = "smileandsupplies@outlook.com";
+export const CONTACT_PHONES = ["+94 71 933 6848", "+94 77 933 6848"];
+export const STORE_ADDRESS = "411/7 Kandy Road, Mollipothana, Kanthale";
 
 // FIX: Google Drive links don't work for websites. Using a generated logo that matches the theme.
 export const LOGO_URL = "https://ui-avatars.com/api/?name=WR+Smile&background=7c3aed&color=fff&size=128&bold=true";
@@ -93,7 +96,7 @@ export const MOCK_PRODUCTS: Product[] = [
   },
   {
     id: "7",
-    title: "Chef Chef Stainless Steel Knife Set",
+    title: "Chef's Stainless Steel Knife Set",
     slug: "chef-chef-knife-set",
     description: "Professional high-carbon forged stainless steel kitchen knives. Includes 8-inch chef's knife, utility knife, paring knife, and a solid magnetic block organizer.",
     price_retail: 9500,

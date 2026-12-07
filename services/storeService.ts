@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { Product, Order, StoreSettings, Coupon } from '../types';
-import { MOCK_PRODUCTS } from '../constants';
+import { MOCK_PRODUCTS, WHATSAPP_NUMBER } from '../constants';
 
 enum OperationType {
   CREATE = 'create',
@@ -253,17 +253,31 @@ class StoreService {
   }
 
   async createOrder(order: Omit<Order, 'id' | 'createdAt'>): Promise<Order> {
+    const cleanOrder: Omit<Order, 'id' | 'createdAt'> = {
+      items: order.items,
+      total: Math.round(order.total),
+      customerName: order.customerName.trim(),
+      customerPhone: order.customerPhone.trim(),
+      shippingAddress: order.shippingAddress.trim(),
+      status: order.status,
+      ...(order.userEmail ? { userEmail: order.userEmail } : {}),
+      ...(order.couponCode ? { couponCode: order.couponCode } : {}),
+      ...(typeof order.couponDiscount === 'number' && order.couponDiscount > 0
+        ? { couponDiscount: Math.round(order.couponDiscount) }
+        : {}),
+    };
+
     const localId = 'order_' + Math.random().toString(36).substring(2, 9).toUpperCase();
     const mockOrder: Order = {
       id: localId,
-      ...order,
+      ...cleanOrder,
       createdAt: new Date().toISOString()
     };
 
     try {
       const addPromise = (async () => {
         const newOrderData = {
-          ...order,
+          ...cleanOrder,
           createdAt: new Date().toISOString()
         };
         const docRef = await addDoc(collection(db, 'orders'), newOrderData);
@@ -368,7 +382,7 @@ class StoreService {
   // Store & Webhook Settings
   async getSettings(): Promise<StoreSettings> {
     const defaultSettings: StoreSettings = {
-      whatsappNumber: "947649500844",
+      whatsappNumber: WHATSAPP_NUMBER,
       whatsappWebhookEnabled: false,
       whatsappWebhookUrl: ""
     };
@@ -380,7 +394,7 @@ class StoreService {
         if (docSnap.exists()) {
           const data = docSnap.data();
           return {
-            whatsappNumber: data.whatsappNumber || "947649500844",
+            whatsappNumber: data.whatsappNumber || WHATSAPP_NUMBER,
             whatsappWebhookEnabled: data.whatsappWebhookEnabled ?? false,
             whatsappWebhookUrl: data.whatsappWebhookUrl || "",
           };

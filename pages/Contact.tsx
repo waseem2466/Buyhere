@@ -1,8 +1,29 @@
-import React from 'react';
-import { Mail, Phone, MapPin, Send } from 'lucide-react';
-import { MAP_EMBED_URL, APP_NAME } from '../constants';
+import React, { useState } from 'react';
+import { Mail, Phone, MapPin, Send, CheckCircle2 } from 'lucide-react';
+import { MAP_EMBED_URL, APP_NAME, CONTACT_EMAIL, CONTACT_PHONES, STORE_ADDRESS, WHATSAPP_NUMBER } from '../constants';
 
 const Contact: React.FC = () => {
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    subject: '',
+    message: '',
+  });
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text =
+      `*Store Inquiry - ${APP_NAME}*%0a%0a` +
+      `*Name:* ${encodeURIComponent(formData.name.trim())}%0a` +
+      `*Email:* ${encodeURIComponent(formData.email.trim())}%0a` +
+      `*Subject:* ${encodeURIComponent(formData.subject.trim())}%0a%0a` +
+      `*Message:*%0a${encodeURIComponent(formData.message.trim())}`;
+
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${text}`, '_blank', 'noopener,noreferrer');
+    setSubmitted(true);
+  };
+
   return (
     <div className="pt-32 pb-20 px-6 max-w-7xl mx-auto min-h-screen">
       <div className="text-center mb-16 animate-fade-in-up">
@@ -16,12 +37,32 @@ const Contact: React.FC = () => {
         {/* Contact Form */}
         <div className="glass-panel p-8 rounded-3xl h-fit animate-slide-in-right">
           <h2 className="text-2xl font-bold text-gray-800 dark:text-white mb-6">Send us a Message</h2>
-          <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
+          {submitted && (
+            <div className="mb-6 p-4 rounded-2xl bg-green-500/10 border border-green-500/30 text-green-700 dark:text-green-300 text-sm flex items-start gap-3">
+              <CheckCircle2 className="shrink-0 mt-0.5" size={18} />
+              <div>
+                <p className="font-semibold">WhatsApp chat opened with your inquiry.</p>
+                <p className="text-xs opacity-80 mt-1">
+                  Prefer email?{' '}
+                  <a
+                    href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(formData.subject || `${APP_NAME} Inquiry`)}&body=${encodeURIComponent(formData.message)}`}
+                    className="underline font-semibold"
+                  >
+                    Send directly to {CONTACT_EMAIL}
+                  </a>
+                </p>
+              </div>
+            </div>
+          )}
+          <form className="space-y-6" onSubmit={handleSubmit}>
             <div className="grid md:grid-cols-2 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Name</label>
                 <input 
+                  required
                   type="text" 
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   className="w-full px-4 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white dark:border-gray-600 border border-gray-200 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
                   placeholder="Your Name"
                 />
@@ -29,7 +70,10 @@ const Contact: React.FC = () => {
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Email</label>
                 <input 
+                  required
                   type="email" 
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   className="w-full px-4 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white dark:border-gray-600 border border-gray-200 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
                   placeholder="hello@example.com"
                 />
@@ -38,7 +82,10 @@ const Contact: React.FC = () => {
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Subject</label>
               <input 
+                required
                 type="text" 
+                value={formData.subject}
+                onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                 className="w-full px-4 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white dark:border-gray-600 border border-gray-200 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
                 placeholder="How can we help?"
               />
@@ -46,13 +93,16 @@ const Contact: React.FC = () => {
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Message</label>
               <textarea 
+                required
                 rows={4}
+                value={formData.message}
+                onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                 className="w-full px-4 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white dark:border-gray-600 border border-gray-200 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
                 placeholder="Write your message here..."
               />
             </div>
-            <button className="w-full py-4 bg-gray-900 dark:bg-white dark:text-gray-900 text-white rounded-xl font-bold shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex items-center justify-center gap-2">
-              <Send size={18} /> Send Message
+            <button type="submit" className="w-full py-4 bg-gray-900 dark:bg-white dark:text-gray-900 text-white rounded-xl font-bold shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex items-center justify-center gap-2">
+              <Send size={18} /> Send via WhatsApp
             </button>
           </form>
         </div>
@@ -65,15 +115,27 @@ const Contact: React.FC = () => {
                 <Phone size={24} />
               </div>
               <h3 className="font-bold text-gray-800 dark:text-gray-100">Phone</h3>
-              <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">+94 71 933 6848</p>
-              <p className="text-gray-500 dark:text-gray-400 text-sm">077 933 6848</p>
+              {CONTACT_PHONES.map((phone) => (
+                <a
+                  key={phone}
+                  href={`tel:${phone.replace(/\s+/g, '')}`}
+                  className="text-gray-500 dark:text-gray-400 text-sm mt-1 hover:text-purple-600 dark:hover:text-purple-400 transition-colors"
+                >
+                  {phone}
+                </a>
+              ))}
             </div>
             <div className="glass-card p-6 rounded-2xl flex flex-col items-center text-center hover:bg-white/60 dark:hover:bg-white/5 transition-colors">
               <div className="w-12 h-12 rounded-full bg-pink-100 dark:bg-pink-900/50 flex items-center justify-center text-pink-600 dark:text-pink-300 mb-4">
                 <Mail size={24} />
               </div>
               <h3 className="font-bold text-gray-800 dark:text-gray-100">Email</h3>
-              <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">smileandsupplies@outlook.com</p>
+              <a
+                href={`mailto:${CONTACT_EMAIL}`}
+                className="text-gray-500 dark:text-gray-400 text-sm mt-1 hover:text-purple-600 dark:hover:text-purple-400 transition-colors break-all"
+              >
+                {CONTACT_EMAIL}
+              </a>
             </div>
           </div>
 
@@ -92,7 +154,7 @@ const Contact: React.FC = () => {
               <MapPin className="text-red-500 shrink-0 mt-1" size={20} />
               <div>
                 <h4 className="font-bold text-gray-900 dark:text-white">{APP_NAME} HQ</h4>
-                <p className="text-sm text-gray-600 dark:text-gray-300">411/7 Kandy Road, Mollipothana, Kanthale</p>
+                <p className="text-sm text-gray-600 dark:text-gray-300">{STORE_ADDRESS}</p>
               </div>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Phone, Mail, Instagram, Facebook, Twitter } from 'lucide-react';
-import { APP_NAME } from '../constants';
+import { MapPin, Phone, Mail, MessageCircle } from 'lucide-react';
+import { APP_NAME, CONTACT_EMAIL, CONTACT_PHONES, STORE_ADDRESS, WHATSAPP_NUMBER } from '../constants';
 
 const Footer: React.FC = () => {
   return (
@@ -19,15 +19,20 @@ const Footer: React.FC = () => {
             <p className="text-gray-600 dark:text-gray-400 mb-6 max-w-xs leading-relaxed">
               Your premium destination for luxury fashion, footwear, handbags, household electricals, baby essentials, and everyday lifestyle collections.
             </p>
-            <div className="flex gap-4">
-              <a href="#" className="p-2 rounded-lg bg-white/50 dark:bg-white/10 hover:bg-purple-100 dark:hover:bg-purple-900/30 text-gray-600 dark:text-gray-300 hover:text-purple-600 transition-colors">
-                <Instagram size={20} />
+            <div className="flex flex-wrap gap-3">
+              <a
+                href={`https://wa.me/${WHATSAPP_NUMBER}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/50 dark:bg-white/10 hover:bg-green-100 dark:hover:bg-green-900/30 text-gray-700 dark:text-gray-200 hover:text-green-600 dark:hover:text-green-400 transition-colors text-xs font-semibold"
+              >
+                <MessageCircle size={16} /> WhatsApp
               </a>
-              <a href="#" className="p-2 rounded-lg bg-white/50 dark:bg-white/10 hover:bg-blue-100 dark:hover:bg-blue-900/30 text-gray-600 dark:text-gray-300 hover:text-blue-600 transition-colors">
-                <Facebook size={20} />
-              </a>
-              <a href="#" className="p-2 rounded-lg bg-white/50 dark:bg-white/10 hover:bg-sky-100 dark:hover:bg-sky-900/30 text-gray-600 dark:text-gray-300 hover:text-sky-600 transition-colors">
-                <Twitter size={20} />
+              <a
+                href={`mailto:${CONTACT_EMAIL}`}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/50 dark:bg-white/10 hover:bg-purple-100 dark:hover:bg-purple-900/30 text-gray-700 dark:text-gray-200 hover:text-purple-600 dark:hover:text-purple-400 transition-colors text-xs font-semibold"
+              >
+                <Mail size={16} /> Email Us
               </a>
             </div>
           </div>
@@ -47,15 +52,23 @@ const Footer: React.FC = () => {
             <ul className="space-y-4">
               <li className="flex items-start gap-3 text-gray-600 dark:text-gray-400">
                 <MapPin size={20} className="text-purple-600 shrink-0 mt-0.5" />
-                <span>411/7 Kandy Road,<br/>Mollipothana, Kanthale</span>
+                <span>{STORE_ADDRESS}</span>
               </li>
-              <li className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
-                <Phone size={20} className="text-purple-600 shrink-0" />
-                <span>+94 71 933 6848</span>
+              <li className="flex items-start gap-3 text-gray-600 dark:text-gray-400">
+                <Phone size={20} className="text-purple-600 shrink-0 mt-0.5" />
+                <div className="flex flex-col">
+                  {CONTACT_PHONES.map((phone) => (
+                    <a key={phone} href={`tel:${phone.replace(/\s+/g, '')}`} className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors">
+                      {phone}
+                    </a>
+                  ))}
+                </div>
               </li>
               <li className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
                 <Mail size={20} className="text-purple-600 shrink-0" />
-                <span>info@wrsmile.com</span>
+                <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors break-all">
+                  {CONTACT_EMAIL}
+                </a>
               </li>
             </ul>
           </div>

@@ -43,19 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, pass: string): Promise<User> => {
     setLoading(true);
     try {
-      let loggedUser: User;
-      try {
-        loggedUser = await authService.login(email, pass);
-      } catch (fbError) {
-        console.warn("Firebase Auth login failed, running simulated fallback...", fbError);
-        // Simulated fallback based on USER INTENT
-        loggedUser = {
-          uid: 'simulated-uid-' + Math.random().toString(36).substring(2, 9),
-          name: email.substring(0, email.indexOf('@')) || 'Simulated User',
-          email,
-          role: (email.includes('admin') || email.toLowerCase() === 'waseemkhan2466@gmail.com') ? 'admin' : 'customer',
-        };
-      }
+      const loggedUser = await authService.login(email, pass);
       setUser(loggedUser);
       localStorage.setItem('wr_user', JSON.stringify(loggedUser));
       return loggedUser;
@@ -91,18 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = async (name: string, email: string, pass: string): Promise<User> => {
     setLoading(true);
     try {
-      let loggedUser: User;
-      try {
-        loggedUser = await authService.register(name, email, pass);
-      } catch (fbError) {
-        console.warn("Firebase Auth register failed, running simulated fallback...", fbError);
-        loggedUser = {
-          uid: 'simulated-uid-' + Math.random().toString(36).substring(2, 9),
-          name,
-          email,
-          role: (email.includes('admin') || email.toLowerCase() === 'waseemkhan2466@gmail.com') ? 'admin' : 'customer',
-        };
-      }
+      const loggedUser = await authService.register(name, email, pass);
       setUser(loggedUser);
       localStorage.setItem('wr_user', JSON.stringify(loggedUser));
       return loggedUser;

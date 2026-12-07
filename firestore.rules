@@ -97,6 +97,12 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Store Settings collection rule permissions (e.g. settings/whatsapp)
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // User Profile collection rule permissions
     match /users/{userId} {
       allow read: if isAdmin() || (isSignedIn() && userId == request.auth.uid);

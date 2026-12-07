@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { HashRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { CartProvider } from './context/CartContext';
@@ -9,14 +9,15 @@ import CartSidebar from './components/CartSidebar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
 import Shop from './pages/Shop';
-import ProductDetails from './pages/ProductDetails';
-import Checkout from './pages/Checkout';
-import Admin from './pages/Admin';
-import AdminDashboard from './pages/AdminDashboard';
-import Contact from './pages/Contact';
-import Login from './pages/Login';
-import Profile from './pages/Profile';
-import Privacy from './pages/Privacy';
+
+const ProductDetails = lazy(() => import('./pages/ProductDetails'));
+const Checkout = lazy(() => import('./pages/Checkout'));
+const Admin = lazy(() => import('./pages/Admin'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const Contact = lazy(() => import('./pages/Contact'));
+const Login = lazy(() => import('./pages/Login'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Privacy = lazy(() => import('./pages/Privacy'));
 
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
@@ -77,22 +78,30 @@ const App: React.FC = () => {
               <CartSidebar />
               
               <main className="flex-grow pt-20">
-                <AnimatePresence mode="wait">
-                  <Routes>
-                    <Route path="/" element={<Home />} />
-                    <Route path="/shop" element={<Shop />} />
-                    {/* Support both routing styles so existing links / product details work seamless */}
-                    <Route path="/product/:slug" element={<ProductDetails />} />
-                    <Route path="/shop/:slug" element={<ProductDetails />} />
-                    <Route path="/checkout" element={<Checkout />} />
-                    <Route path="/admin" element={<Admin />} />
-                    <Route path="/admin-dashboard" element={<AdminDashboard />} />
-                    <Route path="/contact" element={<Contact />} />
-                    <Route path="/login" element={<Login />} />
-                    <Route path="/profile" element={<Profile />} />
-                    <Route path="/privacy" element={<Privacy />} />
-                  </Routes>
-                </AnimatePresence>
+                <Suspense
+                  fallback={
+                    <div className="min-h-[60vh] flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-full border-4 border-violet-200 dark:border-violet-900 border-t-violet-600 animate-spin" />
+                    </div>
+                  }
+                >
+                  <AnimatePresence mode="wait">
+                    <Routes>
+                      <Route path="/" element={<Home />} />
+                      <Route path="/shop" element={<Shop />} />
+                      {/* Support both routing styles so existing links / product details work seamless */}
+                      <Route path="/product/:slug" element={<ProductDetails />} />
+                      <Route path="/shop/:slug" element={<ProductDetails />} />
+                      <Route path="/checkout" element={<Checkout />} />
+                      <Route path="/admin" element={<Admin />} />
+                      <Route path="/admin-dashboard" element={<AdminDashboard />} />
+                      <Route path="/contact" element={<Contact />} />
+                      <Route path="/login" element={<Login />} />
+                      <Route path="/profile" element={<Profile />} />
+                      <Route path="/privacy" element={<Privacy />} />
+                    </Routes>
+                  </AnimatePresence>
+                </Suspense>
               </main>
 
               <Footer />

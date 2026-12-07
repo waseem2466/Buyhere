@@ -856,11 +856,11 @@ const Admin: React.FC = () => {
                     required
                     value={settingsForm.whatsappNumber}
                     onChange={(e) => setSettingsForm({ ...settingsForm, whatsappNumber: e.target.value.replace(/[^0-9]/g, '') })}
-                    placeholder="947649500844"
+                    placeholder="94719336848"
                     className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 focus:ring-2 focus:ring-purple-500 outline-none text-sm dark:text-white"
                   />
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1.5">
-                    Provide the destination phone number in fully formatted international syntax with no plus signs, dashes or spacing (e.g., <code>947649500844</code>).
+                    Provide the destination phone number in fully formatted international syntax with no plus signs, dashes or spacing (e.g., <code>94719336848</code>).
                   </p>
                 </div>
               </div>

@@ -19,17 +19,26 @@ const Shop: React.FC = () => {
 
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [showOnlyOffers, setShowOnlyOffers] = useState<boolean>(false);
+  const [sortBy, setSortBy] = useState<'featured' | 'newest' | 'price-asc' | 'price-desc'>('featured');
 
   useEffect(() => {
     setSelectedCategory(queryCategory);
   }, [queryCategory]);
 
-  const [priceRange, setPriceRange] = useState<number>(500000); // Max price default
+  const maxCatalogPrice = useMemo(() => {
+    if (products.length === 0) return 50000;
+    const highest = Math.max(...products.map(p => p.price_retail));
+    return Math.max(10000, Math.ceil(highest / 5000) * 5000);
+  }, [products]);
+
+  const [priceRange, setPriceRange] = useState<number>(50000);
 
   useEffect(() => {
     storeService.getProducts()
       .then(data => {
         setProducts(data);
+        const highest = data.length > 0 ? Math.max(...data.map(p => p.price_retail)) : 50000;
+        setPriceRange(Math.max(10000, Math.ceil(highest / 5000) * 5000));
         setLoading(false);
       })
       .catch(err => {
@@ -39,14 +48,23 @@ const Shop: React.FC = () => {
   }, []);
 
   const filteredProducts = useMemo(() => {
-    return products.filter(product => {
+    const filtered = products.filter(product => {
       const matchesSearch = product.title.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
       const matchesPrice = product.price_retail <= priceRange;
       const matchesOffers = !showOnlyOffers || (product.discount && product.discount > 0);
       return matchesSearch && matchesCategory && matchesPrice && matchesOffers;
     });
-  }, [products, searchQuery, selectedCategory, priceRange, showOnlyOffers]);
+
+    return [...filtered].sort((a, b) => {
+      const priceA = a.price_retail * (1 - (a.discount || 0) / 100);
+      const priceB = b.price_retail * (1 - (b.discount || 0) / 100);
+      if (sortBy === 'price-asc') return priceA - priceB;
+      if (sortBy === 'price-desc') return priceB - priceA;
+      if (sortBy === 'newest') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      return Number(b.featured) - Number(a.featured);
+    });
+  }, [products, searchQuery, selectedCategory, priceRange, showOnlyOffers, sortBy]);
 
   return (
     <div className="pt-28 pb-20 px-6 max-w-7xl mx-auto min-h-screen">
@@ -96,8 +114,8 @@ const Shop: React.FC = () => {
               <input 
                 type="range" 
                 min="0" 
-                max="500000" 
-                step="5000"
+                max={maxCatalogPrice} 
+                step="1000"
                 value={priceRange}
                 onChange={(e) => setPriceRange(Number(e.target.value))}
                 className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-600"
@@ -111,7 +129,7 @@ const Shop: React.FC = () => {
           {/* Special Offers Promotional Filter Toggle */}
           <div className="glass-card p-6 rounded-2xl flex items-center justify-between gap-3">
             <div>
-              <h3 className="font-bold text-gray-800 dark:text-gray-100 text-sm flex items-center gap-1.5 text-purple-600 dark:text-purple-400">
+              <h3 className="font-bold text-sm flex items-center gap-1.5 text-purple-600 dark:text-purple-400">
                 ⚡ Special Offers
               </h3>
               <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1">Discounted and sale items</p>
@@ -123,27 +141,41 @@ const Shop: React.FC = () => {
                 checked={showOnlyOffers}
                 onChange={(e) => setShowOnlyOffers(e.target.checked)}
               />
-              <div className="w-10 h-5.5 bg-zinc-250 dark:bg-zinc-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-[18px] after:w-[18px] after:transition-all peer-checked:bg-purple-600"></div>
+              <div className="w-10 h-[22px] bg-zinc-200 dark:bg-zinc-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-[18px] after:w-[18px] after:transition-all peer-checked:bg-purple-600"></div>
             </label>
           </div>
         </aside>
 
         {/* Product Grid */}
         <div className="flex-1">
-          <div className="mb-6 flex items-center justify-between">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">
               {selectedCategory} <span className="text-gray-400 font-normal text-lg">({filteredProducts.length} items)</span>
             </h1>
-            
-            {/* Active Filters Tags */}
-            {(selectedCategory !== 'All' || searchQuery || showOnlyOffers || priceRange < 500000) && (
-              <button 
-                onClick={() => { setSelectedCategory('All'); setSearchQuery(''); setShowOnlyOffers(false); setPriceRange(500000); }}
-                className="text-sm text-red-500 hover:text-red-700 dark:hover:text-red-400 flex items-center gap-1 font-bold"
+
+            <div className="flex items-center gap-3">
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'featured' | 'newest' | 'price-asc' | 'price-desc')}
+                aria-label="Sort products"
+                className="px-3.5 py-2 rounded-xl bg-white/60 dark:bg-white/10 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-white/10 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-500"
               >
-                Clear Filters <X size={14} />
-              </button>
-            )}
+                <option value="featured" className="bg-white dark:bg-slate-900">Sort: Featured</option>
+                <option value="newest" className="bg-white dark:bg-slate-900">Sort: Newest</option>
+                <option value="price-asc" className="bg-white dark:bg-slate-900">Price: Low to High</option>
+                <option value="price-desc" className="bg-white dark:bg-slate-900">Price: High to Low</option>
+              </select>
+
+              {/* Active Filters Tags */}
+              {(selectedCategory !== 'All' || searchQuery || showOnlyOffers || priceRange < maxCatalogPrice) && (
+                <button 
+                  onClick={() => { setSelectedCategory('All'); setSearchQuery(''); setShowOnlyOffers(false); setPriceRange(maxCatalogPrice); setSortBy('featured'); }}
+                  className="text-sm text-red-500 hover:text-red-700 dark:hover:text-red-400 flex items-center gap-1 font-bold"
+                >
+                  Clear Filters <X size={14} />
+                </button>
+              )}
+            </div>
           </div>
 
           {loading ? (
