@@ -6,6 +6,8 @@ export const WHATSAPP_NUMBER = "94719336848";
 export const CONTACT_EMAIL = "smileandsupplies@outlook.com";
 export const CONTACT_PHONES = ["+94 71 933 6848", "+94 77 933 6848"];
 export const STORE_ADDRESS = "411/7 Kandy Road, Mollipothana, Kanthale";
+export const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID || "";
+export const DEFAULT_LKR_PER_USD = Number(import.meta.env.VITE_LKR_PER_USD) || 300;
 
 // FIX: Google Drive links don't work for websites. Using a generated logo that matches the theme.
 export const LOGO_URL = "https://ui-avatars.com/api/?name=WR+Smile&background=7c3aed&color=fff&size=128&bold=true";

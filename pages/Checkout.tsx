@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Send, MapPin, CheckCircle2, ExternalLink } from 'lucide-react';
+import { Send, MapPin, CheckCircle2, ExternalLink, CreditCard, Banknote, AlertCircle } from 'lucide-react';
+import { PayPalScriptProvider, PayPalButtons } from '@paypal/react-paypal-js';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { CURRENCY_SYMBOL, WHATSAPP_NUMBER } from '../constants';
+import { CURRENCY_SYMBOL, WHATSAPP_NUMBER, PAYPAL_CLIENT_ID, DEFAULT_LKR_PER_USD } from '../constants';
 import { storeService } from '../services/storeService';
 import { StoreSettings, Coupon } from '../types';
 
@@ -13,10 +14,15 @@ const Checkout: React.FC = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState<StoreSettings | null>(null);
+  const [paymentMode, setPaymentMode] = useState<'cod' | 'paypal'>('cod');
+  const [paypalError, setPaypalError] = useState('');
   const [orderConfirmation, setOrderConfirmation] = useState<{
     orderId: string;
     whatsappUrl: string;
     total: number;
+    paymentMethod: 'cod' | 'paypal';
+    paypalCaptureId?: string;
+    amountUsd?: string;
   } | null>(null);
   
   const [couponCodeInput, setCouponCodeInput] = useState('');
@@ -106,6 +112,28 @@ const Checkout: React.FC = () => {
 
   const discountAmount = getDiscountAmount();
   const finalTotal = Math.max(0, Math.round(cartTotal - discountAmount));
+  const estimatedUsd = Math.max(0.01, finalTotal / DEFAULT_LKR_PER_USD).toFixed(2);
+
+  const latestStateRef = useRef({
+    cart,
+    cartTotal,
+    discountAmount,
+    finalTotal,
+    appliedCoupon,
+    formData,
+    settings,
+    user,
+  });
+  latestStateRef.current = {
+    cart,
+    cartTotal,
+    discountAmount,
+    finalTotal,
+    appliedCoupon,
+    formData,
+    settings,
+    user,
+  };
 
   if (orderConfirmation) {
     return (
@@ -115,16 +143,26 @@ const Checkout: React.FC = () => {
             <CheckCircle2 size={36} />
           </div>
           <div>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Order Placed</h2>
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+              {orderConfirmation.paymentMethod === 'paypal' ? 'Payment Successful & Order Confirmed' : 'Order Placed'}
+            </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
               Reference ID: <span className="font-mono font-semibold text-purple-500">{orderConfirmation.orderId}</span>
             </p>
+            {orderConfirmation.paypalCaptureId && (
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                PayPal Transaction: <span className="font-mono">{orderConfirmation.paypalCaptureId}</span>
+                {orderConfirmation.amountUsd ? ` ($${orderConfirmation.amountUsd} USD)` : ''}
+              </p>
+            )}
             <p className="text-lg font-bold text-gray-900 dark:text-white mt-3">
               Total: {CURRENCY_SYMBOL} {orderConfirmation.total.toLocaleString()}
             </p>
           </div>
           <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-            Tap below to send your order details directly to our WhatsApp team to confirm delivery.
+            {orderConfirmation.paymentMethod === 'paypal'
+              ? 'Your PayPal payment is confirmed. You can optionally send a copy of your receipt to our WhatsApp team.'
+              : 'Tap below to send your order details directly to our WhatsApp team to confirm delivery.'}
           </p>
           <a
             href={orderConfirmation.whatsappUrl}
@@ -132,7 +170,7 @@ const Checkout: React.FC = () => {
             rel="noopener noreferrer"
             className="w-full py-4 bg-[#25D366] text-white rounded-xl font-bold text-base shadow-lg hover:shadow-green-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
           >
-            <Send size={18} /> Confirm via WhatsApp <ExternalLink size={16} />
+            <Send size={18} /> {orderConfirmation.paymentMethod === 'paypal' ? 'Send Receipt via WhatsApp' : 'Confirm via WhatsApp'} <ExternalLink size={16} />
           </a>
           <div className="flex gap-3 pt-2">
             {user && (
@@ -170,53 +208,52 @@ const Checkout: React.FC = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleWhatsAppCheckout = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-
-    const fullAddress = [formData.address.trim(), formData.city.trim(), formData.postalCode.trim()]
+  const finalizeOrder = async (paymentMeta: {
+    paymentMethod: 'cod' | 'paypal';
+    paymentStatus: 'unpaid' | 'paid';
+    paypalOrderId?: string;
+    paypalCaptureId?: string;
+    amountUsd?: string;
+  }) => {
+    const snap = latestStateRef.current;
+    const fullAddress = [snap.formData.address.trim(), snap.formData.city.trim(), snap.formData.postalCode.trim()]
       .filter(Boolean)
       .join(', ');
 
-    // 1. Create Order in Backend (LocalStorage / Firestore)
     let createdOrder = null;
     try {
       createdOrder = await storeService.createOrder({
-        items: cart,
-        total: finalTotal,
-        customerName: formData.name,
-        customerPhone: formData.phone,
-        shippingAddress: fullAddress, // Save the address
-        userEmail: user?.email, 
-        status: 'pending',
-        couponCode: appliedCoupon?.code || undefined,
-        couponDiscount: discountAmount || undefined
+        items: snap.cart,
+        total: snap.finalTotal,
+        customerName: snap.formData.name,
+        customerPhone: snap.formData.phone,
+        shippingAddress: fullAddress,
+        userEmail: snap.user?.email,
+        status: paymentMeta.paymentStatus === 'paid' ? 'confirmed' : 'pending',
+        couponCode: snap.appliedCoupon?.code || undefined,
+        couponDiscount: snap.discountAmount || undefined,
+        paymentMethod: paymentMeta.paymentMethod,
+        paymentStatus: paymentMeta.paymentStatus,
+        paypalOrderId: paymentMeta.paypalOrderId,
+        paypalCaptureId: paymentMeta.paypalCaptureId,
       });
     } catch (orderError) {
       console.warn("Could not save order details to database (operating in offline/resilient fallback mode):", orderError instanceof Error ? orderError.message : String(orderError));
     }
 
-    // 1.5. If Custom WhatsApp Automation Webhook is enabled and order was successfully created, dispatch order JSON to the agent
-    if (createdOrder && settings?.whatsappWebhookEnabled && settings?.whatsappWebhookUrl) {
+    if (createdOrder && snap.settings?.whatsappWebhookEnabled && snap.settings?.whatsappWebhookUrl) {
       try {
-        await fetch(settings.whatsappWebhookUrl, {
+        await fetch(snap.settings.whatsappWebhookUrl, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            event: 'order.created',
-            order: createdOrder
-          }),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event: 'order.created', order: createdOrder }),
         });
       } catch (webhookError) {
         console.error("Failed to push to automated WhatsApp agent webhook:", webhookError instanceof Error ? webhookError.message : String(webhookError));
-        // Do not block checkout flow if webhook setup fails
       }
     }
 
-    // 2. Format WhatsApp Message
-    const itemsList = cart.map(item => {
+    const itemsList = snap.cart.map(item => {
       const variantSpecs = [];
       if (item.selectedSize) variantSpecs.push(`Size: ${item.selectedSize}`);
       if (item.selectedColor) variantSpecs.push(`Color: ${item.selectedColor}`);
@@ -225,35 +262,56 @@ const Checkout: React.FC = () => {
       const unitPrice = item.price_retail * (1 - (item.discount || 0) / 100);
       return `• ${item.title}${variantStr} (x${item.qty}) - ${CURRENCY_SYMBOL} ${Math.round(unitPrice * item.qty).toLocaleString()}`;
     }).join('%0a');
-    
+
     let couponMessagePart = '';
-    if (appliedCoupon) {
-      couponMessagePart = `*Subtotal:* ${CURRENCY_SYMBOL} ${Math.round(cartTotal).toLocaleString()}%0a` +
-        `*Coupon Code:* ${appliedCoupon.code} (-${CURRENCY_SYMBOL} ${Math.round(discountAmount).toLocaleString()})%0a`;
+    if (snap.appliedCoupon) {
+      couponMessagePart = `*Subtotal:* ${CURRENCY_SYMBOL} ${Math.round(snap.cartTotal).toLocaleString()}%0a` +
+        `*Coupon Code:* ${snap.appliedCoupon.code} (-${CURRENCY_SYMBOL} ${Math.round(snap.discountAmount).toLocaleString()})%0a`;
     }
+
+    const paymentLine = paymentMeta.paymentMethod === 'paypal'
+      ? `*Payment:* Paid via PayPal (${paymentMeta.paypalCaptureId || paymentMeta.paypalOrderId || 'COMPLETED'})%0a`
+      : `*Payment:* Cash on Delivery / Local Transfer%0a`;
 
     const orderRefLine = createdOrder?.id ? `*Order ID:* ${createdOrder.id}%0a` : '';
     const message = `*New Order Request* 🛍️%0a%0a` +
       orderRefLine +
-      `*Customer:* ${encodeURIComponent(formData.name.trim())}%0a` +
-      `*Phone:* ${encodeURIComponent(formData.phone.trim())}%0a` +
+      paymentLine +
+      `*Customer:* ${encodeURIComponent(snap.formData.name.trim())}%0a` +
+      `*Phone:* ${encodeURIComponent(snap.formData.phone.trim())}%0a` +
       `*Address:* ${encodeURIComponent(fullAddress)}%0a%0a` +
       `*Items:*%0a${itemsList}%0a%0a` +
       couponMessagePart +
-      `*Total:* ${CURRENCY_SYMBOL} ${finalTotal.toLocaleString()}`;
+      `*Total:* ${CURRENCY_SYMBOL} ${snap.finalTotal.toLocaleString()}`;
 
-    const targetWhatsapp = settings?.whatsappNumber || WHATSAPP_NUMBER;
+    const targetWhatsapp = snap.settings?.whatsappNumber || WHATSAPP_NUMBER;
     const whatsappUrl = `https://wa.me/${targetWhatsapp}?text=${message}`;
 
-    // 3. Clear Cart & show confirmation screen (plus attempt opening WhatsApp)
     clearCart();
     setLoading(false);
     setOrderConfirmation({
-      orderId: createdOrder?.id || 'WHATSAPP-ORDER',
+      orderId: createdOrder?.id || (paymentMeta.paypalOrderId || 'WHATSAPP-ORDER'),
       whatsappUrl,
-      total: finalTotal,
+      total: snap.finalTotal,
+      paymentMethod: paymentMeta.paymentMethod,
+      paypalCaptureId: paymentMeta.paypalCaptureId,
+      amountUsd: paymentMeta.amountUsd,
     });
-    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+
+    if (paymentMeta.paymentMethod === 'cod') {
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleWhatsAppCheckout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    await finalizeOrder({ paymentMethod: 'cod', paymentStatus: 'unpaid' });
+  };
+
+  const hasValidDeliveryDetails = () => {
+    const { name, phone, city, address } = latestStateRef.current.formData;
+    return Boolean(name.trim() && phone.trim() && city.trim() && address.trim());
   };
 
   return (
@@ -437,20 +495,143 @@ const Checkout: React.FC = () => {
               />
             </div>
 
-            <button 
-              type="submit" 
-              disabled={loading}
-              className="w-full py-4 bg-[#25D366] text-white rounded-xl font-bold text-lg shadow-lg hover:shadow-green-500/40 hover:-translate-y-1 transition-all flex items-center justify-center gap-3 disabled:opacity-70"
-            >
-              {loading ? 'Processing...' : (
-                <>
-                  <Send size={20} /> Order via WhatsApp
-                </>
-              )}
-            </button>
-            <p className="text-center text-xs text-gray-500 dark:text-gray-400 mt-4">
-              By clicking above, you will be redirected to WhatsApp to confirm your order with our agent.
-            </p>
+            {/* Payment Method Selector */}
+            <div className="pt-2 space-y-3">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Payment Method</label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => { setPaymentMode('cod'); setPaypalError(''); }}
+                  className={`p-3.5 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
+                    paymentMode === 'cod'
+                      ? 'border-purple-500 bg-purple-500/10 text-gray-900 dark:text-white ring-2 ring-purple-500/20'
+                      : 'border-gray-200 dark:border-white/10 bg-white/40 dark:bg-white/5 text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  <Banknote size={18} className="text-green-500 shrink-0" />
+                  <div>
+                    <p className="text-xs font-bold">Cash / WhatsApp</p>
+                    <p className="text-[10px] opacity-75">COD or Lanka QR</p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setPaymentMode('paypal'); setPaypalError(''); }}
+                  className={`p-3.5 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
+                    paymentMode === 'paypal'
+                      ? 'border-blue-500 bg-blue-500/10 text-gray-900 dark:text-white ring-2 ring-blue-500/20'
+                      : 'border-gray-200 dark:border-white/10 bg-white/40 dark:bg-white/5 text-gray-600 dark:text-gray-300'
+                  }`}
+                >
+                  <CreditCard size={18} className="text-blue-500 shrink-0" />
+                  <div>
+                    <p className="text-xs font-bold">PayPal / Card</p>
+                    <p className="text-[10px] opacity-75">Instant USD Checkout</p>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {paymentMode === 'cod' ? (
+              <>
+                <button 
+                  type="submit" 
+                  disabled={loading}
+                  className="w-full py-4 bg-[#25D366] text-white rounded-xl font-bold text-lg shadow-lg hover:shadow-green-500/40 hover:-translate-y-1 transition-all flex items-center justify-center gap-3 disabled:opacity-70"
+                >
+                  {loading ? 'Processing...' : (
+                    <>
+                      <Send size={20} /> Order via WhatsApp
+                    </>
+                  )}
+                </button>
+                <p className="text-center text-xs text-gray-500 dark:text-gray-400 mt-4">
+                  By clicking above, you will be redirected to WhatsApp to confirm your order with our agent.
+                </p>
+              </>
+            ) : (
+              <div className="space-y-4 pt-2">
+                <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-700 dark:text-blue-300">
+                  PayPal settles in USD. Order total of <strong>{CURRENCY_SYMBOL} {finalTotal.toLocaleString()}</strong> converts to approximately <strong>${estimatedUsd} USD</strong> (1 USD = {DEFAULT_LKR_PER_USD} LKR).
+                </div>
+
+                {paypalError && (
+                  <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400 flex items-start gap-2">
+                    <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                    <span>{paypalError}</span>
+                  </div>
+                )}
+
+                {!PAYPAL_CLIENT_ID ? (
+                  <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 space-y-1.5">
+                    <p className="font-bold">PayPal API credentials not configured yet.</p>
+                    <p>
+                      Add <code className="font-mono">VITE_PAYPAL_CLIENT_ID</code>, <code className="font-mono">PAYPAL_CLIENT_ID</code>, and <code className="font-mono">PAYPAL_CLIENT_SECRET</code> in your Vercel Project Environment Variables to activate live PayPal buttons.
+                    </p>
+                  </div>
+                ) : (
+                  <PayPalScriptProvider options={{ clientId: PAYPAL_CLIENT_ID, currency: 'USD', intent: 'capture' }}>
+                    <PayPalButtons
+                      style={{ layout: 'vertical', shape: 'rect', label: 'paypal' }}
+                      forceReRender={[finalTotal]}
+                      onClick={(_data, actions) => {
+                        if (!hasValidDeliveryDetails()) {
+                          setPaypalError('Please fill in your Full Name, Phone Number, City, and Address above before paying with PayPal.');
+                          return actions.reject();
+                        }
+                        setPaypalError('');
+                        return actions.resolve();
+                      }}
+                      createOrder={async () => {
+                        setPaypalError('');
+                        const snap = latestStateRef.current;
+                        const res = await fetch('/api/paypal/create-order', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            totalLkr: snap.finalTotal,
+                            description: `WR Smile & Supplies (${snap.cart.length} item${snap.cart.length === 1 ? '' : 's'})`,
+                          }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data.id) {
+                          throw new Error(data.error || 'Could not initialize PayPal order.');
+                        }
+                        return data.id;
+                      }}
+                      onApprove={async (data) => {
+                        setLoading(true);
+                        try {
+                          const res = await fetch('/api/paypal/capture-order', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ orderID: data.orderID }),
+                          });
+                          const capture = await res.json();
+                          if (!res.ok || capture.status !== 'COMPLETED') {
+                            throw new Error(capture.error || 'PayPal capture failed.');
+                          }
+                          await finalizeOrder({
+                            paymentMethod: 'paypal',
+                            paymentStatus: 'paid',
+                            paypalOrderId: data.orderID,
+                            paypalCaptureId: capture.captureId,
+                            amountUsd: capture.amount?.value || estimatedUsd,
+                          });
+                        } catch (err) {
+                          setLoading(false);
+                          setPaypalError(err instanceof Error ? err.message : 'Payment capture failed. Please try again.');
+                        }
+                      }}
+                      onError={(err) => {
+                        console.error('PayPal SDK error:', err);
+                        setPaypalError('PayPal checkout encountered an error. Please check your details or try again.');
+                      }}
+                    />
+                  </PayPalScriptProvider>
+                )}
+              </div>
+            )}
           </form>
         </div>
       </div>

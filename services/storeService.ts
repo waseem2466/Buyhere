@@ -265,6 +265,10 @@ class StoreService {
       ...(typeof order.couponDiscount === 'number' && order.couponDiscount > 0
         ? { couponDiscount: Math.round(order.couponDiscount) }
         : {}),
+      ...(order.paymentMethod ? { paymentMethod: order.paymentMethod } : {}),
+      ...(order.paymentStatus ? { paymentStatus: order.paymentStatus } : {}),
+      ...(order.paypalOrderId ? { paypalOrderId: order.paypalOrderId } : {}),
+      ...(order.paypalCaptureId ? { paypalCaptureId: order.paypalCaptureId } : {}),
     };
 
     const localId = 'order_' + Math.random().toString(36).substring(2, 9).toUpperCase();

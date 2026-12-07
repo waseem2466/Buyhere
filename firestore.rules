@@ -45,7 +45,11 @@ service cloud.firestore {
              data.status is string && (data.status == 'pending' || data.status == 'confirmed' || data.status == 'shipped' || data.status == 'delivered') &&
              data.createdAt is string &&
              (!data.keys().hasAll(['couponCode']) || (data.couponCode is string && data.couponCode.size() <= 100)) &&
-             (!data.keys().hasAll(['couponDiscount']) || data.couponDiscount is int);
+             (!data.keys().hasAll(['couponDiscount']) || data.couponDiscount is int) &&
+             (!data.keys().hasAll(['paymentMethod']) || (data.paymentMethod == 'cod' || data.paymentMethod == 'paypal')) &&
+             (!data.keys().hasAll(['paymentStatus']) || (data.paymentStatus == 'unpaid' || data.paymentStatus == 'paid')) &&
+             (!data.keys().hasAll(['paypalOrderId']) || (data.paypalOrderId is string && data.paypalOrderId.size() <= 100)) &&
+             (!data.keys().hasAll(['paypalCaptureId']) || (data.paypalCaptureId is string && data.paypalCaptureId.size() <= 100));
     }
 
     function isValidUser(data) {

@@ -47,6 +47,10 @@ export interface Order {
   createdAt: string;
   couponCode?: string;
   couponDiscount?: number;
+  paymentMethod?: 'cod' | 'paypal';
+  paymentStatus?: 'unpaid' | 'paid';
+  paypalOrderId?: string;
+  paypalCaptureId?: string;
 }
 
 export interface Coupon {

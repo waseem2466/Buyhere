@@ -205,13 +205,20 @@ const Profile: React.FC = () => {
                             </div>
                             <div className="text-right">
                                <p className="text-xs text-gray-400 font-mono mb-1">#{order.id}</p>
-                               <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold capitalize ${
-                                 order.status === 'delivered' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' :
-                                 order.status === 'shipped' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' :
-                                 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-                               }`}>
-                                 {order.status}
-                               </span>
+                               <div className="flex items-center justify-end gap-1.5">
+                                 {order.paymentMethod === 'paypal' && (
+                                   <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+                                     PayPal Paid
+                                   </span>
+                                 )}
+                                 <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold capitalize ${
+                                   order.status === 'delivered' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' :
+                                   order.status === 'shipped' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' :
+                                   'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+                                 }`}>
+                                   {order.status}
+                                 </span>
+                               </div>
                             </div>
                          </div>
 
