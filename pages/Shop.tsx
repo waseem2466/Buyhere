@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Search, Filter, X, Sparkles, Zap, CheckCircle2 } from 'lucide-react';
+import { Search, Filter, X, Sparkles, Zap, CheckCircle2, SlidersHorizontal } from 'lucide-react';
 import { storeService } from '../services/storeService';
 import { Product, CategoryItem } from '../types';
 import { DEFAULT_CATEGORIES } from '../constants';
@@ -26,6 +26,7 @@ const Shop: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [showOnlyOffers, setShowOnlyOffers] = useState<boolean>(false);
   const [showOnlyInStock, setShowOnlyInStock] = useState<boolean>(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'featured' | 'newest' | 'price-asc' | 'price-desc'>('featured');
 
   useEffect(() => {
@@ -100,18 +101,34 @@ const Shop: React.FC = () => {
       <div className="flex flex-col md:flex-row gap-8">
         
         {/* Sidebar Filters */}
-        <aside className="w-full md:w-64 space-y-8">
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-            <input 
-              type="text" 
-              placeholder="Search products..." 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white dark:border-gray-600 border border-white/60 focus:outline-none focus:ring-2 focus:ring-purple-500 shadow-sm transition-all"
-            />
+        <aside className="w-full md:w-64 space-y-6">
+          {/* Search + Mobile Filter Trigger */}
+          <div className="flex items-center gap-2.5">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+              <input 
+                type="text" 
+                placeholder="Search products..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white dark:border-gray-600 border border-white/60 focus:outline-none focus:ring-2 focus:ring-purple-500 shadow-sm transition-all"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen((prev) => !prev)}
+              className="md:hidden inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-white/70 dark:bg-white/10 border border-gray-200 dark:border-white/15 text-xs font-bold text-gray-800 dark:text-white shrink-0"
+              aria-expanded={mobileFiltersOpen}
+            >
+              <SlidersHorizontal size={15} />
+              <span>Filters</span>
+              {(selectedCategory !== 'All' || showOnlyOffers || showOnlyInStock || priceRange < maxCatalogPrice) && (
+                <span className="w-2 h-2 rounded-full bg-purple-500" />
+              )}
+            </button>
           </div>
+
+          <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} md:block space-y-6`}>
 
           {/* Categories */}
           <div className="glass-card p-6 rounded-2xl">
@@ -196,6 +213,7 @@ const Shop: React.FC = () => {
               />
               <div className="w-10 h-[22px] bg-zinc-200 dark:bg-zinc-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-[18px] after:w-[18px] after:transition-all peer-checked:bg-emerald-600"></div>
             </label>
+          </div>
           </div>
         </aside>
 

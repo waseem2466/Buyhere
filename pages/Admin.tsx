@@ -3,7 +3,7 @@ import {
   Package, Plus, Trash, Search, X, Save, Upload, Edit, 
   ChevronDown, ChevronUp, ShoppingBag, Sparkles, Sliders, 
   TrendingUp, Users, DollarSign, BarChart3, PieChart, Settings, Tag, Layers,
-  Flame, ShoppingCart, AlertTriangle, Lightbulb, CheckCircle2, Wand2, Maximize2, Download
+  Flame, ShoppingCart, AlertTriangle, Lightbulb, CheckCircle2, Wand2, Maximize2, Download, RefreshCw
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
@@ -45,6 +45,7 @@ const Admin: React.FC = () => {
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [productSearch, setProductSearch] = useState('');
   const [orderSearch, setOrderSearch] = useState('');
+  const [refreshingData, setRefreshingData] = useState(false);
 
   const downloadCsv = (filename: string, rows: (string | number | undefined)[][]) => {
     const csv = rows
@@ -168,26 +169,29 @@ const Admin: React.FC = () => {
     }
   }, [isAdmin]);
 
-  const loadData = () => {
-    storeService.getProducts()
-      .then(setProducts)
-      .catch(err => console.error("Admin: failed to load products:", err instanceof Error ? err.message : String(err)));
-      
-    storeService.getOrders()
-      .then(setOrders)
-      .catch(err => console.error("Admin: failed to load orders:", err instanceof Error ? err.message : String(err)));
-      
-    storeService.getSettings()
-      .then(setSettingsForm)
-      .catch(err => console.error("Admin: failed to load settings:", err instanceof Error ? err.message : String(err)));
-      
-    storeService.getCoupons()
-      .then(setCoupons)
-      .catch(err => console.error("Admin: failed to load coupons:", err instanceof Error ? err.message : String(err)));
-
-    storeService.getCategories()
-      .then(setCategories)
-      .catch(err => console.error("Admin: failed to load categories:", err instanceof Error ? err.message : String(err)));
+  const loadData = async () => {
+    setRefreshingData(true);
+    try {
+      await Promise.all([
+        storeService.getProducts()
+          .then(setProducts)
+          .catch(err => console.error("Admin: failed to load products:", err instanceof Error ? err.message : String(err))),
+        storeService.getOrders()
+          .then(setOrders)
+          .catch(err => console.error("Admin: failed to load orders:", err instanceof Error ? err.message : String(err))),
+        storeService.getSettings()
+          .then(setSettingsForm)
+          .catch(err => console.error("Admin: failed to load settings:", err instanceof Error ? err.message : String(err))),
+        storeService.getCoupons()
+          .then(setCoupons)
+          .catch(err => console.error("Admin: failed to load coupons:", err instanceof Error ? err.message : String(err))),
+        storeService.getCategories()
+          .then(setCategories)
+          .catch(err => console.error("Admin: failed to load categories:", err instanceof Error ? err.message : String(err))),
+      ]);
+    } finally {
+      setRefreshingData(false);
+    }
   };
 
   const openCategoryAddModal = () => {
@@ -886,6 +890,14 @@ const Admin: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
+                  onClick={loadData}
+                  disabled={refreshingData}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white/60 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-colors text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw size={14} className={refreshingData ? 'animate-spin' : ''} /> Sync
+                </button>
+                <button
+                  type="button"
                   onClick={handleExportProductsCsv}
                   className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white/60 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-colors text-xs font-bold cursor-pointer"
                 >
@@ -923,8 +935,8 @@ const Admin: React.FC = () => {
                     .map(p => (
                     <tr key={p.id} className="group hover:bg-gray-50/80 dark:hover:bg-white/5 transition-colors">
                       <td className="p-4 flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 overflow-hidden border border-gray-200 dark:border-gray-700">
-                           <img src={p.images[0]} alt="" className="w-full h-full object-cover" />
+                        <div className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 overflow-hidden border border-gray-200 dark:border-gray-700 shrink-0">
+                           <img src={optimizeCloudinaryUrl(p.images[0], { width: 120 })} alt={p.title} className="w-full h-full object-cover" />
                         </div>
                         <div>
                            <p className="font-semibold text-gray-900 dark:text-white text-sm">{p.title}</p>
@@ -952,7 +964,7 @@ const Admin: React.FC = () => {
                         </span>
                       </td>
                       <td className="p-4 text-right">
-                        <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex justify-end gap-2 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                           <button 
                             onClick={() => openEditModal(p)}
                             className="p-2 text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/30 rounded-lg transition-colors"
