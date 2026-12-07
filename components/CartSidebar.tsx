@@ -1,27 +1,44 @@
 import React from 'react';
-import { X, Plus, Minus, Trash2 } from 'lucide-react';
+import { X, Plus, Minus, Trash2, Truck, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { Link } from 'react-router-dom';
 import { CURRENCY_SYMBOL } from '../constants';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 
 const CartSidebar: React.FC = () => {
-  const { cart, isCartOpen, toggleCart, updateQty, removeFromCart, cartTotal } = useCart();
+  const { cart, isCartOpen, toggleCart, updateQty, removeFromCart, cartTotal, cartCount } = useCart();
 
   if (!isCartOpen) return null;
+
+  const totalSavings = cart.reduce((sum, item) => {
+    if (!item.discount) return sum;
+    return sum + (item.price_retail * (item.discount / 100)) * item.qty;
+  }, 0);
 
   return (
     <div className="fixed inset-0 z-[60] flex justify-end">
       {/* Backdrop */}
       <div 
-        className="absolute inset-0 bg-black/20 backdrop-blur-sm transition-opacity"
+        className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
         onClick={() => toggleCart(false)}
       />
 
       {/* Sidebar */}
       <div className="relative w-full max-w-md h-full glass-panel border-l border-white/40 shadow-2xl flex flex-col animate-slide-in-right">
         <div className="p-6 flex items-center justify-between border-b border-gray-200/30 dark:border-gray-700/30">
-          <h2 className="text-2xl font-bold text-gray-800 dark:text-white">Your Cart</h2>
+          <div>
+            <h2 className="text-2xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
+              Your Bag
+              {cartCount > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-violet-600 text-white">
+                  {cartCount}
+                </span>
+              )}
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 flex items-center gap-1">
+              <Truck size={12} className="text-cyan-500" /> Island-wide courier · 1–4 business days
+            </p>
+          </div>
           <button 
             onClick={() => toggleCart(false)}
             className="p-2 rounded-full hover:bg-gray-100/50 dark:hover:bg-white/10 transition-colors text-gray-500 dark:text-gray-400"
@@ -110,22 +127,33 @@ const CartSidebar: React.FC = () => {
         </div>
 
         {cart.length > 0 && (
-          <div className="p-6 border-t border-gray-200/30 dark:border-gray-700/30 bg-white/30 dark:bg-gray-900/30 backdrop-blur-md">
-            <div className="flex justify-between items-center mb-6">
-              <span className="text-gray-600 dark:text-gray-300">Subtotal</span>
-              <span className="text-2xl font-bold text-gray-800 dark:text-white">
+          <div className="p-6 border-t border-gray-200/30 dark:border-gray-700/30 bg-white/40 dark:bg-gray-900/50 backdrop-blur-md space-y-4">
+            {totalSavings > 0 && (
+              <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles size={13} /> Deal Savings Applied
+                </span>
+                <span>-{CURRENCY_SYMBOL} {totalSavings.toLocaleString()}</span>
+              </div>
+            )}
+
+            <div className="flex justify-between items-center">
+              <span className="text-gray-600 dark:text-gray-300 font-medium">Subtotal</span>
+              <span className="text-2xl font-extrabold text-gray-800 dark:text-white">
                 {CURRENCY_SYMBOL} {cartTotal.toLocaleString()}
               </span>
             </div>
+
             <Link
               to="/checkout"
               onClick={() => toggleCart(false)}
-              className="block w-full py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white text-center font-bold rounded-xl shadow-lg hover:shadow-purple-500/40 hover:scale-[1.02] transition-all"
+              className="flex items-center justify-center gap-2 w-full py-4 bg-gradient-to-r from-violet-600 via-purple-600 to-cyan-500 text-white text-center font-bold rounded-2xl shadow-lg hover:shadow-violet-500/30 hover:scale-[1.01] transition-all"
             >
-              Checkout Now
+              <span>Checkout Now</span>
+              <ArrowRight size={17} />
             </Link>
-            <p className="text-center text-xs text-gray-500 dark:text-gray-400 mt-4">
-              Shipping & taxes calculated at checkout
+            <p className="text-center text-[11px] text-gray-500 dark:text-gray-400 flex items-center justify-center gap-1.5">
+              <ShieldCheck size={13} className="text-emerald-500" /> COD, Lanka QR &amp; PayPal supported at checkout
             </p>
           </div>
         )}

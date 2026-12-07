@@ -1,12 +1,51 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Sparkles, Wrench, Headphones, Truck, QrCode, CreditCard, Banknote, Clock } from 'lucide-react';
+import {
+  ArrowRight, Sparkles, Wrench, Headphones, Truck, QrCode, CreditCard,
+  Banknote, Clock, ChevronLeft, ChevronRight, Plus, Check, ShieldCheck,
+  RotateCcw, Tag, MapPin, MessageCircle
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { storeService } from '../services/storeService';
 import { Product, CategoryItem } from '../types';
 import ProductCard from '../components/ProductCard';
 import CategoryIcon from '../components/CategoryIcon';
-import { DEFAULT_CATEGORIES } from '../constants';
+import StudioFrame from '../components/StudioFrame';
+import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES, WHATSAPP_NUMBER } from '../constants';
+import { useCart } from '../context/CartContext';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary';
+
+const DELIVERY_ZONES = [
+  {
+    id: 'colombo',
+    label: 'Colombo & Suburbs',
+    eta: '1–2 Business Days',
+    note: 'Priority courier dispatch from hub with Cash on Delivery & Lanka QR support.',
+  },
+  {
+    id: 'metro',
+    label: 'Kandy / Galle / Negombo',
+    eta: '2–3 Business Days',
+    note: 'Tracked doorstep courier delivery with live WhatsApp dispatch updates.',
+  },
+  {
+    id: 'island',
+    label: 'Island-Wide Sri Lanka',
+    eta: '2–4 Business Days',
+    note: 'Safe island-wide courier reach with PayPal, Lanka QR, or Cash on Delivery.',
+  },
+] as const;
+
+const TRUST_TICKER_ITEMS = [
+  { Icon: Truck, label: 'Island-Wide Express Delivery (1–4 Days)' },
+  { Icon: Banknote, label: 'Cash on Delivery Across Sri Lanka' },
+  { Icon: QrCode, label: 'Lanka QR Local Transfers' },
+  { Icon: CreditCard, label: 'PayPal Verified International Checkout' },
+  { Icon: ShieldCheck, label: 'Inspected Quality Before Dispatch' },
+  { Icon: RotateCcw, label: '7-Day Hassle-Free Size Exchanges' },
+  { Icon: Wrench, label: 'Pro-Grade Power Tools & Smart Gear' },
+  { Icon: MessageCircle, label: '24/7 WhatsApp Shopping Concierge' },
+] as const;
 
 const Home: React.FC = () => {
   const [allProducts, setAllProducts] = useState<Product[]>([]);
@@ -14,7 +53,12 @@ const Home: React.FC = () => {
   const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [selectedHomeCategory, setSelectedHomeCategory] = useState<string>('All');
   const [loading, setLoading] = useState(true);
+  const [spotlightIndex, setSpotlightIndex] = useState(0);
+  const [isSpotlightPaused, setIsSpotlightPaused] = useState(false);
+  const [spotlightAdded, setSpotlightAdded] = useState(false);
+  const [selectedZone, setSelectedZone] = useState<string>('colombo');
   const navigate = useNavigate();
+  const { addToCart } = useCart();
 
   useEffect(() => {
     const loadData = async () => {
@@ -36,6 +80,30 @@ const Home: React.FC = () => {
     };
     loadData();
   }, []);
+
+  useEffect(() => {
+    if (featuredProducts.length <= 1 || isSpotlightPaused) return;
+    const interval = setInterval(() => {
+      setSpotlightIndex((prev) => (prev + 1) % featuredProducts.length);
+    }, 5500);
+    return () => clearInterval(interval);
+  }, [featuredProducts.length, isSpotlightPaused]);
+
+  const spotlightProduct = featuredProducts[spotlightIndex] || null;
+  const activeZone = DELIVERY_ZONES.find((z) => z.id === selectedZone) || DELIVERY_ZONES[0];
+
+  const handleSpotlightQuickAdd = (product: Product) => {
+    const availableSizes = product.sizes?.filter(s => s.trim() !== '' && !product.outOfStockSizes?.includes(s)) || [];
+    addToCart(
+      product,
+      1,
+      availableSizes[0] || product.sizes?.[0] || undefined,
+      product.colors?.[0] || undefined,
+      product.materials?.[0] || undefined
+    );
+    setSpotlightAdded(true);
+    setTimeout(() => setSpotlightAdded(false), 1300);
+  };
 
   const filteredHomeProducts = useMemo(() => {
     if (selectedHomeCategory === 'All') {
@@ -152,39 +220,197 @@ const Home: React.FC = () => {
             </div>
           </div>
 
-          {/* Hero Premium Visual Feature Card */}
-          <div className="relative group">
+          {/* Hero Premium Live Featured Product Stage */}
+          <div
+            className="relative group"
+            onMouseEnter={() => setIsSpotlightPaused(true)}
+            onMouseLeave={() => setIsSpotlightPaused(false)}
+          >
             {/* Background Blur Orbs */}
-            <div className="absolute -top-10 -left-10 w-48 h-48 bg-violet-600/20 blur-3xl rounded-full" />
-            <div className="absolute -bottom-10 -right-10 w-48 h-48 bg-cyan-600/20 blur-3xl rounded-full" />
+            <div className="absolute -top-10 -left-10 w-52 h-52 bg-violet-600/25 blur-3xl rounded-full pointer-events-none" />
+            <div className="absolute -bottom-10 -right-10 w-52 h-52 bg-cyan-600/25 blur-3xl rounded-full pointer-events-none" />
 
-            {/* Frame Container */}
-            <div className="relative overflow-hidden bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-[40px] p-6 backdrop-blur-2xl shadow-2xl">
-              <img
-                src="https://images.unsplash.com/photo-1523381210434-271e8be1f52b?q=80&w=1200&auto=format&fit=crop"
-                alt="WR Smile & Supplies Featured Collection"
-                className="w-full h-[450px] object-cover rounded-[30px] filter brightness-90 group-hover:scale-105 transition-transform duration-700 ease-out"
-              />
+            <div className="relative overflow-hidden luxury-ring bg-white/75 dark:bg-slate-900/70 border border-slate-200 dark:border-white/15 rounded-[40px] p-5 sm:p-6 backdrop-blur-2xl shadow-2xl">
+              {spotlightProduct ? (
+                <>
+                  {/* Top Stage Bar */}
+                  <div className="flex items-center justify-between gap-3 mb-4 px-1">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-600/10 dark:bg-white/10 border border-violet-500/20 dark:border-white/10 text-[11px] font-bold uppercase tracking-wider text-violet-700 dark:text-cyan-300">
+                      <Sparkles size={12} /> Live Spotlight · {spotlightProduct.category}
+                    </div>
 
-              {/* Floating Trending Banner overlaid */}
-              <div className="absolute bottom-10 left-10 right-10 bg-black/40 backdrop-blur-2xl rounded-3xl p-6 border border-white/10 shadow-2xl">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="text-xs text-indigo-400 font-bold uppercase tracking-widest flex items-center gap-1">
-                      <Sparkles size={12} /> Trending Collection
-                    </p>
-                    <h3 className="text-xl font-bold mt-1 text-white">Classic Mode Arrivals</h3>
+                    {featuredProducts.length > 1 && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSpotlightIndex((prev) => (prev - 1 + featuredProducts.length) % featuredProducts.length)}
+                          aria-label="Previous featured product"
+                          className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-violet-600 hover:text-white flex items-center justify-center transition-colors"
+                        >
+                          <ChevronLeft size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSpotlightIndex((prev) => (prev + 1) % featuredProducts.length)}
+                          aria-label="Next featured product"
+                          className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-violet-600 hover:text-white flex items-center justify-center transition-colors"
+                        >
+                          <ChevronRight size={15} />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  <Link 
-                    to="/shop" 
-                    className="px-5 py-3 rounded-2xl bg-white text-black font-semibold hover:bg-neutral-200 transition-colors text-sm"
+                  {/* Interactive Stage Frame */}
+                  <Link
+                    to={`/product/${spotlightProduct.slug}`}
+                    className="block relative h-[360px] sm:h-[400px] rounded-[28px] overflow-hidden bg-slate-100/70 dark:bg-black/40 border border-slate-200/70 dark:border-white/10"
                   >
-                    Buy Now
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={spotlightProduct.id}
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 1.03 }}
+                        transition={{ duration: 0.35, ease: 'easeOut' }}
+                        className="w-full h-full"
+                      >
+                        {spotlightProduct.studioFrame && spotlightProduct.studioFrame !== 'none' ? (
+                          <StudioFrame
+                            src={optimizeCloudinaryUrl(spotlightProduct.images[0], { width: 900 })}
+                            alt={spotlightProduct.title}
+                            frame={spotlightProduct.studioFrame}
+                            reflection={spotlightProduct.studioReflection ?? true}
+                            shadow={spotlightProduct.studioShadow ?? true}
+                            scale={spotlightProduct.studioScale ?? 92}
+                          />
+                        ) : (
+                          <img
+                            src={optimizeCloudinaryUrl(spotlightProduct.images[0], { width: 900 })}
+                            alt={spotlightProduct.title}
+                            className="w-full h-full object-contain p-8 group-hover:scale-105 transition-transform duration-700"
+                          />
+                        )}
+                      </motion.div>
+                    </AnimatePresence>
+
+                    {spotlightProduct.discount ? (
+                      <div className="absolute top-4 right-4 z-10 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-purple-600 text-white text-xs font-black shadow-lg">
+                        <Tag size={12} /> {spotlightProduct.discount}% OFF
+                      </div>
+                    ) : null}
                   </Link>
-                </div>
-              </div>
+
+                  {/* Floating Live Product Action Dock */}
+                  <div className="mt-4 p-4 sm:p-5 rounded-3xl bg-slate-900 text-white border border-white/10 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <Link
+                        to={`/product/${spotlightProduct.slug}`}
+                        className="font-bold text-base sm:text-lg text-white hover:text-cyan-300 transition-colors block truncate"
+                      >
+                        {spotlightProduct.title}
+                      </Link>
+                      <div className="flex items-baseline gap-2.5 mt-0.5">
+                        <span className="text-lg font-black text-cyan-400">
+                          {CURRENCY_SYMBOL}{' '}
+                          {(spotlightProduct.discount
+                            ? spotlightProduct.price_retail * (1 - spotlightProduct.discount / 100)
+                            : spotlightProduct.price_retail
+                          ).toLocaleString()}
+                        </span>
+                        {spotlightProduct.discount ? (
+                          <span className="text-xs text-gray-400 line-through">
+                            {CURRENCY_SYMBOL} {spotlightProduct.price_retail.toLocaleString()}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleSpotlightQuickAdd(spotlightProduct)}
+                        className={`px-4 py-2.5 rounded-2xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                          spotlightAdded
+                            ? 'bg-emerald-500 text-white'
+                            : 'bg-white text-slate-950 hover:bg-cyan-300'
+                        }`}
+                      >
+                        {spotlightAdded ? <Check size={15} /> : <Plus size={15} />}
+                        <span>{spotlightAdded ? 'Added' : 'Add to Bag'}</span>
+                      </button>
+                      <Link
+                        to={`/product/${spotlightProduct.slug}`}
+                        className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 inline-flex items-center gap-1 transition-colors"
+                      >
+                        <span>View</span>
+                        <ArrowRight size={13} />
+                      </Link>
+                    </div>
+                  </div>
+
+                  {/* Pagination Dots */}
+                  {featuredProducts.length > 1 && (
+                    <div className="flex items-center justify-center gap-2 mt-4">
+                      {featuredProducts.map((fp, idx) => (
+                        <button
+                          key={fp.id}
+                          type="button"
+                          onClick={() => setSpotlightIndex(idx)}
+                          aria-label={`Show ${fp.title}`}
+                          className={`h-1.5 rounded-full transition-all ${
+                            idx === spotlightIndex
+                              ? 'w-7 bg-gradient-to-r from-violet-500 to-cyan-400'
+                              : 'w-2 bg-slate-300 dark:bg-white/20 hover:bg-slate-400'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <img
+                    src="https://images.unsplash.com/photo-1523381210434-271e8be1f52b?q=80&w=1200&auto=format&fit=crop"
+                    alt="WR Smile & Supplies Featured Collection"
+                    className="w-full h-[450px] object-cover rounded-[30px] filter brightness-90 group-hover:scale-105 transition-transform duration-700 ease-out"
+                  />
+                  <div className="absolute bottom-10 left-10 right-10 bg-black/50 backdrop-blur-2xl rounded-3xl p-6 border border-white/10 shadow-2xl">
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-xs text-indigo-400 font-bold uppercase tracking-widest flex items-center gap-1">
+                          <Sparkles size={12} /> Trending Collection
+                        </p>
+                        <h3 className="text-xl font-bold mt-1 text-white">Classic Mode Arrivals</h3>
+                      </div>
+                      <Link
+                        to="/shop"
+                        className="px-5 py-3 rounded-2xl bg-white text-black font-semibold hover:bg-neutral-200 transition-colors text-sm"
+                      >
+                        Buy Now
+                      </Link>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
+          </div>
+        </section>
+
+        {/* LUXURY TRUST & PERKS TICKER STRIP */}
+        <section className="border-y border-slate-200/80 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl overflow-hidden py-3.5">
+          <div className="animate-marquee flex items-center gap-10">
+            {[...TRUST_TICKER_ITEMS, ...TRUST_TICKER_ITEMS].map(({ Icon, label }, idx) => (
+              <div
+                key={idx}
+                className="inline-flex items-center gap-2.5 text-xs font-bold tracking-wider uppercase text-slate-600 dark:text-gray-300 shrink-0"
+              >
+                <span className="w-6 h-6 rounded-lg bg-violet-500/10 dark:bg-cyan-500/15 text-violet-600 dark:text-cyan-400 flex items-center justify-center">
+                  <Icon size={13} />
+                </span>
+                <span>{label}</span>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -350,6 +576,37 @@ const Home: React.FC = () => {
                   WR Smile &amp; Supplies ensures premium buyer protection. Shop secure orders using PayPal, Lanka QR local deposits, or standard Cash on Delivery (COD) service directly via WhatsApp.
                 </p>
 
+                {/* Interactive Sri Lanka Delivery Speed Estimator */}
+                <div className="p-4 sm:p-5 rounded-3xl bg-white/75 dark:bg-black/30 border border-slate-200/80 dark:border-white/10 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-gray-400 inline-flex items-center gap-1.5">
+                      <MapPin size={12} className="text-cyan-500" /> Check Delivery Window
+                    </span>
+                    <span className="text-xs font-extrabold text-violet-600 dark:text-cyan-300">
+                      {activeZone.eta}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {DELIVERY_ZONES.map((zone) => (
+                      <button
+                        key={zone.id}
+                        type="button"
+                        onClick={() => setSelectedZone(zone.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          selectedZone === zone.id
+                            ? 'bg-gradient-to-r from-violet-600 to-cyan-500 text-white shadow-md'
+                            : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-white/10'
+                        }`}
+                      >
+                        {zone.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-gray-300 leading-relaxed">
+                    {activeZone.note}
+                  </p>
+                </div>
+
                 <div className="flex flex-wrap gap-4 pt-2">
                   <Link 
                     to="/shop" 
@@ -358,12 +615,14 @@ const Home: React.FC = () => {
                     Start Shopping
                   </Link>
 
-                  <Link 
-                    to="/contact" 
-                    className="px-7 py-3.5 rounded-2xl border border-slate-300 dark:border-white/15 bg-white/70 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 transition-colors font-medium text-slate-900 dark:text-white"
+                  <a
+                    href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hi WR Smile & Supplies, I would like assistance picking a product!')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-7 py-3.5 rounded-2xl border border-slate-300 dark:border-white/15 bg-white/70 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 transition-colors font-medium text-slate-900 dark:text-white inline-flex items-center gap-2"
                   >
-                    Become a Partner
-                  </Link>
+                    <MessageCircle size={16} className="text-[#25D366]" /> WhatsApp Concierge
+                  </a>
                 </div>
               </div>
 

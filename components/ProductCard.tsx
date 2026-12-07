@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Tag } from 'lucide-react';
+import { Plus, Check, Eye, Tag } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Product } from '../types';
 import { CURRENCY_SYMBOL } from '../constants';
 import { useCart } from '../context/CartContext';
 import StudioFrame from './StudioFrame';
+import QuickViewModal from './QuickViewModal';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 
 interface ProductCardProps {
@@ -14,6 +15,8 @@ interface ProductCardProps {
 
 const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addToCart } = useCart();
+  const [justAdded, setJustAdded] = useState(false);
+  const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
   
   const discountPrice = product.discount 
     ? product.price_retail * (1 - product.discount / 100) 
@@ -24,7 +27,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const isOutOfStock = product.stock <= 0 || isAllSizesOutOfStock;
 
   const handleAddToCart = (e: React.MouseEvent) => {
-    e.preventDefault(); 
+    e.preventDefault();
+    e.stopPropagation();
     if (isOutOfStock) return;
     
     // Choose first in-stock variant
@@ -34,11 +38,21 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     const defaultMaterial = product.materials?.[0] || '';
     
     addToCart(product, 1, defaultSize || undefined, defaultColor || undefined, defaultMaterial || undefined);
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 1300);
+  };
+
+  const handleQuickView = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsQuickViewOpen(true);
   };
 
   const hasStudioFrame = product.studioFrame && product.studioFrame !== 'none';
+  const hasSecondaryImage = !hasStudioFrame && product.images && product.images.length > 1 && Boolean(product.images[1]);
 
   return (
+    <>
     <motion.div
       initial="initial"
       whileHover="hover"
@@ -104,17 +118,27 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               />
             </motion.div>
           ) : (
-            <motion.img 
-              variants={{
-                initial: { scale: 1 },
-                hover: { scale: 1.08 }
-              }}
-              transition={{ type: 'spring', stiffness: 220, damping: 25 }}
-              src={optimizeCloudinaryUrl(product.images[0], { width: 600 })} 
-              alt={product.title} 
-              className="w-full h-full object-contain drop-shadow-xl"
-              referrerPolicy="no-referrer"
-            />
+            <>
+              <motion.img 
+                variants={{
+                  initial: { scale: 1 },
+                  hover: { scale: 1.08 }
+                }}
+                transition={{ type: 'spring', stiffness: 220, damping: 25 }}
+                src={optimizeCloudinaryUrl(product.images[0], { width: 600 })} 
+                alt={product.title} 
+                className={`w-full h-full object-contain drop-shadow-xl transition-opacity duration-500 ${hasSecondaryImage ? 'group-hover:opacity-0' : ''}`}
+                referrerPolicy="no-referrer"
+              />
+              {hasSecondaryImage && (
+                <img
+                  src={optimizeCloudinaryUrl(product.images[1], { width: 600 })}
+                  alt={`${product.title} preview`}
+                  className="absolute inset-0 w-full h-full object-contain p-8 drop-shadow-xl opacity-0 group-hover:opacity-100 scale-105 transition-all duration-500 pointer-events-none"
+                  referrerPolicy="no-referrer"
+                />
+              )}
+            </>
           )}
 
           {/* Sold out semi-transparent visual overlay */}
@@ -126,28 +150,34 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             </div>
           )}
           
-          {/* Quick Add Button (Visible on Hover and only if in stock) */}
-          {!isOutOfStock && (
-            <motion.button 
-              onClick={handleAddToCart}
-              variants={{
-                initial: { opacity: 0, scale: 0.8, y: 15 },
-                hover: { opacity: 1, scale: 1, y: 0 }
-              }}
-              whileHover={{ 
-                scale: 1.15, 
-                rotate: 90, 
-                backgroundColor: '#7c3aed', 
-                color: '#ffffff' 
-              }} 
-              whileTap={{ scale: 0.9 }}
-              transition={{ type: 'spring', stiffness: 350, damping: 20 }}
-              className="absolute bottom-4 right-4 w-12 h-12 rounded-full bg-gray-900 dark:bg-white text-white dark:text-gray-900 flex items-center justify-center shadow-2xl z-20 cursor-pointer"
-              aria-label="Add to cart"
+          {/* Dual Floating Action Dock (Quick View + Quick Add) */}
+          <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2 md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0 transition-all duration-300">
+            <button
+              type="button"
+              onClick={handleQuickView}
+              className="w-11 h-11 rounded-full bg-white/90 dark:bg-slate-900/90 text-slate-800 dark:text-white border border-slate-200/80 dark:border-white/15 backdrop-blur-md flex items-center justify-center shadow-xl hover:scale-110 transition-transform cursor-pointer"
+              aria-label="Quick view"
+              title="Quick View"
             >
-              <Plus size={24} />
-            </motion.button>
-          )}
+              <Eye size={18} />
+            </button>
+
+            {!isOutOfStock && (
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                className={`w-11 h-11 rounded-full flex items-center justify-center shadow-xl hover:scale-110 active:scale-95 transition-all cursor-pointer ${
+                  justAdded
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-violet-600 dark:hover:bg-violet-500 dark:hover:text-white'
+                }`}
+                aria-label="Add to cart"
+                title="Quick Add to Bag"
+              >
+                {justAdded ? <Check size={20} /> : <Plus size={20} />}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Content Area */}
@@ -180,6 +210,11 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         </div>
       </Link>
     </motion.div>
+    <QuickViewModal
+      product={isQuickViewOpen ? product : null}
+      onClose={() => setIsQuickViewOpen(false)}
+    />
+    </>
   );
 };
 

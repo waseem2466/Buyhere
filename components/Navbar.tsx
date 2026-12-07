@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { APP_NAME, LOGO_URL } from '../constants';
+import CommandSearchModal from './CommandSearchModal';
 
 const Navbar: React.FC = () => {
   const { cartCount, toggleCart } = useCart();
@@ -29,6 +30,17 @@ const Navbar: React.FC = () => {
     setIsMobileMenuOpen(false);
     setIsSearchOpen(false);
   }, [location]);
+
+  useEffect(() => {
+    const handleShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -106,35 +118,27 @@ const Navbar: React.FC = () => {
 
           {/* Right Actions */}
           <div className="flex items-center gap-2 sm:gap-3">
-            {isSearchOpen ? (
-              <form onSubmit={handleSearchSubmit} className="hidden sm:flex items-center gap-1.5 bg-white/80 dark:bg-white/10 border border-gray-200 dark:border-white/15 rounded-full px-3 py-1.5">
-                <Search size={15} className="text-gray-400" />
-                <input
-                  type="text"
-                  autoFocus
-                  value={navSearch}
-                  onChange={(e) => setNavSearch(e.target.value)}
-                  placeholder="Search items..."
-                  className="bg-transparent text-xs text-gray-900 dark:text-white outline-none w-32 md:w-44"
-                />
-                <button
-                  type="button"
-                  onClick={() => setIsSearchOpen(false)}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-white"
-                  aria-label="Close Search"
-                >
-                  <X size={14} />
-                </button>
-              </form>
-            ) : (
-              <button
-                onClick={() => setIsSearchOpen(true)}
-                className="p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all"
-                aria-label="Search Products"
-              >
-                <Search size={19} strokeWidth={2} />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setIsSearchOpen(true)}
+              className="hidden lg:flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border border-slate-200/80 dark:border-white/10 text-xs font-medium text-slate-500 dark:text-gray-300 transition-all shadow-sm"
+              aria-label="Open Spotlight Search"
+            >
+              <Search size={14} className="text-violet-600 dark:text-cyan-400" />
+              <span>Search...</span>
+              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-[10px] font-mono text-slate-400 dark:text-gray-400 border border-slate-200 dark:border-white/10">
+                ⌘K
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsSearchOpen(true)}
+              className="lg:hidden p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all"
+              aria-label="Search Products"
+            >
+              <Search size={19} strokeWidth={2} />
+            </button>
 
             <button 
               onClick={toggleTheme}
@@ -251,6 +255,8 @@ const Navbar: React.FC = () => {
           </div>
         </div>
       )}
+
+      <CommandSearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
     </div>
   );
 };
