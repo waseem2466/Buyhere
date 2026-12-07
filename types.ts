@@ -76,6 +76,15 @@ export interface StoreSettings {
   whatsappWebhookUrl: string;
 }
 
+export interface CategoryItem {
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  gradient: string;
+  createdAt: string;
+}
+
 export interface SavedAddress {
   id: string;
   label: string;

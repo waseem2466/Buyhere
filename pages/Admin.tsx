@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { 
   Package, Plus, Trash, Search, X, Save, Upload, Edit, 
   ChevronDown, ChevronUp, ShoppingBag, Sparkles, Sliders, 
-  TrendingUp, Users, DollarSign, BarChart3, PieChart, Settings, Tag
+  TrendingUp, Users, DollarSign, BarChart3, PieChart, Settings, Tag, Layers
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
@@ -10,11 +10,21 @@ import {
   PieChart as ReChartsPieChart, Pie
 } from 'recharts';
 import { storeService } from '../services/storeService';
-import { Product, Order, StoreSettings, Coupon } from '../types';
-import { CURRENCY_SYMBOL, CATEGORIES } from '../constants';
+import { Product, Order, StoreSettings, Coupon, CategoryItem } from '../types';
+import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES } from '../constants';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import StudioFrame from '../components/StudioFrame';
+
+const CATEGORY_ICON_PRESETS = ['🛠️', '🧰', '⚡', '🔧', '🔩', '💡', '🎧', '📱', '🏡', '🚗', '👟', '👜', '💼', '🍳', '🧸', '🍼', '✨', '⌚', '📦', '🎁'];
+const CATEGORY_GRADIENT_PRESETS = [
+  { label: 'Amber / Orange', value: 'from-amber-500/25 to-orange-500/25' },
+  { label: 'Violet / Cyan', value: 'from-violet-500/25 to-cyan-500/25' },
+  { label: 'Purple / Fuchsia', value: 'from-purple-500/25 to-fuchsia-500/25' },
+  { label: 'Emerald / Teal', value: 'from-emerald-500/25 to-teal-500/25' },
+  { label: 'Sky / Blue', value: 'from-sky-500/25 to-blue-600/25' },
+  { label: 'Pink / Rose', value: 'from-pink-500/25 to-rose-500/25' },
+];
 
 const Admin: React.FC = () => {
   const { isAdmin, loading: authLoading } = useAuth();
@@ -23,8 +33,19 @@ const Admin: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'products' | 'orders' | 'coupons' | 'settings'>('dashboard');
+  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'products' | 'categories' | 'orders' | 'coupons' | 'settings'>('dashboard');
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+
+  // Category Modal State
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
+  const [categoryForm, setCategoryForm] = useState<Omit<CategoryItem, 'id' | 'createdAt'>>({
+    name: '',
+    icon: '🛠️',
+    description: '',
+    gradient: 'from-amber-500/25 to-orange-500/25',
+  });
 
   // Custom WhatsApp and Webhook states
   const [settingsForm, setSettingsForm] = useState<StoreSettings>({
@@ -102,6 +123,69 @@ const Admin: React.FC = () => {
     storeService.getCoupons()
       .then(setCoupons)
       .catch(err => console.error("Admin: failed to load coupons:", err instanceof Error ? err.message : String(err)));
+
+    storeService.getCategories()
+      .then(setCategories)
+      .catch(err => console.error("Admin: failed to load categories:", err instanceof Error ? err.message : String(err)));
+  };
+
+  const openCategoryAddModal = () => {
+    setEditingCategory(null);
+    setCategoryForm({
+      name: '',
+      icon: '🛠️',
+      description: '',
+      gradient: 'from-amber-500/25 to-orange-500/25',
+    });
+    setIsCategoryModalOpen(true);
+  };
+
+  const openCategoryEditModal = (cat: CategoryItem) => {
+    setEditingCategory(cat);
+    setCategoryForm({
+      name: cat.name,
+      icon: cat.icon,
+      description: cat.description,
+      gradient: cat.gradient,
+    });
+    setIsCategoryModalOpen(true);
+  };
+
+  const handleCategorySave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!categoryForm.name.trim()) return;
+    try {
+      if (editingCategory) {
+        const updated: CategoryItem = {
+          ...editingCategory,
+          ...categoryForm,
+          name: categoryForm.name.trim(),
+        };
+        await storeService.updateCategory(updated);
+      } else {
+        const added = await storeService.addCategory(categoryForm);
+        if (isModalOpen) {
+          setProductForm((prev) => ({ ...prev, category: added.name }));
+        }
+      }
+      setIsCategoryModalOpen(false);
+      const latest = await storeService.getCategories();
+      setCategories(latest);
+    } catch (error) {
+      console.error("Failed to save category:", error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const handleCategoryDelete = async (cat: CategoryItem) => {
+    if (window.confirm(`Delete category "${cat.name}"? Existing products in this category will remain.`)) {
+      try {
+        await storeService.deleteCategory(cat.id);
+        const latest = await storeService.getCategories();
+        setCategories(latest);
+      } catch (error) {
+        console.error("Failed to delete category:", error instanceof Error ? error.message : String(error));
+      }
+    }
   };
 
   const openCouponAddModal = () => {
@@ -176,7 +260,7 @@ const Admin: React.FC = () => {
     setEditingProduct(null);
     setProductForm({
       title: '',
-      category: 'Electrical',
+      category: categories[0]?.name || 'Power Tools',
       price_retail: 0,
       discount: 0,
       stock: 0,
@@ -397,6 +481,17 @@ const Admin: React.FC = () => {
           </button>
 
           <button 
+            onClick={() => setActiveTab('categories')}
+            className={`px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${
+              activeTab === 'categories' 
+                ? 'bg-white dark:bg-gray-800 text-purple-600 dark:text-purple-400 shadow-md ring-1 ring-black/5' 
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+            }`}
+          >
+             <Layers size={16} /> Categories ({categories.length})
+          </button>
+
+          <button 
             onClick={() => setActiveTab('orders')}
             className={`px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${
               activeTab === 'orders' 
@@ -514,7 +609,7 @@ const Admin: React.FC = () => {
                 <h3 className="text-2xl font-black text-gray-900 dark:text-white">
                   {totalInventoryUnits} <span className="text-xs text-gray-400 font-medium">units</span>
                 </h3>
-                <p className="text-[10px] text-gray-500 mt-1">Products across {CATEGORIES.length} categories</p>
+                <p className="text-[10px] text-gray-500 mt-1">Products across {categories.length} categories</p>
               </div>
             </div>
 
@@ -955,6 +1050,88 @@ const Admin: React.FC = () => {
           </div>
         )}
 
+        {activeTab === 'categories' && (
+          <div className="p-8 space-y-8 animate-fade-in-up">
+            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 border-b border-gray-200 dark:border-gray-800 pb-5">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                  <Layers className="text-purple-600 dark:text-purple-400" size={22} />
+                  Storefront Categories
+                </h2>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  Create, customize, or remove categories shown on the Home page, Shop filters, and Product form.
+                </p>
+              </div>
+              <button 
+                onClick={openCategoryAddModal}
+                className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold text-xs shadow-md transition-all flex items-center gap-2 w-fit cursor-pointer"
+              >
+                <Plus size={16} /> Create Category
+              </button>
+            </div>
+
+            {categories.length === 0 ? (
+              <div className="text-center py-12 px-4 rounded-xl border border-dashed border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-white/5">
+                <Layers size={40} className="mx-auto text-gray-400/50 mb-3" />
+                <p className="font-bold text-sm text-gray-900 dark:text-white">No categories yet</p>
+                <p className="text-xs text-gray-400 mt-1 mb-4">Add your first storefront category such as Power Tools or Hardware.</p>
+                <button 
+                  onClick={openCategoryAddModal}
+                  className="px-4 py-2 bg-purple-600 text-white font-bold rounded-lg text-xs cursor-pointer"
+                >
+                  Create Category
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {categories.map((cat) => {
+                  const itemCount = products.filter((p) => p.category === cat.name).length;
+                  return (
+                    <div
+                      key={cat.id}
+                      className="relative overflow-hidden rounded-2xl border border-gray-200 dark:border-white/10 bg-white/60 dark:bg-white/5 p-5 flex flex-col justify-between gap-4 hover:border-purple-500/40 transition-all"
+                    >
+                      <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-br ${cat.gradient || 'from-violet-500/20 to-cyan-500/20'} blur-xl rounded-full opacity-60 pointer-events-none`} />
+                      <div className="relative flex items-start gap-3.5">
+                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center text-2xl shadow-md shrink-0">
+                          {cat.icon || '📦'}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-bold text-gray-900 dark:text-white truncate">{cat.name}</h3>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 shrink-0">
+                              {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">
+                            {cat.description || 'Curated collection'}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="relative flex items-center justify-end gap-2 pt-2 border-t border-gray-200/60 dark:border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => openCategoryEditModal(cat)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/30 transition-colors flex items-center gap-1"
+                        >
+                          <Edit size={13} /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCategoryDelete(cat)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors flex items-center gap-1"
+                        >
+                          <Trash size={13} /> Delete
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         {activeTab === 'coupons' && (
           <div className="p-8 space-y-8 animate-fade-in-up">
             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 border-b border-gray-150 dark:border-gray-800 pb-5">
@@ -1141,6 +1318,108 @@ const Admin: React.FC = () => {
         </div>
       )}
 
+      {/* Add/Edit Category Modal */}
+      {isCategoryModalOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity" onClick={() => setIsCategoryModalOpen(false)}></div>
+          <div className="relative w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up border border-gray-200 dark:border-gray-800">
+            <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50/50 dark:bg-white/5">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                {editingCategory ? 'Edit Category' : 'Create Category'}
+              </h2>
+              <button onClick={() => setIsCategoryModalOpen(false)} className="p-1.5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-full transition-colors text-gray-500 cursor-pointer">
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCategorySave} className="p-6 space-y-4">
+              {/* Live Category Card Preview */}
+              <div className="relative overflow-hidden p-4 rounded-2xl bg-slate-900 text-white border border-white/10 flex items-center gap-3.5">
+                <div className={`absolute top-0 right-0 w-20 h-20 bg-gradient-to-br ${categoryForm.gradient} blur-xl rounded-full opacity-70`} />
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 flex items-center justify-center text-2xl shadow-lg shrink-0">
+                  {categoryForm.icon || '📦'}
+                </div>
+                <div className="min-w-0">
+                  <p className="font-bold text-sm truncate">{categoryForm.name || 'Category Name'}</p>
+                  <p className="text-xs text-gray-400 truncate">{categoryForm.description || 'Short category description'}</p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">Category Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Power Tools"
+                  value={categoryForm.name}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, name: e.target.value })}
+                  className="w-full px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-purple-500 outline-none text-gray-900 dark:text-white text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">Icon Emoji</label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {CATEGORY_ICON_PRESETS.map((ic) => (
+                    <button
+                      key={ic}
+                      type="button"
+                      onClick={() => setCategoryForm({ ...categoryForm, icon: ic })}
+                      className={`w-8 h-8 rounded-lg text-base flex items-center justify-center border transition-all ${
+                        categoryForm.icon === ic
+                          ? 'border-purple-500 bg-purple-500/20 scale-110'
+                          : 'border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-white/10'
+                      }`}
+                    >
+                      {ic}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={categoryForm.icon}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, icon: e.target.value })}
+                  placeholder="Or paste any emoji"
+                  className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-purple-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">Short Description</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Cordless drills, grinders & workshop gear"
+                  value={categoryForm.description}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, description: e.target.value })}
+                  className="w-full px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-purple-500 outline-none text-gray-900 dark:text-white text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">Accent Glow Theme</label>
+                <select
+                  value={categoryForm.gradient}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, gradient: e.target.value })}
+                  className="w-full px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500 text-sm"
+                >
+                  {CATEGORY_GRADIENT_PRESETS.map((g) => (
+                    <option key={g.value} value={g.value} className="text-black">{g.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer text-sm"
+              >
+                <Save size={16} /> {editingCategory ? 'Update Category' : 'Create Category'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Add/Edit Product Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
@@ -1196,7 +1475,16 @@ const Admin: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-2 tracking-wide">Category</label>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Category</label>
+                      <button
+                        type="button"
+                        onClick={openCategoryAddModal}
+                        className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1"
+                      >
+                        <Plus size={12} /> New Category
+                      </button>
+                    </div>
                     <div className="relative">
                        <select 
                         name="category"
@@ -1204,7 +1492,7 @@ const Admin: React.FC = () => {
                         onChange={handleInputChange}
                         className="w-full px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-purple-500 outline-none text-gray-900 dark:text-white appearance-none transition-all"
                       >
-                        {CATEGORIES.map(cat => (
+                        {Array.from(new Set([...categories.map(c => c.name), ...(productForm.category ? [productForm.category] : [])])).map(cat => (
                           <option key={cat} value={cat} className="text-black">{cat}</option>
                         ))}
                       </select>

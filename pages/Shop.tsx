@@ -2,13 +2,14 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Search, Filter, X } from 'lucide-react';
 import { storeService } from '../services/storeService';
-import { Product } from '../types';
-import { CATEGORIES } from '../constants';
+import { Product, CategoryItem } from '../types';
+import { DEFAULT_CATEGORIES } from '../constants';
 import ProductCard from '../components/ProductCard';
 
 const Shop: React.FC = () => {
   const location = useLocation();
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [loading, setLoading] = useState(true);
 
   const { queryCategory, querySearch } = useMemo(() => {
@@ -38,9 +39,10 @@ const Shop: React.FC = () => {
   const [priceRange, setPriceRange] = useState<number>(50000);
 
   useEffect(() => {
-    storeService.getProducts()
-      .then(data => {
+    Promise.all([storeService.getProducts(), storeService.getCategories()])
+      .then(([data, cats]) => {
         setProducts(data);
+        setCategories(cats);
         const highest = data.length > 0 ? Math.max(...data.map(p => p.price_retail)) : 50000;
         setPriceRange(Math.max(10000, Math.ceil(highest / 5000) * 5000));
         setLoading(false);
@@ -50,6 +52,14 @@ const Shop: React.FC = () => {
         setLoading(false);
       });
   }, []);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    products.forEach((p) => {
+      counts[p.category] = (counts[p.category] || 0) + 1;
+    });
+    return counts;
+  }, [products]);
 
   const filteredProducts = useMemo(() => {
     const filtered = products.filter(product => {
@@ -97,20 +107,25 @@ const Shop: React.FC = () => {
             <h3 className="font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center gap-2">
               <Filter size={18} /> Categories
             </h3>
-            <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
+            <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1 custom-scrollbar">
               <button 
                 onClick={() => setSelectedCategory('All')}
-                className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${selectedCategory === 'All' ? 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-medium' : 'text-gray-600 dark:text-gray-300 hover:bg-white/50 dark:hover:bg-white/10'}`}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${selectedCategory === 'All' ? 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-medium' : 'text-gray-600 dark:text-gray-300 hover:bg-white/50 dark:hover:bg-white/10'}`}
               >
-                All Categories
+                <span className="flex items-center gap-2"><span>✨</span> All Categories</span>
+                <span className="text-[11px] opacity-70">{products.length}</span>
               </button>
-              {CATEGORIES.map(cat => (
+              {categories.map(cat => (
                 <button 
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${selectedCategory === cat ? 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-medium' : 'text-gray-600 dark:text-gray-300 hover:bg-white/50 dark:hover:bg-white/10'}`}
+                  key={cat.id}
+                  onClick={() => setSelectedCategory(cat.name)}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${selectedCategory === cat.name ? 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-medium' : 'text-gray-600 dark:text-gray-300 hover:bg-white/50 dark:hover:bg-white/10'}`}
                 >
-                  {cat}
+                  <span className="flex items-center gap-2 truncate">
+                    <span>{cat.icon || '📦'}</span>
+                    <span className="truncate">{cat.name}</span>
+                  </span>
+                  <span className="text-[11px] opacity-70 ml-2">{categoryCounts[cat.name] || 0}</span>
                 </button>
               ))}
             </div>

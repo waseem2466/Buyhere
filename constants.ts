@@ -1,4 +1,4 @@
-import { Product } from './types';
+import { Product, CategoryItem } from './types';
 
 export const APP_NAME = "WR Smile & Supplies";
 export const CURRENCY_SYMBOL = "LKR";
@@ -12,16 +12,23 @@ export const DEFAULT_LKR_PER_USD = Number(import.meta.env.VITE_LKR_PER_USD) || 3
 // FIX: Google Drive links don't work for websites. Using a generated logo that matches the theme.
 export const LOGO_URL = "https://ui-avatars.com/api/?name=WR+Smile&background=7c3aed&color=fff&size=128&bold=true";
 
-export const CATEGORIES = [
-  "Baby Items",
-  "Footwear",
-  "Hand Bags",
-  "Wallets",
-  "Kitchen",
-  "Electrical",
-  "Toys",
-  "Beauty"
+export const DEFAULT_CATEGORIES: CategoryItem[] = [
+  { id: "cat_power_tools", name: "Power Tools", icon: "🛠️", description: "Cordless drills, grinders & workshop gear", gradient: "from-amber-500/25 to-orange-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_hardware_diy", name: "Hardware & DIY", icon: "🧰", description: "Hand tools, wrenches & repair essentials", gradient: "from-slate-400/25 to-zinc-600/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_electrical", name: "Electrical", icon: "⚡", description: "Smart gear, switches & power accessories", gradient: "from-red-500/25 to-amber-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_tech_gadgets", name: "Tech & Gadgets", icon: "🎧", description: "Audio, chargers & everyday smart tech", gradient: "from-violet-500/25 to-cyan-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_home_garden", name: "Home & Garden", icon: "🏡", description: "Lighting, decor & outdoor living", gradient: "from-emerald-500/25 to-teal-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_kitchen", name: "Kitchen", icon: "🍳", description: "Chef-grade utensils & cookware", gradient: "from-teal-500/25 to-cyan-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_automotive", name: "Automotive", icon: "🚗", description: "Car care, inflators & travel tools", gradient: "from-sky-500/25 to-blue-600/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_footwear", name: "Footwear", icon: "👟", description: "Premium sport & classic shoes", gradient: "from-blue-500/25 to-indigo-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_handbags", name: "Hand Bags", icon: "👜", description: "Elegant designer handbags & totes", gradient: "from-purple-500/25 to-fuchsia-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_wallets", name: "Wallets", icon: "💼", description: "Genuine leather RFID bi-folds", gradient: "from-amber-500/25 to-rose-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_beauty", name: "Beauty", icon: "✨", description: "Nourishing serums & skincare", gradient: "from-fuchsia-500/25 to-rose-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_baby_items", name: "Baby Items", icon: "🍼", description: "Safe, organic infant goods", gradient: "from-pink-500/25 to-purple-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_toys", name: "Toys", icon: "🧸", description: "Creative playsets & learning toys", gradient: "from-sky-500/25 to-emerald-500/25", createdAt: "2026-01-01T00:00:00.000Z" }
 ];
+
+export const CATEGORIES = DEFAULT_CATEGORIES.map((c) => c.name);
 
 export const MOCK_PRODUCTS: Product[] = [
   {
@@ -118,6 +125,56 @@ export const MOCK_PRODUCTS: Product[] = [
     category: "Toys",
     images: ["https://images.unsplash.com/photo-1515488042361-404e9250afef?q=80&w=1200&auto=format&fit=crop"],
     featured: false,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: "9",
+    title: "20V Brushless Cordless Drill Kit",
+    slug: "20v-brushless-cordless-drill-kit",
+    description: "High-torque 20V brushless cordless impact drill with 2-speed metal gearbox, LED work light, dual lithium batteries, fast charger, and 24-piece driver bit case.",
+    price_retail: 18500,
+    discount: 10,
+    stock: 18,
+    category: "Power Tools",
+    images: ["https://images.unsplash.com/photo-1504148455328-c376907d081c?q=80&w=1200&auto=format&fit=crop"],
+    featured: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: "10",
+    title: "850W Heavy-Duty Angle Grinder",
+    slug: "850w-heavy-duty-angle-grinder",
+    description: "Precision 115mm industrial angle grinder featuring overload protection, ergonomic anti-vibration side handle, spindle lock, and reinforced cutting guard.",
+    price_retail: 12900,
+    stock: 22,
+    category: "Power Tools",
+    images: ["https://images.unsplash.com/photo-1572981779307-38b8cabb2407?q=80&w=1200&auto=format&fit=crop"],
+    featured: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: "11",
+    title: "48-Piece Mechanics Tool & Socket Set",
+    slug: "48-piece-mechanics-tool-socket-set",
+    description: "Chrome-vanadium steel ratchet, metric sockets, hex keys, and precision screwdrivers housed in a rugged impact-resistant workshop carry case.",
+    price_retail: 9800,
+    stock: 25,
+    category: "Hardware & DIY",
+    images: ["https://images.unsplash.com/photo-1530124566582-a618bc2615dc?q=80&w=1200&auto=format&fit=crop"],
+    featured: false,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: "12",
+    title: "Pro Wireless ANC Studio Headphones",
+    slug: "pro-wireless-anc-studio-headphones",
+    description: "Active noise cancellation, 40-hour battery life, USB-C fast charging, and deep balanced acoustics crafted for focus and everyday travel.",
+    price_retail: 14500,
+    discount: 15,
+    stock: 14,
+    category: "Tech & Gadgets",
+    images: ["https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=1200&auto=format&fit=crop"],
+    featured: true,
     createdAt: new Date().toISOString()
   }
 ];

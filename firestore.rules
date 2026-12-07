@@ -70,11 +70,28 @@ service cloud.firestore {
              (!data.keys().hasAll(['minSpend']) || data.minSpend is int);
     }
 
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'icon', 'description', 'gradient', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.icon is string && data.icon.size() > 0 && data.icon.size() <= 20 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.gradient is string && data.gradient.size() <= 150 &&
+             data.createdAt is string;
+    }
+
     // Product collection rule permissions
     match /products/{productId} {
       allow read: if true; // Public catalog access so visitors can browse books/items
       allow create: if isAdmin() && isValidProduct(incoming());
       allow update: if isAdmin() && isValidProduct(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Category collection rule permissions
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidCategory(incoming());
+      allow update: if isAdmin() && isValidCategory(incoming());
       allow delete: if isAdmin();
     }
 

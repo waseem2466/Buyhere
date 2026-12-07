@@ -13,8 +13,8 @@ import {
   setDoc
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { Product, Order, StoreSettings, Coupon } from '../types';
-import { MOCK_PRODUCTS, WHATSAPP_NUMBER } from '../constants';
+import { Product, Order, StoreSettings, Coupon, CategoryItem } from '../types';
+import { MOCK_PRODUCTS, WHATSAPP_NUMBER, DEFAULT_CATEGORIES } from '../constants';
 
 enum OperationType {
   CREATE = 'create',
@@ -568,6 +568,142 @@ class StoreService {
       await runWithTimeout(deletePromise, 1500);
     } catch (error) {
       console.warn(`Firestore: deleteCoupon failed or timed out for coupon ${id}. Deleted locally.`, error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  // Categories
+  private getLocalCategories(): CategoryItem[] {
+    try {
+      const local = localStorage.getItem('cached_categories');
+      if (local) {
+        const parsed: CategoryItem[] = JSON.parse(local);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to parse cached categories:", e instanceof Error ? e.message : String(e));
+    }
+    return DEFAULT_CATEGORIES;
+  }
+
+  private saveLocalCategories(categories: CategoryItem[]): void {
+    try {
+      localStorage.setItem('cached_categories', JSON.stringify(categories));
+    } catch (e) {
+      console.warn("Failed to serialize categories to localStorage:", e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  private async seedCategories(): Promise<CategoryItem[]> {
+    const seedPromise = (async () => {
+      const batch = writeBatch(db);
+      const col = collection(db, 'categories');
+      const created: CategoryItem[] = [];
+      DEFAULT_CATEGORIES.forEach((cat) => {
+        const docRef = doc(col);
+        const { id, ...data } = cat;
+        const payload = { ...data, createdAt: new Date().toISOString() };
+        batch.set(docRef, payload);
+        created.push({ id: docRef.id, ...payload });
+      });
+      await batch.commit();
+      return created;
+    })();
+
+    try {
+      return await runWithTimeout(seedPromise, 2500);
+    } catch (error) {
+      console.warn("Firestore: category seeding skipped/timed out, using default categories.", error instanceof Error ? error.message : String(error));
+      return DEFAULT_CATEGORIES;
+    }
+  }
+
+  async getCategories(): Promise<CategoryItem[]> {
+    try {
+      const fetchPromise = (async () => {
+        const querySnapshot = await getDocs(collection(db, 'categories'));
+        const list: CategoryItem[] = [];
+        querySnapshot.forEach((d) => {
+          list.push({ id: d.id, ...d.data() } as CategoryItem);
+        });
+        if (list.length === 0) {
+          return await this.seedCategories();
+        }
+        return list.sort((a, b) => a.name.localeCompare(b.name));
+      })();
+
+      const categories = await runWithTimeout(fetchPromise, 1500);
+      this.saveLocalCategories(categories);
+      return categories;
+    } catch (error) {
+      console.warn("Firestore: getCategories failed/timed out. Using cached/default categories.", error instanceof Error ? error.message : String(error));
+      return this.getLocalCategories();
+    }
+  }
+
+  async addCategory(category: Omit<CategoryItem, 'id' | 'createdAt'>): Promise<CategoryItem> {
+    const cleanPayload = {
+      name: category.name.trim(),
+      icon: category.icon.trim() || '📦',
+      description: category.description.trim() || 'Curated collection',
+      gradient: category.gradient || 'from-violet-500/25 to-cyan-500/25',
+      createdAt: new Date().toISOString(),
+    };
+    const localItem: CategoryItem = {
+      id: 'cat_' + Math.random().toString(36).substring(2, 9),
+      ...cleanPayload,
+    };
+
+    try {
+      const addPromise = (async () => {
+        const docRef = await addDoc(collection(db, 'categories'), cleanPayload);
+        return { id: docRef.id, ...cleanPayload } as CategoryItem;
+      })();
+      const added = await runWithTimeout(addPromise, 1500);
+      const current = this.getLocalCategories().filter(c => c.name.toLowerCase() !== added.name.toLowerCase());
+      current.push(added);
+      this.saveLocalCategories(current);
+      return added;
+    } catch (error) {
+      console.warn("Firestore: addCategory failed/timed out. Saved locally.", error instanceof Error ? error.message : String(error));
+      const current = this.getLocalCategories().filter(c => c.name.toLowerCase() !== localItem.name.toLowerCase());
+      current.push(localItem);
+      this.saveLocalCategories(current);
+      return localItem;
+    }
+  }
+
+  async updateCategory(category: CategoryItem): Promise<void> {
+    const updated: CategoryItem = {
+      ...category,
+      name: category.name.trim(),
+      icon: category.icon.trim() || '📦',
+      description: category.description.trim() || 'Curated collection',
+    };
+    const current = this.getLocalCategories().map(c => c.id === updated.id ? updated : c);
+    this.saveLocalCategories(current);
+
+    try {
+      const updatePromise = (async () => {
+        const ref = doc(db, 'categories', updated.id);
+        const { id, ...data } = updated;
+        await updateDoc(ref, data);
+      })();
+      await runWithTimeout(updatePromise, 1500);
+    } catch (error) {
+      console.warn(`Firestore: updateCategory failed/timed out for ${category.id}. Saved locally.`, error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    const current = this.getLocalCategories().filter(c => c.id !== id);
+    this.saveLocalCategories(current);
+
+    try {
+      await runWithTimeout(deleteDoc(doc(db, 'categories', id)), 1500);
+    } catch (error) {
+      console.warn(`Firestore: deleteCategory failed/timed out for ${id}. Deleted locally.`, error instanceof Error ? error.message : String(error));
     }
   }
 }

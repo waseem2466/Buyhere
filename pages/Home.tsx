@@ -1,15 +1,16 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Star, ShieldCheck, Truck, Zap, Sparkles, Smartphone, ShoppingBag, Wallet, Laptop, Heart } from 'lucide-react';
+import { ArrowRight, Sparkles, Wrench } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { storeService } from '../services/storeService';
-import { Product } from '../types';
+import { Product, CategoryItem } from '../types';
 import ProductCard from '../components/ProductCard';
-import { CATEGORIES } from '../constants';
+import { DEFAULT_CATEGORIES } from '../constants';
 
 const Home: React.FC = () => {
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [selectedHomeCategory, setSelectedHomeCategory] = useState<string>('All');
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -17,8 +18,12 @@ const Home: React.FC = () => {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const products = await storeService.getProducts();
+        const [products, cats] = await Promise.all([
+          storeService.getProducts(),
+          storeService.getCategories(),
+        ]);
         setAllProducts(products);
+        setCategories(cats);
         // Filter featured products or get the first 6
         const featured = products.filter(p => p.featured);
         setFeaturedProducts(featured.length > 0 ? featured.slice(0, 6) : products.slice(0, 6));
@@ -38,17 +43,13 @@ const Home: React.FC = () => {
     return allProducts.filter(p => p.category === selectedHomeCategory);
   }, [selectedHomeCategory, featuredProducts, allProducts]);
 
-  // Category Icon & Details Map
-  const categoryMeta: Record<string, { icon: string; desc: string; color: string }> = {
-    "Baby Items": { icon: "🍼", desc: "Safe, organic infant goods", color: "from-pink-500/20 to-purple-500/20" },
-    "Footwear": { icon: "👟", desc: "Premium sport & class shoes", color: "from-blue-500/20 to-indigo-500/20" },
-    "Hand Bags": { icon: "👜", desc: "Elegant designer bags", color: "from-purple-500/20 to-fuchsia-500/20" },
-    "Wallets": { icon: "💼", desc: "Genuine leather bi-folds", color: "from-amber-500/20 to-orange-500/20" },
-    "Kitchen": { icon: "🍳", desc: "Chef-grade accessories", color: "from-teal-500/20 to-cyan-500/20" },
-    "Electrical": { icon: "🔌", desc: "Advanced smart gear", color: "from-red-500/20 to-yellow-500/20" },
-    "Toys": { icon: "🧸", desc: "Creative block playsets", color: "from-sky-500/20 to-emerald-500/20" },
-    "Beauty": { icon: "✨", desc: "Nourishing vitamin serums", color: "from-fuchsia-500/20 to-rose-500/20" },
-  };
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    allProducts.forEach((p) => {
+      counts[p.category] = (counts[p.category] || 0) + 1;
+    });
+    return counts;
+  }, [allProducts]);
 
   const handleCategoryClick = (categoryName: string) => {
     navigate(`/shop?category=${encodeURIComponent(categoryName)}`);
@@ -90,8 +91,26 @@ const Home: React.FC = () => {
 
             {/* Structured Description */}
             <p className="text-slate-600 dark:text-gray-300 text-lg leading-relaxed max-w-xl">
-              Discover premium fashion, footwear, handbags, beauty products, smart electronics, kitchen accessories and thousands of verified household products in one modern luxury experience.
+              Discover pro-grade power tools, hardware &amp; DIY gear, smart electronics, fashion, footwear, handbags, beauty, and curated home essentials in one modern luxury marketplace.
             </p>
+
+            {/* Quick Featured Category Pills */}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => handleCategoryClick('Power Tools')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-300 hover:bg-amber-500/25 transition-colors"
+              >
+                <Wrench size={13} /> Power Tools &amp; Hardware
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCategoryClick('Tech & Gadgets')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-violet-500/15 border border-violet-500/30 text-violet-600 dark:text-violet-300 hover:bg-violet-500/25 transition-colors"
+              >
+                🎧 Smart Tech &amp; Electrical
+              </button>
+            </div>
 
             {/* Action Buttons */}
             <div className="flex flex-wrap gap-4 pt-4">
@@ -188,26 +207,37 @@ const Home: React.FC = () => {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-            {CATEGORIES.map((category, index) => {
-              const meta = categoryMeta[category] || { icon: "✨", desc: "Premium quality selection", color: "from-white/10 to-transparent" };
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {categories.map((category) => {
+              const count = categoryCounts[category.name] || 0;
               return (
                 <div
-                  key={index}
-                  onClick={() => handleCategoryClick(category)}
-                  className="group relative p-6 rounded-3xl bg-white/70 dark:bg-neutral-900/50 border border-slate-200 dark:border-white/5 hover:border-violet-300 dark:hover:border-white/15 backdrop-blur-xl hover:-translate-y-2 hover:bg-white dark:hover:bg-neutral-900 transition-all duration-300 cursor-pointer overflow-hidden shadow-sm"
+                  key={category.id}
+                  onClick={() => handleCategoryClick(category.name)}
+                  className="group relative p-6 rounded-3xl bg-white/80 dark:bg-neutral-900/60 border border-slate-200 dark:border-white/10 hover:border-violet-400 dark:hover:border-cyan-400/40 backdrop-blur-xl hover:-translate-y-2 hover:bg-white dark:hover:bg-neutral-900 transition-all duration-300 cursor-pointer overflow-hidden shadow-sm hover:shadow-2xl"
                 >
                   {/* Subtle Gradient Glow in Corner */}
-                  <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-br ${meta.color} blur-xl rounded-full opacity-50`} />
+                  <div className={`absolute -top-4 -right-4 w-28 h-28 bg-gradient-to-br ${category.gradient || 'from-violet-500/25 to-cyan-500/25'} blur-xl rounded-full opacity-60 group-hover:opacity-100 transition-opacity`} />
                   
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 flex items-center justify-center text-2xl mb-5 shadow-lg group-hover:scale-110 transition-transform">
-                    {meta.icon}
+                  <div className="relative flex items-start justify-between mb-5">
+                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-2xl shadow-lg group-hover:scale-110 transition-transform">
+                      {category.icon || '📦'}
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-gray-300 border border-slate-200/70 dark:border-white/10">
+                      {count} {count === 1 ? 'item' : 'items'}
+                    </span>
                   </div>
 
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-cyan-300 transition-colors">{category}</h3>
-                  <p className="text-slate-600 dark:text-gray-400 text-xs mt-2 leading-relaxed">
-                    {meta.desc}
+                  <h3 className="relative text-lg font-bold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-cyan-300 transition-colors">
+                    {category.name}
+                  </h3>
+                  <p className="relative text-slate-600 dark:text-gray-400 text-xs mt-1.5 leading-relaxed line-clamp-2">
+                    {category.description || 'Premium quality selection'}
                   </p>
+                  <div className="relative mt-4 flex items-center gap-1 text-xs font-bold text-violet-600 dark:text-cyan-400 opacity-75 group-hover:opacity-100 group-hover:translate-x-1 transition-all">
+                    <span>Explore</span>
+                    <ArrowRight size={13} />
+                  </div>
                 </div>
               );
             })}
@@ -241,21 +271,20 @@ const Home: React.FC = () => {
           {/* INTERACTIVE CATEGORY TAPS */}
           <div className="mb-12 overflow-x-auto pb-4 custom-scrollbar">
             <div className="flex gap-2.5 md:gap-3.5 min-w-max p-2 bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-[2rem] backdrop-blur-3xl shadow-xl dark:shadow-2xl">
-              {['All', ...CATEGORIES].map((tab) => {
-                const isActive = selectedHomeCategory === tab;
-                const icon = tab === 'All' ? '✨' : (categoryMeta[tab]?.icon || '🛍️');
+              {[{ name: 'All', icon: '✨' }, ...categories].map((tab) => {
+                const isActive = selectedHomeCategory === tab.name;
                 return (
                   <button
-                    key={tab}
-                    onClick={() => setSelectedHomeCategory(tab)}
+                    key={tab.name}
+                    onClick={() => setSelectedHomeCategory(tab.name)}
                     className={`px-6 py-3.5 rounded-2xl text-xs md:text-sm font-extrabold tracking-wider uppercase flex items-center gap-2 transition-all duration-300 outline-none cursor-pointer ${
                       isActive
                         ? 'bg-gradient-to-r from-violet-600 to-cyan-500 text-white shadow-xl shadow-violet-500/20 scale-[1.02] border border-white/15'
                         : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white bg-slate-100/70 dark:bg-white/5 border border-slate-200/70 dark:border-white/5 hover:bg-white dark:hover:bg-white/10 hover:border-slate-300 dark:hover:border-white/10'
                     }`}
                   >
-                    <span>{icon}</span>
-                    <span>{tab}</span>
+                    <span>{tab.icon || '📦'}</span>
+                    <span>{tab.name}</span>
                   </button>
                 );
               })}
