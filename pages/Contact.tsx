@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, Phone, MapPin, Send, CheckCircle2 } from 'lucide-react';
+import { Mail, Phone, MapPin, Send, CheckCircle2, MessageCircle } from 'lucide-react';
 import { MAP_EMBED_URL, APP_NAME, CONTACT_EMAIL, CONTACT_PHONES, STORE_ADDRESS, WHATSAPP_NUMBER } from '../constants';
 
 const Contact: React.FC = () => {
@@ -27,9 +27,12 @@ const Contact: React.FC = () => {
   return (
     <div className="pt-32 pb-20 px-6 max-w-7xl mx-auto min-h-screen">
       <div className="text-center mb-16 animate-fade-in-up">
-        <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">Get in Touch</h1>
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-violet-500/10 border border-violet-500/20 text-violet-600 dark:text-cyan-300 text-xs font-bold uppercase tracking-wider mb-4">
+          <MessageCircle size={14} /> Direct WhatsApp &amp; Kanthale HQ
+        </div>
+        <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white mb-4">Get in Touch</h1>
         <p className="text-lg text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
-          We'd love to hear from you. Whether you have a question about our products, need assistance, or just want to say hello.
+          Have a question about power tools, sizing, bulk wholesale orders, or delivery? Chat with our Sri Lanka support team directly.
         </p>
       </div>
 
@@ -101,7 +104,7 @@ const Contact: React.FC = () => {
                 placeholder="Write your message here..."
               />
             </div>
-            <button type="submit" className="w-full py-4 bg-gray-900 dark:bg-white dark:text-gray-900 text-white rounded-xl font-bold shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex items-center justify-center gap-2">
+            <button type="submit" className="w-full py-4 bg-gradient-to-r from-violet-600 to-cyan-500 text-white rounded-xl font-bold shadow-lg shadow-violet-500/20 hover:opacity-95 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2">
               <Send size={18} /> Send via WhatsApp
             </button>
           </form>

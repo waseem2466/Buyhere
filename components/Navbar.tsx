@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShoppingCart, Menu, X, Sun, Moon, User as UserIcon, LogOut, Search, Heart } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useTheme } from '../context/ThemeContext';
@@ -89,32 +90,30 @@ const Navbar: React.FC = () => {
 
           {/* Desktop Links - Centered */}
           <div className="hidden md:flex items-center gap-1">
-            <div className="p-1.5 rounded-full bg-white/40 dark:bg-white/5 border border-white/20 dark:border-white/5 backdrop-blur-md shadow-sm flex items-center gap-1">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.path}
-                  to={link.path}
-                  className={`px-5 py-2 rounded-full text-sm font-semibold transition-all duration-300 ${
-                    location.pathname === link.path
-                      ? 'bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-md transform scale-105'
-                      : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-white/30 dark:hover:bg-white/5'
-                  }`}
-                >
-                  {link.name}
-                </Link>
-              ))}
-              {isAdmin && (
-                <Link
-                  to="/admin"
-                  className={`px-5 py-2 rounded-full text-sm font-semibold transition-all duration-300 ${
-                    location.pathname === '/admin'
-                      ? 'bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-md'
-                      : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
-                  }`}
-                >
-                  Admin
-                </Link>
-              )}
+            <div className="p-1.5 rounded-full bg-white/55 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 backdrop-blur-xl shadow-sm flex items-center gap-1">
+              {[...navLinks, ...(isAdmin ? [{ name: 'Admin', path: '/admin' }] : [])].map((link) => {
+                const isActive = location.pathname === link.path;
+                return (
+                  <Link
+                    key={link.path}
+                    to={link.path}
+                    className={`relative px-5 py-2 rounded-full text-sm font-semibold transition-colors duration-200 ${
+                      isActive
+                        ? 'text-white'
+                        : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="nav-active-pill"
+                        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                        className="absolute inset-0 rounded-full bg-gradient-to-r from-violet-600 to-cyan-500 shadow-md shadow-violet-500/20"
+                      />
+                    )}
+                    <span className="relative z-10">{link.name}</span>
+                  </Link>
+                );
+              })}
             </div>
           </div>
 

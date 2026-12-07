@@ -512,22 +512,31 @@ const Home: React.FC = () => {
           </div>
 
           {/* INTERACTIVE CATEGORY TAPS */}
-          <div className="mb-12 overflow-x-auto pb-4 custom-scrollbar">
-            <div className="flex gap-2.5 md:gap-3.5 min-w-max p-2 bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-[2rem] backdrop-blur-3xl shadow-xl dark:shadow-2xl">
+          <div className="mb-12 overflow-x-auto pb-2 no-scrollbar">
+            <div className="flex gap-2 min-w-max p-2 bg-white/75 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-[2rem] backdrop-blur-3xl shadow-xl dark:shadow-2xl">
               {[{ name: 'All', icon: 'sparkles' }, ...categories].map((tab) => {
                 const isActive = selectedHomeCategory === tab.name;
                 return (
                   <button
                     key={tab.name}
                     onClick={() => setSelectedHomeCategory(tab.name)}
-                    className={`px-6 py-3.5 rounded-2xl text-xs md:text-sm font-extrabold tracking-wider uppercase flex items-center gap-2 transition-all duration-300 outline-none cursor-pointer ${
+                    className={`relative px-5 py-3 rounded-2xl text-xs md:text-sm font-extrabold tracking-wider uppercase flex items-center gap-2 transition-colors duration-200 outline-none cursor-pointer ${
                       isActive
-                        ? 'bg-gradient-to-r from-violet-600 to-cyan-500 text-white shadow-xl shadow-violet-500/20 scale-[1.02] border border-white/15'
-                        : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white bg-slate-100/70 dark:bg-white/5 border border-slate-200/70 dark:border-white/5 hover:bg-white dark:hover:bg-white/10 hover:border-slate-300 dark:hover:border-white/10'
+                        ? 'text-white'
+                        : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-white/5'
                     }`}
                   >
-                    <CategoryIcon icon={tab.icon} name={tab.name} size={15} />
-                    <span>{tab.name}</span>
+                    {isActive && (
+                      <motion.span
+                        layoutId="home-cat-pill"
+                        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                        className="absolute inset-0 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 shadow-lg shadow-violet-500/25"
+                      />
+                    )}
+                    <span className="relative z-10 inline-flex items-center gap-2">
+                      <CategoryIcon icon={tab.icon} name={tab.name} size={15} />
+                      <span>{tab.name}</span>
+                    </span>
                   </button>
                 );
               })}

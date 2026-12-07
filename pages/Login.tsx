@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, Lock, User, ArrowRight, Loader, AlertCircle, Globe, ExternalLink, Info } from 'lucide-react';
+import { Mail, Lock, User, ArrowRight, Loader, AlertCircle, Globe, ExternalLink, Eye, EyeOff, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { User as UserType } from '../types';
+import { APP_NAME, LOGO_URL } from '../constants';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
   const { login, loginWithGoogle, loginAsDemoUser, register, loading } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [showDomainHelp, setShowDomainHelp] = useState(false);
   
@@ -105,16 +107,23 @@ const Login: React.FC = () => {
       <div className="w-full max-w-md animate-fade-in-up">
         
         {/* Card */}
-        <div className="glass-panel rounded-3xl p-8 md:p-10 relative overflow-hidden">
-          {/* Decorative gradients */}
-          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-purple-500 to-pink-500"></div>
+        <div className="glass-panel luxury-ring rounded-3xl p-8 md:p-10 relative overflow-hidden shadow-2xl">
+          <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500"></div>
           
           <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+            <div className="inline-flex h-12 px-3 py-1.5 rounded-2xl bg-white/95 shadow-md ring-1 ring-black/5 mb-4">
+              <img src={LOGO_URL} alt={APP_NAME} className="h-full w-auto object-contain" />
+            </div>
+            <div className="flex justify-center mb-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/10 text-violet-600 dark:text-cyan-300 text-[11px] font-bold uppercase tracking-wider">
+                <Sparkles size={11} /> Member Access
+              </span>
+            </div>
+            <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white mb-1.5">
               {isLogin ? 'Welcome Back' : 'Create Account'}
             </h1>
-            <p className="text-gray-500 dark:text-gray-400">
-              {isLogin ? 'Sign in to access your account' : 'Join us for a premium shopping experience'}
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {isLogin ? `Sign in to your ${APP_NAME} account` : `Join ${APP_NAME} for faster checkout & tracking`}
             </p>
           </div>
 
@@ -148,13 +157,21 @@ const Login: React.FC = () => {
             <div className="relative">
               <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
               <input 
-                type="password" 
+                type={showPassword ? 'text' : 'password'} 
                 placeholder="Password"
-                className="w-full pl-12 pr-4 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white border border-gray-200 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+                className="w-full pl-12 pr-12 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white border border-gray-200 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
                 value={formData.password}
                 onChange={e => setFormData({...formData, password: e.target.value})}
                 required
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 dark:hover:text-white p-1"
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
             </div>
 
             {error && (
@@ -216,7 +233,7 @@ const Login: React.FC = () => {
             <button 
               type="submit" 
               disabled={loading}
-              className="w-full py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-bold shadow-lg hover:shadow-purple-500/40 hover:-translate-y-1 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:hover:translate-y-0"
+              className="w-full py-4 bg-gradient-to-r from-violet-600 to-cyan-500 text-white rounded-xl font-bold shadow-lg hover:shadow-violet-500/30 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:hover:translate-y-0"
             >
               {loading ? <Loader className="animate-spin" size={20} /> : (
                 <>
@@ -248,28 +265,15 @@ const Login: React.FC = () => {
           </button>
 
           <div className="mt-8 text-center">
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
               {isLogin ? "Don't have an account? " : "Already have an account? "}
               <button 
                 onClick={() => { setIsLogin(!isLogin); setError(''); setShowDomainHelp(false); }}
-                className="text-purple-600 dark:text-purple-400 font-bold hover:underline"
+                className="text-violet-600 dark:text-cyan-400 font-bold hover:underline"
               >
                 {isLogin ? 'Sign Up' : 'Sign In'}
               </button>
             </p>
-          </div>
-
-          <div className="mt-6 pt-6 border-t border-gray-200/50 dark:border-gray-700/50 text-center flex flex-col items-center gap-1">
-             <div className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-gray-500 mb-1">
-               <Info size={12} />
-               <span>Firebase Config Helper</span>
-             </div>
-             <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Add to Firebase Authorized Domains:</p>
-             <div className="flex flex-col gap-1 w-full px-4">
-                <code className="text-xs bg-gray-100 dark:bg-black/30 px-2 py-1 rounded select-all text-gray-600 dark:text-gray-300 font-mono border border-gray-200 dark:border-gray-800 break-all">
-                  {window.location.hostname}
-                </code>
-             </div>
           </div>
         </div>
       </div>

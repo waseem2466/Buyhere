@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Package, LogOut, MapPin, Settings, ChevronRight, Home as HomeIcon, Plus, Trash2, Check } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { storeService } from '../services/storeService';
 import { Order, SavedAddress } from '../types';
@@ -107,51 +108,39 @@ const Profile: React.FC = () => {
                </div>
             </div>
 
-            <nav className="space-y-1">
-               <button 
-                  onClick={() => setActiveTab('orders')}
-                  className={`w-full flex items-center justify-between p-3 rounded-xl transition-all font-medium text-sm ${
-                    activeTab === 'orders' 
-                    ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 border-l-4 border-indigo-600 dark:border-indigo-400' 
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/5 border-l-4 border-transparent'
-                  }`}
-               >
-                  <div className="flex items-center gap-3">
-                     <Package size={18} />
-                     <span>Your Orders</span>
-                  </div>
-                  {activeTab === 'orders' && <ChevronRight size={16} />}
-               </button>
-
-               <button 
-                  onClick={() => setActiveTab('addresses')}
-                  className={`w-full flex items-center justify-between p-3 rounded-xl transition-all font-medium text-sm ${
-                    activeTab === 'addresses' 
-                    ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 border-l-4 border-indigo-600 dark:border-indigo-400' 
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/5 border-l-4 border-transparent'
-                  }`}
-               >
-                  <div className="flex items-center gap-3">
-                     <MapPin size={18} />
-                     <span>Addresses</span>
-                  </div>
-                  {activeTab === 'addresses' && <ChevronRight size={16} />}
-               </button>
-
-               <button 
-                  onClick={() => setActiveTab('settings')}
-                  className={`w-full flex items-center justify-between p-3 rounded-xl transition-all font-medium text-sm ${
-                    activeTab === 'settings' 
-                    ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 border-l-4 border-indigo-600 dark:border-indigo-400' 
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/5 border-l-4 border-transparent'
-                  }`}
-               >
-                  <div className="flex items-center gap-3">
-                     <Settings size={18} />
-                     <span>Settings</span>
-                  </div>
-                  {activeTab === 'settings' && <ChevronRight size={16} />}
-               </button>
+            <nav className="space-y-1.5 p-2 rounded-2xl bg-white/50 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 backdrop-blur-xl">
+              {([
+                { id: 'orders', label: 'Your Orders', Icon: Package },
+                { id: 'addresses', label: 'Addresses', Icon: MapPin },
+                { id: 'settings', label: 'Settings', Icon: Settings },
+              ] as const).map(({ id, label, Icon }) => {
+                const isActive = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setActiveTab(id)}
+                    className={`relative w-full flex items-center justify-between p-3.5 rounded-xl transition-colors font-semibold text-sm cursor-pointer ${
+                      isActive
+                        ? 'text-white'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="profile-tab-pill"
+                        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                        className="absolute inset-0 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 shadow-md shadow-violet-500/20"
+                      />
+                    )}
+                    <div className="relative z-10 flex items-center gap-3">
+                      <Icon size={18} />
+                      <span>{label}</span>
+                    </div>
+                    {isActive && <ChevronRight size={16} className="relative z-10" />}
+                  </button>
+                );
+              })}
             </nav>
 
             <div className="mt-8 pt-8 border-t border-gray-200/50 dark:border-gray-700/50">

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Phone, Mail, MessageCircle } from 'lucide-react';
+import { MapPin, Phone, Mail, MessageCircle, ShieldCheck, Truck, CreditCard, QrCode, Banknote } from 'lucide-react';
 import { APP_NAME, CONTACT_EMAIL, CONTACT_PHONES, STORE_ADDRESS, WHATSAPP_NUMBER, LOGO_URL } from '../constants';
 
 const Footer: React.FC = () => {
@@ -81,8 +81,25 @@ const Footer: React.FC = () => {
 
         </div>
 
-        <div className="border-t border-gray-200/50 dark:border-gray-700/50 mt-12 pt-8 text-center text-gray-500 dark:text-gray-400 text-sm">
+        <div className="border-t border-gray-200/50 dark:border-gray-700/50 mt-12 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-gray-500 dark:text-gray-400 text-sm">
           <p>&copy; {new Date().getFullYear()} {APP_NAME}. All rights reserved.</p>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/50 dark:bg-white/5 border border-gray-200/70 dark:border-white/10">
+              <Truck size={12} className="text-cyan-500" /> Island-Wide Delivery
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/50 dark:bg-white/5 border border-gray-200/70 dark:border-white/10">
+              <Banknote size={12} className="text-emerald-500" /> COD
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/50 dark:bg-white/5 border border-gray-200/70 dark:border-white/10">
+              <QrCode size={12} className="text-orange-500" /> Lanka QR
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/50 dark:bg-white/5 border border-gray-200/70 dark:border-white/10">
+              <CreditCard size={12} className="text-blue-500" /> PayPal
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/50 dark:bg-white/5 border border-gray-200/70 dark:border-white/10">
+              <ShieldCheck size={12} className="text-purple-500" /> Verified Store
+            </span>
+          </div>
         </div>
       </div>
     </footer>

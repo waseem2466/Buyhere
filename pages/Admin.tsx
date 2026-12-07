@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import { 
   Package, Plus, Trash, Search, X, Save, Upload, Edit, 
   ChevronDown, ChevronUp, ShoppingBag, Sparkles, Sliders, 
@@ -582,72 +583,43 @@ const Admin: React.FC = () => {
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-6 font-sans">Admin Control Center</h1>
         
         {/* Glass Pill Tabs */}
-        <div className="flex flex-wrap gap-2 p-1 bg-white/40 dark:bg-white/5 rounded-xl w-fit border border-white/20">
-          <button 
-            onClick={() => setActiveTab('dashboard')}
-            className={`px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${
-              activeTab === 'dashboard' 
-                ? 'bg-white dark:bg-gray-800 text-purple-600 dark:text-purple-400 shadow-md ring-1 ring-black/5' 
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-             <BarChart3 size={16} /> Analytics Info
-          </button>
-
-          <button 
-            onClick={() => setActiveTab('products')}
-            className={`px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${
-              activeTab === 'products' 
-                ? 'bg-white dark:bg-gray-800 text-purple-600 dark:text-purple-400 shadow-md ring-1 ring-black/5' 
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-             <Package size={16} /> Products ({products.length})
-          </button>
-
-          <button 
-            onClick={() => setActiveTab('categories')}
-            className={`px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${
-              activeTab === 'categories' 
-                ? 'bg-white dark:bg-gray-800 text-purple-600 dark:text-purple-400 shadow-md ring-1 ring-black/5' 
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-             <Layers size={16} /> Categories ({categories.length})
-          </button>
-
-          <button 
-            onClick={() => setActiveTab('orders')}
-            className={`px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${
-              activeTab === 'orders' 
-                ? 'bg-white dark:bg-gray-800 text-purple-600 dark:text-purple-400 shadow-md ring-1 ring-black/5' 
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-             <ShoppingBag size={16} /> Orders ({orders.length})
-          </button>
-
-          <button 
-            onClick={() => setActiveTab('coupons')}
-            className={`px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${
-              activeTab === 'coupons' 
-                ? 'bg-white dark:bg-gray-800 text-purple-600 dark:text-purple-400 shadow-md ring-1 ring-black/5' 
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-             <Tag size={16} /> Promo Coupons ({coupons.length})
-          </button>
-
-          <button 
-            onClick={() => setActiveTab('settings')}
-            className={`px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 ${
-              activeTab === 'settings' 
-                ? 'bg-white dark:bg-gray-800 text-purple-600 dark:text-purple-400 shadow-md ring-1 ring-black/5' 
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-             <Settings size={16} /> WhatsApp Agent
-          </button>
+        <div className="overflow-x-auto pb-2 no-scrollbar">
+          <div className="flex gap-1.5 p-1.5 bg-white/60 dark:bg-white/5 rounded-2xl w-fit min-w-max border border-slate-200/80 dark:border-white/10 backdrop-blur-xl shadow-sm">
+            {([
+              { id: 'dashboard', label: 'Analytics Info', Icon: BarChart3 },
+              { id: 'products', label: `Products (${products.length})`, Icon: Package },
+              { id: 'categories', label: `Categories (${categories.length})`, Icon: Layers },
+              { id: 'orders', label: `Orders (${orders.length})`, Icon: ShoppingBag },
+              { id: 'coupons', label: `Promo Coupons (${coupons.length})`, Icon: Tag },
+              { id: 'settings', label: 'WhatsApp Agent', Icon: Settings },
+            ] as const).map(({ id, label, Icon }) => {
+              const isActive = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  className={`relative px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors flex items-center gap-2 cursor-pointer ${
+                    isActive
+                      ? 'text-white'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="admin-tab-pill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                      className="absolute inset-0 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 shadow-md shadow-violet-500/20"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-2">
+                    <Icon size={16} />
+                    <span>{label}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
