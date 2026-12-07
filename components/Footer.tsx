@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Phone, Mail, MessageCircle } from 'lucide-react';
-import { APP_NAME, CONTACT_EMAIL, CONTACT_PHONES, STORE_ADDRESS, WHATSAPP_NUMBER } from '../constants';
+import { APP_NAME, CONTACT_EMAIL, CONTACT_PHONES, STORE_ADDRESS, WHATSAPP_NUMBER, LOGO_URL } from '../constants';
 
 const Footer: React.FC = () => {
   return (
@@ -10,10 +10,12 @@ const Footer: React.FC = () => {
         <div className="grid md:grid-cols-4 gap-8">
           
           <div className="col-span-1 md:col-span-2">
-            <Link to="/" className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-600 to-pink-500 flex items-center justify-center text-white font-bold text-sm shadow-md">
-                WR
-              </div>
+            <Link to="/" className="flex items-center gap-2.5 mb-4">
+              <img
+                src={LOGO_URL}
+                alt={APP_NAME}
+                className="w-9 h-9 rounded-lg object-contain shadow-md bg-white/10 p-0.5 border border-white/10"
+              />
               <span className="text-xl font-bold text-gray-900 dark:text-white">{APP_NAME}</span>
             </Link>
             <p className="text-gray-600 dark:text-gray-400 mb-6 max-w-xs leading-relaxed">

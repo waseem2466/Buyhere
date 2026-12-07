@@ -9,8 +9,7 @@ export const STORE_ADDRESS = "411/7 Kandy Road, Mollipothana, Kanthale";
 export const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID || "";
 export const DEFAULT_LKR_PER_USD = Number(import.meta.env.VITE_LKR_PER_USD) || 300;
 
-// FIX: Google Drive links don't work for websites. Using a generated logo that matches the theme.
-export const LOGO_URL = "https://ui-avatars.com/api/?name=WR+Smile&background=7c3aed&color=fff&size=128&bold=true";
+export const LOGO_URL = "https://res.cloudinary.com/wrsmile/image/upload/f_auto,q_auto,w_256/v1775821064/WR_s_1_1_vvwqdl.png";
 
 export const DEFAULT_CATEGORIES: CategoryItem[] = [
   { id: "cat_power_tools", name: "Power Tools", icon: "🛠️", description: "Cordless drills, grinders & workshop gear", gradient: "from-amber-500/25 to-orange-500/25", createdAt: "2026-01-01T00:00:00.000Z" },

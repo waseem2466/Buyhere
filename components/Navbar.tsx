@@ -4,7 +4,7 @@ import { ShoppingCart, Menu, X, Sun, Moon, User as UserIcon, LogOut, Search } fr
 import { useCart } from '../context/CartContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { APP_NAME } from '../constants';
+import { APP_NAME, LOGO_URL } from '../constants';
 
 const Navbar: React.FC = () => {
   const { cartCount, toggleCart } = useCart();
@@ -61,9 +61,11 @@ const Navbar: React.FC = () => {
         <div className="flex items-center justify-between">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-fuchsia-500 flex items-center justify-center text-white font-bold text-lg shadow-lg group-hover:scale-110 transition-transform duration-300">
-              WR
-            </div>
+            <img
+              src={LOGO_URL}
+              alt={APP_NAME}
+              className="w-10 h-10 rounded-xl object-contain shadow-lg group-hover:scale-110 transition-transform duration-300 bg-white/10 p-0.5 border border-white/15"
+            />
             <span className={`text-xl font-bold tracking-tight transition-opacity duration-300 ${isScrolled ? 'opacity-100' : 'opacity-100'} text-gray-900 dark:text-white hidden sm:block`}>
               {APP_NAME}
             </span>

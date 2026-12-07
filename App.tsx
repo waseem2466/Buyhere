@@ -8,6 +8,7 @@ import Navbar from './components/Navbar';
 import CartSidebar from './components/CartSidebar';
 import Footer from './components/Footer';
 import WhatsAppFloat from './components/WhatsAppFloat';
+import { APP_NAME, LOGO_URL } from './constants';
 import Home from './pages/Home';
 import Shop from './pages/Shop';
 
@@ -55,8 +56,8 @@ const App: React.FC = () => {
               transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
               className="absolute inset-0 rounded-full border-4 border-violet-200 dark:border-violet-900 border-t-violet-600"
             />
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-xl font-bold text-gradient">WR</span>
+            <div className="absolute inset-0 flex items-center justify-center p-2">
+              <img src={LOGO_URL} alt={APP_NAME} className="w-full h-full object-contain rounded-full" />
             </div>
           </div>
           <motion.p
