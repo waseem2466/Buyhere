@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { 
   Package, Plus, Trash, Search, X, Save, Upload, Edit, 
   ChevronDown, ChevronUp, ShoppingBag, Sparkles, Sliders, 
-  TrendingUp, Users, DollarSign, BarChart3, PieChart, Settings, Tag, Layers
+  TrendingUp, Users, DollarSign, BarChart3, PieChart, Settings, Tag, Layers,
+  Flame, ShoppingCart, AlertTriangle, Lightbulb, CheckCircle2, Wand2, Maximize2
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
@@ -15,6 +16,7 @@ import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES } from '../constants';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import StudioFrame from '../components/StudioFrame';
+import CategoryIcon, { CATEGORY_ICON_OPTIONS } from '../components/CategoryIcon';
 import {
   isCloudinaryUrl,
   optimizeCloudinaryUrl,
@@ -22,7 +24,6 @@ import {
   hasCloudinaryPreset,
 } from '../utils/cloudinary';
 
-const CATEGORY_ICON_PRESETS = ['🛠️', '🧰', '⚡', '🔧', '🔩', '💡', '🎧', '📱', '🏡', '🚗', '👟', '👜', '💼', '🍳', '🧸', '🍼', '✨', '⌚', '📦', '🎁'];
 const CATEGORY_GRADIENT_PRESETS = [
   { label: 'Amber / Orange', value: 'from-amber-500/25 to-orange-500/25' },
   { label: 'Violet / Cyan', value: 'from-violet-500/25 to-cyan-500/25' },
@@ -48,7 +49,7 @@ const Admin: React.FC = () => {
   const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
   const [categoryForm, setCategoryForm] = useState<Omit<CategoryItem, 'id' | 'createdAt'>>({
     name: '',
-    icon: '🛠️',
+    icon: 'wrench',
     description: '',
     gradient: 'from-amber-500/25 to-orange-500/25',
   });
@@ -142,7 +143,7 @@ const Admin: React.FC = () => {
     setEditingCategory(null);
     setCategoryForm({
       name: '',
-      icon: '🛠️',
+      icon: 'wrench',
       description: '',
       gradient: 'from-amber-500/25 to-orange-500/25',
     });
@@ -688,7 +689,8 @@ const Admin: React.FC = () => {
               <div className="md:col-span-3 p-6 bg-white dark:bg-black/10 rounded-2xl border border-gray-100 dark:border-gray-800">
                 <div className="mb-4">
                   <h3 className="text-sm font-bold text-gray-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                    📈 Revenue Timeline Trend
+                    <TrendingUp size={16} className="text-purple-500" />
+                    Revenue Timeline Trend
                   </h3>
                   <span className="text-[11px] text-gray-400">Daily transaction volumes recorded in local currency</span>
                 </div>
@@ -718,7 +720,8 @@ const Admin: React.FC = () => {
               <div className="md:col-span-2 p-6 bg-white dark:bg-black/10 rounded-2xl border border-gray-100 dark:border-gray-800">
                 <div className="mb-4">
                   <h3 className="text-sm font-bold text-gray-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                    📊 Category Distribution
+                    <BarChart3 size={16} className="text-purple-500" />
+                    Category Distribution
                   </h3>
                   <span className="text-[11px] text-gray-400">Revenue contribution weighted across departments</span>
                 </div>
@@ -748,15 +751,19 @@ const Admin: React.FC = () => {
               <div className="flex justify-between items-center mb-4">
                 <div>
                   <h3 className="text-sm font-bold text-gray-800 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-                    🔥 Hot Sellers Leaderboard
+                    <Flame size={16} className="text-orange-500" />
+                    Hot Sellers Leaderboard
                   </h3>
                   <p className="text-[11px] text-gray-400">Our best performing list of items according to global checkouts done on WR Smile & Supplies</p>
                 </div>
               </div>
 
               {bestSellers.length === 0 ? (
-                <div className="text-center text-gray-400 dark:text-gray-500 py-12 text-sm leading-relaxed">
-                  🛒 No checkout transactions recorded yet.<br/>We've shown sample charts above. When buyers start placing WhatsApp orders, this leaderboard updates instantly!
+                <div className="text-center text-gray-400 dark:text-gray-500 py-12 text-sm leading-relaxed flex flex-col items-center gap-2">
+                  <ShoppingCart size={28} className="text-gray-400/70" />
+                  <p>
+                    No checkout transactions recorded yet.<br/>We&apos;ve shown sample charts above. When buyers start placing WhatsApp orders, this leaderboard updates instantly!
+                  </p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -838,13 +845,13 @@ const Admin: React.FC = () => {
                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
                              <span className="text-xs text-gray-400 dark:text-gray-500">{p.category}</span>
                              {p.discount ? (
-                               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300">
-                                 🏷️ {p.discount}% OFF
+                               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300">
+                                 <Tag size={10} /> {p.discount}% OFF
                                </span>
                              ) : null}
                              {p.outOfStockSizes && p.outOfStockSizes.length > 0 ? (
-                               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 dark:bg-red-950/20 text-red-650 dark:text-red-400">
-                                 ⚠️ Sold out: {p.outOfStockSizes.join(', ')}
+                               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 dark:bg-red-950/20 text-red-650 dark:text-red-400">
+                                 <AlertTriangle size={10} /> Sold out: {p.outOfStockSizes.join(', ')}
                                </span>
                              ) : null}
                            </div>
@@ -1111,7 +1118,7 @@ const Admin: React.FC = () => {
 
                 {settingsSuccess && (
                   <span className="text-xs font-semibold text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-950/20 px-3 py-2 rounded-lg border border-green-100 dark:border-green-900/30 animate-fade-in flex items-center gap-1.5">
-                    Integration configurations updated successfully! ✅
+                    <CheckCircle2 size={14} /> Integration configurations updated successfully!
                   </span>
                 )}
               </div>
@@ -1162,8 +1169,8 @@ const Admin: React.FC = () => {
                     >
                       <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-br ${cat.gradient || 'from-violet-500/20 to-cyan-500/20'} blur-xl rounded-full opacity-60 pointer-events-none`} />
                       <div className="relative flex items-start gap-3.5">
-                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center text-2xl shadow-md shrink-0">
-                          {cat.icon || '📦'}
+                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 to-cyan-500 text-white flex items-center justify-center shadow-md shrink-0">
+                          <CategoryIcon icon={cat.icon} name={cat.name} size={22} />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
@@ -1405,8 +1412,8 @@ const Admin: React.FC = () => {
               {/* Live Category Card Preview */}
               <div className="relative overflow-hidden p-4 rounded-2xl bg-slate-900 text-white border border-white/10 flex items-center gap-3.5">
                 <div className={`absolute top-0 right-0 w-20 h-20 bg-gradient-to-br ${categoryForm.gradient} blur-xl rounded-full opacity-70`} />
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 flex items-center justify-center text-2xl shadow-lg shrink-0">
-                  {categoryForm.icon || '📦'}
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-white flex items-center justify-center shadow-lg shrink-0">
+                  <CategoryIcon icon={categoryForm.icon} name={categoryForm.name} size={22} />
                 </div>
                 <div className="min-w-0">
                   <p className="font-bold text-sm truncate">{categoryForm.name || 'Category Name'}</p>
@@ -1427,30 +1434,25 @@ const Admin: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">Icon Emoji</label>
-                <div className="flex flex-wrap gap-1.5 mb-2">
-                  {CATEGORY_ICON_PRESETS.map((ic) => (
+                <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">Category Icon</label>
+                <div className="grid grid-cols-10 gap-1.5">
+                  {CATEGORY_ICON_OPTIONS.map(({ key, label, Icon }) => (
                     <button
-                      key={ic}
+                      key={key}
                       type="button"
-                      onClick={() => setCategoryForm({ ...categoryForm, icon: ic })}
-                      className={`w-8 h-8 rounded-lg text-base flex items-center justify-center border transition-all ${
-                        categoryForm.icon === ic
-                          ? 'border-purple-500 bg-purple-500/20 scale-110'
-                          : 'border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-white/10'
+                      title={label}
+                      aria-label={label}
+                      onClick={() => setCategoryForm({ ...categoryForm, icon: key })}
+                      className={`h-9 rounded-lg flex items-center justify-center border transition-all ${
+                        categoryForm.icon === key
+                          ? 'border-purple-500 bg-purple-500/20 text-purple-600 dark:text-purple-300 scale-105'
+                          : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10'
                       }`}
                     >
-                      {ic}
+                      <Icon size={16} />
                     </button>
                   ))}
                 </div>
-                <input
-                  type="text"
-                  value={categoryForm.icon}
-                  onChange={(e) => setCategoryForm({ ...categoryForm, icon: e.target.value })}
-                  placeholder="Or paste any emoji"
-                  className="w-full px-3 py-2 rounded-lg bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-purple-500"
-                />
               </div>
 
               <div>
@@ -1700,11 +1702,12 @@ const Admin: React.FC = () => {
                           <div className="flex flex-wrap items-center gap-1.5 pl-1">
                             <span className="text-[10px] font-bold text-gray-400 uppercase mr-1">Free Studio FX:</span>
                             {([
-                              { key: 'enhance', label: '✨ Auto Enhance' },
-                              { key: 'square', label: '⬜ Square 1:1 Pad' },
-                              { key: 'sharpen', label: '🔍 HD Sharpen' },
+                              { key: 'enhance', label: 'Auto Enhance', Icon: Wand2 },
+                              { key: 'square', label: 'Square 1:1 Pad', Icon: Maximize2 },
+                              { key: 'sharpen', label: 'HD Sharpen', Icon: Search },
                             ] as const).map((fx) => {
                               const active = hasCloudinaryPreset(url, fx.key);
+                              const FxIcon = fx.Icon;
                               return (
                                 <button
                                   key={fx.key}
@@ -1714,13 +1717,13 @@ const Admin: React.FC = () => {
                                     updatedUrls[index] = toggleCloudinaryPreset(url, fx.key);
                                     setProductForm(prev => ({ ...prev, images: updatedUrls }));
                                   }}
-                                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all inline-flex items-center gap-1 ${
                                     active
                                       ? 'bg-purple-600 text-white border-purple-500'
                                       : 'bg-white/60 dark:bg-white/5 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:border-purple-400'
                                   }`}
                                 >
-                                  {fx.label}
+                                  <FxIcon size={11} /> {fx.label}
                                 </button>
                               );
                             })}
@@ -1736,8 +1739,9 @@ const Admin: React.FC = () => {
                       <Plus size={14} /> Add Another Gallery Image URL
                     </button>
                   </div>
-                  <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-2 leading-relaxed">
-                    💡 <strong>Pro-Tip:</strong> Upload photos directly above or paste transparent PNGs from <b>remove.bg</b> to combine with our <b>WR Smile AI Studio Backdrop Framer</b>!
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-2 leading-relaxed flex items-start gap-1.5">
+                    <Lightbulb size={14} className="text-amber-500 shrink-0 mt-0.5" />
+                    <span><strong>Pro-Tip:</strong> Upload photos directly above or paste transparent PNGs from <b>remove.bg</b> to combine with our <b>WR Smile AI Studio Backdrop Framer</b>!</span>
                   </p>
                 </div>
 
@@ -1746,7 +1750,7 @@ const Admin: React.FC = () => {
                   <div className="flex items-center gap-2 mb-1">
                     <span className="p-1 px-2.5 bg-purple-600 dark:bg-purple-500 text-white rounded-full text-[10px] uppercase font-extrabold tracking-wider">NEW</span>
                     <h3 className="text-sm font-bold text-gray-800 dark:text-white flex items-center gap-1.5 font-sans">
-                      ✨ WR Smile AI Studio Backdrop Framer
+                      <Sparkles size={15} className="text-purple-500" /> WR Smile AI Studio Backdrop Framer
                     </h3>
                   </div>
                   
@@ -1759,12 +1763,12 @@ const Admin: React.FC = () => {
                         onChange={handleInputChange}
                         className="w-full px-3 py-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-purple-500 transition-all font-sans font-medium"
                       >
-                        <option value="none">❌ No Studio Backdrop (Raw Photo Only)</option>
-                        <option value="minimalist">🥚 Modern Minimalist (Clean Floor & Radial Spotlight)</option>
-                        <option value="velvet">👑 Luxury Black Velvet (Premium Satin Drapes & Neon Glow)</option>
-                        <option value="marble">🏛️ Cosmic Slate / Dark Marble (Gold Backlight Spotlight)</option>
-                        <option value="glass">💎 Liquid Reflections (Abstract Teal Glass Bokeh)</option>
-                        <option value="wood">🪵 Cedar Wood Terrace (Organic Leaf Contrast Overlay)</option>
+                        <option value="none">No Studio Backdrop (Raw Photo Only)</option>
+                        <option value="minimalist">Modern Minimalist (Clean Floor &amp; Radial Spotlight)</option>
+                        <option value="velvet">Luxury Black Velvet (Premium Satin Drapes &amp; Neon Glow)</option>
+                        <option value="marble">Cosmic Slate / Dark Marble (Gold Backlight Spotlight)</option>
+                        <option value="glass">Liquid Reflections (Abstract Teal Glass Bokeh)</option>
+                        <option value="wood">Cedar Wood Terrace (Organic Leaf Contrast Overlay)</option>
                       </select>
                     </div>
 
@@ -1883,8 +1887,8 @@ const Admin: React.FC = () => {
                           );
                         })}
                       </div>
-                      <p className="text-[10px] text-gray-400 dark:text-gray-500">
-                        💡 Flagged sizes will display a distinctive 'Out of stock' badge for customers and block them from adding that size to their cart.
+                      <p className="text-[10px] text-gray-400 dark:text-gray-500 flex items-center gap-1">
+                        <Lightbulb size={12} className="text-amber-500 shrink-0" /> Flagged sizes will display a distinctive &apos;Out of stock&apos; badge for customers and block them from adding that size to their cart.
                       </p>
                     </div>
                   )}

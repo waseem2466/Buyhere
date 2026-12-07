@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Send, MapPin, CheckCircle2, ExternalLink, CreditCard, Banknote, AlertCircle } from 'lucide-react';
+import { Send, MapPin, CheckCircle2, ExternalLink, CreditCard, Banknote, AlertCircle, Tag } from 'lucide-react';
 import { PayPalScriptProvider, PayPalButtons } from '@paypal/react-paypal-js';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -366,7 +366,9 @@ const Checkout: React.FC = () => {
           
           {/* Coupon Promo Widget */}
           <div className="mt-6 pt-6 border-t border-gray-200/30 dark:border-gray-700/30">
-            <h3 className="font-bold text-gray-800 dark:text-gray-100 text-sm mb-3">🏷️ Have a Promo Code?</h3>
+            <h3 className="font-bold text-gray-800 dark:text-gray-100 text-sm mb-3 flex items-center gap-1.5">
+              <Tag size={15} className="text-purple-500" /> Have a Promo Code?
+            </h3>
             <div className="flex gap-2">
               <input 
                 type="text" 

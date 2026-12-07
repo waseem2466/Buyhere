@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingBag, Plus } from 'lucide-react';
+import { Plus, Tag } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Product } from '../types';
 import { CURRENCY_SYMBOL } from '../constants';
@@ -70,9 +70,9 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               },
               opacity: { duration: 0.3 }
             }}
-            className="absolute top-4 right-4 z-10 bg-purple-600 text-white text-xs font-black px-3 py-1.5 rounded-full shadow-md cursor-default pointer-events-none"
+            className="absolute top-4 right-4 z-10 bg-purple-600 text-white text-xs font-black px-3 py-1.5 rounded-full shadow-md cursor-default pointer-events-none inline-flex items-center gap-1"
           >
-            🏷️ {product.discount}% OFF
+            <Tag size={12} /> {product.discount}% OFF
           </motion.div>
         )}
 

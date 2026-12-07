@@ -12,19 +12,19 @@ export const DEFAULT_LKR_PER_USD = Number(import.meta.env.VITE_LKR_PER_USD) || 3
 export const LOGO_URL = "https://res.cloudinary.com/wrsmile/image/upload/e_trim,f_auto,q_auto,w_400/v1775821064/WR_s_1_1_vvwqdl.png";
 
 export const DEFAULT_CATEGORIES: CategoryItem[] = [
-  { id: "cat_power_tools", name: "Power Tools", icon: "🛠️", description: "Cordless drills, grinders & workshop gear", gradient: "from-amber-500/25 to-orange-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_hardware_diy", name: "Hardware & DIY", icon: "🧰", description: "Hand tools, wrenches & repair essentials", gradient: "from-slate-400/25 to-zinc-600/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_electrical", name: "Electrical", icon: "⚡", description: "Smart gear, switches & power accessories", gradient: "from-red-500/25 to-amber-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_tech_gadgets", name: "Tech & Gadgets", icon: "🎧", description: "Audio, chargers & everyday smart tech", gradient: "from-violet-500/25 to-cyan-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_home_garden", name: "Home & Garden", icon: "🏡", description: "Lighting, decor & outdoor living", gradient: "from-emerald-500/25 to-teal-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_kitchen", name: "Kitchen", icon: "🍳", description: "Chef-grade utensils & cookware", gradient: "from-teal-500/25 to-cyan-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_automotive", name: "Automotive", icon: "🚗", description: "Car care, inflators & travel tools", gradient: "from-sky-500/25 to-blue-600/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_footwear", name: "Footwear", icon: "👟", description: "Premium sport & classic shoes", gradient: "from-blue-500/25 to-indigo-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_handbags", name: "Hand Bags", icon: "👜", description: "Elegant designer handbags & totes", gradient: "from-purple-500/25 to-fuchsia-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_wallets", name: "Wallets", icon: "💼", description: "Genuine leather RFID bi-folds", gradient: "from-amber-500/25 to-rose-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_beauty", name: "Beauty", icon: "✨", description: "Nourishing serums & skincare", gradient: "from-fuchsia-500/25 to-rose-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_baby_items", name: "Baby Items", icon: "🍼", description: "Safe, organic infant goods", gradient: "from-pink-500/25 to-purple-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: "cat_toys", name: "Toys", icon: "🧸", description: "Creative playsets & learning toys", gradient: "from-sky-500/25 to-emerald-500/25", createdAt: "2026-01-01T00:00:00.000Z" }
+  { id: "cat_power_tools", name: "Power Tools", icon: "wrench", description: "Cordless drills, grinders & workshop gear", gradient: "from-amber-500/25 to-orange-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_hardware_diy", name: "Hardware & DIY", icon: "hammer", description: "Hand tools, wrenches & repair essentials", gradient: "from-slate-400/25 to-zinc-600/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_electrical", name: "Electrical", icon: "zap", description: "Smart gear, switches & power accessories", gradient: "from-red-500/25 to-amber-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_tech_gadgets", name: "Tech & Gadgets", icon: "headphones", description: "Audio, chargers & everyday smart tech", gradient: "from-violet-500/25 to-cyan-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_home_garden", name: "Home & Garden", icon: "home", description: "Lighting, decor & outdoor living", gradient: "from-emerald-500/25 to-teal-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_kitchen", name: "Kitchen", icon: "utensils", description: "Chef-grade utensils & cookware", gradient: "from-teal-500/25 to-cyan-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_automotive", name: "Automotive", icon: "car", description: "Car care, inflators & travel tools", gradient: "from-sky-500/25 to-blue-600/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_footwear", name: "Footwear", icon: "footprints", description: "Premium sport & classic shoes", gradient: "from-blue-500/25 to-indigo-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_handbags", name: "Hand Bags", icon: "shopping-bag", description: "Elegant designer handbags & totes", gradient: "from-purple-500/25 to-fuchsia-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_wallets", name: "Wallets", icon: "wallet", description: "Genuine leather RFID bi-folds", gradient: "from-amber-500/25 to-rose-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_beauty", name: "Beauty", icon: "sparkles", description: "Nourishing serums & skincare", gradient: "from-fuchsia-500/25 to-rose-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_baby_items", name: "Baby Items", icon: "baby", description: "Safe, organic infant goods", gradient: "from-pink-500/25 to-purple-500/25", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: "cat_toys", name: "Toys", icon: "gamepad", description: "Creative playsets & learning toys", gradient: "from-sky-500/25 to-emerald-500/25", createdAt: "2026-01-01T00:00:00.000Z" }
 ];
 
 export const CATEGORIES = DEFAULT_CATEGORIES.map((c) => c.name);

@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Search, Filter, X } from 'lucide-react';
+import { Search, Filter, X, Sparkles, Zap } from 'lucide-react';
 import { storeService } from '../services/storeService';
 import { Product, CategoryItem } from '../types';
 import { DEFAULT_CATEGORIES } from '../constants';
 import ProductCard from '../components/ProductCard';
+import CategoryIcon from '../components/CategoryIcon';
 
 const Shop: React.FC = () => {
   const location = useLocation();
@@ -112,7 +113,7 @@ const Shop: React.FC = () => {
                 onClick={() => setSelectedCategory('All')}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${selectedCategory === 'All' ? 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-medium' : 'text-gray-600 dark:text-gray-300 hover:bg-white/50 dark:hover:bg-white/10'}`}
               >
-                <span className="flex items-center gap-2"><span>✨</span> All Categories</span>
+                <span className="flex items-center gap-2"><Sparkles size={15} /> All Categories</span>
                 <span className="text-[11px] opacity-70">{products.length}</span>
               </button>
               {categories.map(cat => (
@@ -122,7 +123,7 @@ const Shop: React.FC = () => {
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${selectedCategory === cat.name ? 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-medium' : 'text-gray-600 dark:text-gray-300 hover:bg-white/50 dark:hover:bg-white/10'}`}
                 >
                   <span className="flex items-center gap-2 truncate">
-                    <span>{cat.icon || '📦'}</span>
+                    <CategoryIcon icon={cat.icon} name={cat.name} size={15} className="shrink-0" />
                     <span className="truncate">{cat.name}</span>
                   </span>
                   <span className="text-[11px] opacity-70 ml-2">{categoryCounts[cat.name] || 0}</span>
@@ -153,7 +154,7 @@ const Shop: React.FC = () => {
           <div className="glass-card p-6 rounded-2xl flex items-center justify-between gap-3">
             <div>
               <h3 className="font-bold text-sm flex items-center gap-1.5 text-purple-600 dark:text-purple-400">
-                ⚡ Special Offers
+                <Zap size={15} /> Special Offers
               </h3>
               <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1">Discounted and sale items</p>
             </div>
