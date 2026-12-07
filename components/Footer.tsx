@@ -10,12 +10,14 @@ const Footer: React.FC = () => {
         <div className="grid md:grid-cols-4 gap-8">
           
           <div className="col-span-1 md:col-span-2">
-            <Link to="/" className="flex items-center gap-2.5 mb-4">
-              <img
-                src={LOGO_URL}
-                alt={APP_NAME}
-                className="w-9 h-9 rounded-lg object-contain shadow-md bg-white/10 p-0.5 border border-white/10"
-              />
+            <Link to="/" className="inline-flex items-center gap-3 mb-4">
+              <div className="h-11 px-2.5 py-1.5 rounded-xl bg-white/95 shadow-md ring-1 ring-black/5 dark:ring-white/15 flex items-center justify-center">
+                <img
+                  src={LOGO_URL}
+                  alt={APP_NAME}
+                  className="h-full w-auto object-contain"
+                />
+              </div>
               <span className="text-xl font-bold text-gray-900 dark:text-white">{APP_NAME}</span>
             </Link>
             <p className="text-gray-600 dark:text-gray-400 mb-6 max-w-xs leading-relaxed">

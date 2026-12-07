@@ -60,13 +60,15 @@ const Navbar: React.FC = () => {
       >
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 group">
-            <img
-              src={LOGO_URL}
-              alt={APP_NAME}
-              className="w-10 h-10 rounded-xl object-contain shadow-lg group-hover:scale-110 transition-transform duration-300 bg-white/10 p-0.5 border border-white/15"
-            />
-            <span className={`text-xl font-bold tracking-tight transition-opacity duration-300 ${isScrolled ? 'opacity-100' : 'opacity-100'} text-gray-900 dark:text-white hidden sm:block`}>
+          <Link to="/" className="flex items-center gap-3 group shrink-0">
+            <div className="h-11 sm:h-12 px-2.5 py-1.5 rounded-2xl bg-white/95 shadow-lg ring-1 ring-black/5 dark:ring-white/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+              <img
+                src={LOGO_URL}
+                alt={APP_NAME}
+                className="h-full w-auto object-contain"
+              />
+            </div>
+            <span className={`text-lg sm:text-xl font-bold tracking-tight transition-opacity duration-300 ${isScrolled ? 'opacity-100' : 'opacity-100'} text-gray-900 dark:text-white hidden sm:block`}>
               {APP_NAME}
             </span>
           </Link>

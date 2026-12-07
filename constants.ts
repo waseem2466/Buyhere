@@ -9,7 +9,7 @@ export const STORE_ADDRESS = "411/7 Kandy Road, Mollipothana, Kanthale";
 export const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID || "";
 export const DEFAULT_LKR_PER_USD = Number(import.meta.env.VITE_LKR_PER_USD) || 300;
 
-export const LOGO_URL = "https://res.cloudinary.com/wrsmile/image/upload/f_auto,q_auto,w_256/v1775821064/WR_s_1_1_vvwqdl.png";
+export const LOGO_URL = "https://res.cloudinary.com/wrsmile/image/upload/e_trim,f_auto,q_auto,w_400/v1775821064/WR_s_1_1_vvwqdl.png";
 
 export const DEFAULT_CATEGORIES: CategoryItem[] = [
   { id: "cat_power_tools", name: "Power Tools", icon: "🛠️", description: "Cordless drills, grinders & workshop gear", gradient: "from-amber-500/25 to-orange-500/25", createdAt: "2026-01-01T00:00:00.000Z" },

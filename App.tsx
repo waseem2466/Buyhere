@@ -50,14 +50,14 @@ const App: React.FC = () => {
           exit={{ opacity: 0, scale: 1.2 }}
           className="flex flex-col items-center gap-4"
         >
-          <div className="relative w-16 h-16">
+          <div className="relative w-20 h-20">
             <motion.div
               animate={{ rotate: 360 }}
               transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
               className="absolute inset-0 rounded-full border-4 border-violet-200 dark:border-violet-900 border-t-violet-600"
             />
-            <div className="absolute inset-0 flex items-center justify-center p-2">
-              <img src={LOGO_URL} alt={APP_NAME} className="w-full h-full object-contain rounded-full" />
+            <div className="absolute inset-1.5 rounded-full bg-white/95 flex items-center justify-center p-2 shadow-inner">
+              <img src={LOGO_URL} alt={APP_NAME} className="w-full h-full object-contain" />
             </div>
           </div>
           <motion.p
