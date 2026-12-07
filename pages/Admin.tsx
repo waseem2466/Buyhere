@@ -745,8 +745,8 @@ const Admin: React.FC = () => {
                   </h3>
                   <span className="text-[11px] text-gray-400">Daily transaction volumes recorded in local currency</span>
                 </div>
-                <div className="h-64 wc-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                <div className="h-64 w-full min-w-0">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={250}>
                     <AreaChart data={finalChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                       <defs>
                         <linearGradient id="purpleGradient" x1="0" y1="0" x2="0" y2="1">
@@ -776,8 +776,8 @@ const Admin: React.FC = () => {
                   </h3>
                   <span className="text-[11px] text-gray-400">Revenue contribution weighted across departments</span>
                 </div>
-                <div className="h-64 wc-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                <div className="h-64 w-full min-w-0">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={250}>
                     <BarChart data={finalCategoryChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" className="dark:opacity-10" />
                       <XAxis dataKey="name" stroke="#9CA3AF" fontSize={10} tickLine={false} />

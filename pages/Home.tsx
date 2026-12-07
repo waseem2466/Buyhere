@@ -49,11 +49,15 @@ const TRUST_TICKER_ITEMS = [
 ] as const;
 
 const Home: React.FC = () => {
-  const [allProducts, setAllProducts] = useState<Product[]>([]);
-  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
+  const initialProducts = storeService.getCachedProductsSync();
+  const initialFeatured = initialProducts.filter(p => p.featured);
+  const [allProducts, setAllProducts] = useState<Product[]>(initialProducts);
+  const [featuredProducts, setFeaturedProducts] = useState<Product[]>(
+    initialFeatured.length > 0 ? initialFeatured.slice(0, 6) : initialProducts.slice(0, 6)
+  );
+  const [categories, setCategories] = useState<CategoryItem[]>(() => storeService.getCachedCategoriesSync());
   const [selectedHomeCategory, setSelectedHomeCategory] = useState<string>('All');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialProducts.length === 0);
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [isSpotlightPaused, setIsSpotlightPaused] = useState(false);
   const [spotlightAdded, setSpotlightAdded] = useState(false);
@@ -143,7 +147,6 @@ const Home: React.FC = () => {
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
         <div className="absolute top-[35%] right-[-10%] w-[50vw] h-[50vw] rounded-full bg-[radial-gradient(circle_at_center,rgba(124,58,237,0.12)_0%,transparent_70%)] blur-[100px] animate-pulse duration-[10000ms]"></div>
         <div className="absolute bottom-[20%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.12)_0%,transparent_70%)] blur-[100px]"></div>
-        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.02] mix-blend-overlay"></div>
       </div>
 
       <div className="relative z-10">

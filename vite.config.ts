@@ -12,25 +12,12 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return;
-          if (id.includes('firebase') || id.includes('@firebase')) {
-            return 'vendor-firebase';
-          }
-          if (id.includes('recharts') || id.includes('d3-')) {
-            return 'vendor-charts';
-          }
-          if (id.includes('motion') || id.includes('framer-motion')) {
-            return 'vendor-motion';
-          }
-          if (id.includes('@paypal')) {
-            return 'vendor-paypal';
-          }
-          if (id.includes('react-dom') || id.includes('react-router') || id.includes('/react/') || id.includes('\\react\\')) {
-            return 'vendor-react';
-          }
+        manualChunks: {
+          'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/firestore'],
+          'vendor-paypal': ['@paypal/react-paypal-js'],
         },
       },
     },

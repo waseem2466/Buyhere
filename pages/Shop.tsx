@@ -9,9 +9,10 @@ import CategoryIcon from '../components/CategoryIcon';
 
 const Shop: React.FC = () => {
   const location = useLocation();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
-  const [loading, setLoading] = useState(true);
+  const initialProducts = storeService.getCachedProductsSync();
+  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [categories, setCategories] = useState<CategoryItem[]>(() => storeService.getCachedCategoriesSync());
+  const [loading, setLoading] = useState(initialProducts.length === 0);
 
   const { queryCategory, querySearch } = useMemo(() => {
     const params = new URLSearchParams(location.search);
@@ -38,7 +39,11 @@ const Shop: React.FC = () => {
     return Math.max(10000, Math.ceil(highest / 5000) * 5000);
   }, [products]);
 
-  const [priceRange, setPriceRange] = useState<number>(50000);
+  const [priceRange, setPriceRange] = useState<number>(() => {
+    if (initialProducts.length === 0) return 50000;
+    const highest = Math.max(...initialProducts.map(p => p.price_retail));
+    return Math.max(10000, Math.ceil(highest / 5000) * 5000);
+  });
 
   useEffect(() => {
     Promise.all([storeService.getProducts(), storeService.getCategories()])

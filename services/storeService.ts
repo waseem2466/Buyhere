@@ -70,12 +70,13 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
 // Helper to implement a timeout on any Firestore operation
 async function runWithTimeout<T>(
   promise: Promise<T>,
-  timeoutMs: number = 2000
+  timeoutMs: number = 6000
 ): Promise<T> {
+  const effectiveTimeout = Math.max(timeoutMs, 6000);
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       reject(new Error("Firestore timeout"));
-    }, timeoutMs);
+    }, effectiveTimeout);
 
     promise
       .then((res) => {
@@ -109,6 +110,10 @@ class StoreService {
     } catch (e) {
       console.warn("Failed to serialize products to localStorage:", e instanceof Error ? e.message : String(e));
     }
+  }
+
+  getCachedProductsSync(): Product[] {
+    return this.getLocalProducts();
   }
 
   async getProducts(): Promise<Product[]> {
@@ -617,6 +622,10 @@ class StoreService {
       console.warn("Firestore: category seeding skipped/timed out, using default categories.", error instanceof Error ? error.message : String(error));
       return DEFAULT_CATEGORIES;
     }
+  }
+
+  getCachedCategoriesSync(): CategoryItem[] {
+    return this.getLocalCategories();
   }
 
   async getCategories(): Promise<CategoryItem[]> {
