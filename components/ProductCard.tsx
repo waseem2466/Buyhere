@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Check, Eye, Tag } from 'lucide-react';
+import { Plus, Check, Eye, Tag, Heart } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Product } from '../types';
 import { CURRENCY_SYMBOL } from '../constants';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 import StudioFrame from './StudioFrame';
 import QuickViewModal from './QuickViewModal';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
@@ -15,8 +16,10 @@ interface ProductCardProps {
 
 const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addToCart } = useCart();
+  const { isWishlisted, toggleWishlist } = useWishlist();
   const [justAdded, setJustAdded] = useState(false);
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
+  const saved = isWishlisted(product.id);
   
   const discountPrice = product.discount 
     ? product.price_retail * (1 - product.discount / 100) 
@@ -96,6 +99,24 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             SOLD OUT
           </div>
         )}
+
+        {/* Wishlist Heart Toggle */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleWishlist(product.id);
+          }}
+          aria-label={saved ? 'Remove from saved items' : 'Save to wishlist'}
+          className={`absolute top-4 ${isOutOfStock ? 'right-4' : 'left-4'} z-10 w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center transition-all hover:scale-110 active:scale-95 cursor-pointer shadow-sm ${
+            saved
+              ? 'bg-rose-500 text-white border-rose-400'
+              : 'bg-white/80 dark:bg-black/50 text-slate-600 dark:text-gray-200 border-white/60 dark:border-white/15 hover:text-rose-500'
+          }`}
+        >
+          <Heart size={16} className={saved ? 'fill-white' : ''} />
+        </button>
         
         {/* Image Area */}
         <div className={`relative aspect-square overflow-hidden ${hasStudioFrame ? 'p-0' : 'p-8 bg-gradient-to-br from-white/40 to-white/10 dark:from-white/5 dark:to-transparent group-hover:from-white/50 dark:group-hover:from-white/10'} transition-colors`}>

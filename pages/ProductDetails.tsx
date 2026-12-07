@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap, Heart, Clock } from 'lucide-react';
 import { storeService } from '../services/storeService';
 import { Product } from '../types';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 import { CURRENCY_SYMBOL } from '../constants';
 import StudioFrame from '../components/StudioFrame';
 import ProductCard from '../components/ProductCard';
@@ -13,9 +14,11 @@ const ProductDetails: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { isWishlisted, toggleWishlist, recentlyViewedIds, recordProductView } = useWishlist();
   
   const [product, setProduct] = useState<Product | null>(null);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+  const [allCatalog, setAllCatalog] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [qty, setQty] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
@@ -35,6 +38,7 @@ const ProductDetails: React.FC = () => {
         .then(async (data) => {
           setProduct(data || null);
           if (data) {
+            recordProductView(data.id);
             const availableSizes = data.sizes?.filter(s => !data.outOfStockSizes?.includes(s)) || [];
             if (availableSizes.length > 0) {
               setSelectedSize(availableSizes[0]);
@@ -47,6 +51,7 @@ const ProductDetails: React.FC = () => {
             setSelectedMaterial(data.materials && data.materials.length > 0 ? data.materials[0] : '');
 
             const all = await storeService.getProducts();
+            setAllCatalog(all);
             const related = all
               .filter(p => p.id !== data.id && p.category === data.category)
               .slice(0, 3);
@@ -145,14 +150,28 @@ const ProductDetails: React.FC = () => {
             <span className="bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-3 py-1 rounded-full text-sm font-bold uppercase tracking-wide">
               {product.category}
             </span>
-            <button
-              type="button"
-              onClick={handleShare}
-              aria-label="Share product"
-              className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full text-gray-500 dark:text-gray-400 transition-colors flex items-center gap-1.5 text-xs font-semibold"
-            >
-              {copiedShare ? <><Check size={16} className="text-green-500" /> Copied</> : <Share2 size={20} />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => toggleWishlist(product.id)}
+                aria-label={isWishlisted(product.id) ? 'Remove from saved items' : 'Save to wishlist'}
+                className={`p-2 rounded-full border transition-all ${
+                  isWishlisted(product.id)
+                    ? 'bg-rose-500 text-white border-rose-500'
+                    : 'hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 dark:text-gray-400 border-transparent'
+                }`}
+              >
+                <Heart size={18} className={isWishlisted(product.id) ? 'fill-white' : ''} />
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                aria-label="Share product"
+                className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full text-gray-500 dark:text-gray-400 transition-colors flex items-center gap-1.5 text-xs font-semibold"
+              >
+                {copiedShare ? <><Check size={16} className="text-green-500" /> Copied</> : <Share2 size={20} />}
+              </button>
+            </div>
           </div>
 
           <h1 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-4">{product.title}</h1>
@@ -335,6 +354,34 @@ const ProductDetails: React.FC = () => {
           </div>
         </section>
       )}
+
+      {/* Recently Viewed */}
+      {(() => {
+        const byId = new Map(allCatalog.map((p) => [p.id, p]));
+        const recentList = recentlyViewedIds
+          .filter((id) => id !== product.id)
+          .map((id) => byId.get(id))
+          .filter((p): p is Product => Boolean(p))
+          .slice(0, 3);
+        if (recentList.length === 0) return null;
+        return (
+          <section className="mt-16">
+            <div className="flex items-center justify-between mb-8">
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <Clock size={20} className="text-cyan-500" /> Recently Viewed
+              </h2>
+              <button onClick={() => navigate('/shop')} className="text-sm font-semibold text-cyan-600 dark:text-cyan-400 hover:underline">
+                Browse Catalog →
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+              {recentList.map((item) => (
+                <ProductCard key={item.id} product={item} />
+              ))}
+            </div>
+          </section>
+        );
+      })()}
     </div>
   );
 };

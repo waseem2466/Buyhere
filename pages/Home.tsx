@@ -13,6 +13,7 @@ import CategoryIcon from '../components/CategoryIcon';
 import StudioFrame from '../components/StudioFrame';
 import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES, WHATSAPP_NUMBER } from '../constants';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 
 const DELIVERY_ZONES = [
@@ -59,6 +60,7 @@ const Home: React.FC = () => {
   const [selectedZone, setSelectedZone] = useState<string>('colombo');
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { recentlyViewedIds } = useWishlist();
 
   useEffect(() => {
     const loadData = async () => {
@@ -119,6 +121,15 @@ const Home: React.FC = () => {
     });
     return counts;
   }, [allProducts]);
+
+  const recentlyViewedProducts = useMemo(() => {
+    if (recentlyViewedIds.length === 0 || allProducts.length === 0) return [];
+    const byId = new Map(allProducts.map((p) => [p.id, p]));
+    return recentlyViewedIds
+      .map((id) => byId.get(id))
+      .filter((p): p is Product => Boolean(p))
+      .slice(0, 4);
+  }, [recentlyViewedIds, allProducts]);
 
   const handleCategoryClick = (categoryName: string) => {
     navigate(`/shop?category=${encodeURIComponent(categoryName)}`);
@@ -555,6 +566,32 @@ const Home: React.FC = () => {
             </motion.div>
           )}
         </section>
+
+
+        {/* RECENTLY VIEWED PRODUCTS */}
+        {recentlyViewedProducts.length > 0 && (
+          <section className="max-w-7xl mx-auto px-6 pb-20">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-10 gap-3">
+              <div>
+                <div className="text-sm font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase mb-1.5 flex items-center gap-1.5">
+                  <Clock size={14} /> Continue Exploring
+                </div>
+                <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Recently Viewed</h2>
+              </div>
+              <Link
+                to="/shop"
+                className="text-sm font-bold text-violet-600 dark:text-cyan-400 hover:underline inline-flex items-center gap-1"
+              >
+                Explore Full Store <ArrowRight size={14} />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {recentlyViewedProducts.map((item) => (
+                <ProductCard key={item.id} product={item} />
+              ))}
+            </div>
+          </section>
+        )}
 
 
         {/* ISLANDWIDE DELIVERY & LANKA QR PAYMENT ASSURANCE */}

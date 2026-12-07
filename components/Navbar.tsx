@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ShoppingCart, Menu, X, Sun, Moon, User as UserIcon, LogOut, Search } from 'lucide-react';
+import { ShoppingCart, Menu, X, Sun, Moon, User as UserIcon, LogOut, Search, Heart } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { APP_NAME, LOGO_URL } from '../constants';
@@ -9,6 +10,7 @@ import CommandSearchModal from './CommandSearchModal';
 
 const Navbar: React.FC = () => {
   const { cartCount, toggleCart } = useCart();
+  const { wishlistCount, toggleWishlistDrawer } = useWishlist();
   const { isDarkMode, toggleTheme } = useTheme();
   const { user, isAdmin, logout } = useAuth();
   const [isScrolled, setIsScrolled] = useState(false);
@@ -146,6 +148,20 @@ const Navbar: React.FC = () => {
               aria-label="Toggle Theme"
             >
               {isDarkMode ? <Sun size={20} strokeWidth={2} /> : <Moon size={20} strokeWidth={2} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleWishlistDrawer(true)}
+              className="relative p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all group"
+              aria-label="Open Saved Items"
+            >
+              <Heart size={20} strokeWidth={2} className={wishlistCount > 0 ? 'text-rose-500' : ''} />
+              {wishlistCount > 0 && (
+                <span className="absolute top-0 right-0 w-5 h-5 bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full shadow-lg border-2 border-white dark:border-gray-900 group-hover:scale-110 transition-transform">
+                  {wishlistCount}
+                </span>
+              )}
             </button>
 
             <button 

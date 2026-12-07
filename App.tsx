@@ -2,10 +2,12 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { HashRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { CartProvider } from './context/CartContext';
+import { WishlistProvider } from './context/WishlistContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import CartSidebar from './components/CartSidebar';
+import WishlistSidebar from './components/WishlistSidebar';
 import Footer from './components/Footer';
 import WhatsAppFloat from './components/WhatsAppFloat';
 import { APP_NAME, LOGO_URL } from './constants';
@@ -75,12 +77,14 @@ const App: React.FC = () => {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <CartProvider>
-          <HashRouter>
-            <ScrollToTop />
-            <div className="min-h-screen flex flex-col font-sans text-gray-900 dark:text-gray-100 transition-colors duration-300 overflow-x-hidden w-full relative">
-              <Navbar />
-              <CartSidebar />
+        <WishlistProvider>
+          <CartProvider>
+            <HashRouter>
+              <ScrollToTop />
+              <div className="min-h-screen flex flex-col font-sans text-gray-900 dark:text-gray-100 transition-colors duration-300 overflow-x-hidden w-full relative">
+                <Navbar />
+                <CartSidebar />
+                <WishlistSidebar />
               
               <main className="flex-grow pt-20">
                 <Suspense
@@ -116,7 +120,8 @@ const App: React.FC = () => {
               <WhatsAppFloat />
             </div>
           </HashRouter>
-        </CartProvider>
+          </CartProvider>
+        </WishlistProvider>
       </AuthProvider>
     </ThemeProvider>
   );

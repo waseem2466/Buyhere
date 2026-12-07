@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { X, Plus, Minus, ShoppingBag, ArrowRight, Tag, ShieldCheck, Truck, Zap } from 'lucide-react';
+import { X, Plus, Minus, ShoppingBag, ArrowRight, Tag, ShieldCheck, Truck, Zap, Heart } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Product } from '../types';
 import { CURRENCY_SYMBOL } from '../constants';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 import StudioFrame from './StudioFrame';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 
@@ -18,6 +19,7 @@ interface QuickViewModalProps {
 const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => {
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { isWishlisted, toggleWishlist, recordProductView } = useWishlist();
   const [activeImage, setActiveImage] = useState(0);
   const [qty, setQty] = useState(1);
   const [selectedSize, setSelectedSize] = useState('');
@@ -26,13 +28,14 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
 
   useEffect(() => {
     if (!product) return;
+    recordProductView(product.id);
     setActiveImage(0);
     setQty(1);
     const availableSizes = product.sizes?.filter((s) => s.trim() !== '' && !product.outOfStockSizes?.includes(s)) || [];
     setSelectedSize(availableSizes[0] || product.sizes?.find((s) => s.trim() !== '') || '');
     setSelectedColor(product.colors?.find((c) => c.trim() !== '') || '');
     setSelectedMaterial(product.materials?.find((m) => m.trim() !== '') || '');
-  }, [product]);
+  }, [product, recordProductView]);
 
   useEffect(() => {
     if (!product) return;
@@ -307,6 +310,18 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                     <Zap size={15} /> Instant Checkout
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => toggleWishlist(product.id)}
+                  aria-label="Toggle wishlist"
+                  className={`p-3 rounded-xl border transition-colors ${
+                    isWishlisted(product.id)
+                      ? 'bg-rose-500 text-white border-rose-500'
+                      : 'border-slate-200 dark:border-white/15 text-slate-600 dark:text-gray-300 hover:text-rose-500'
+                  }`}
+                >
+                  <Heart size={16} className={isWishlisted(product.id) ? 'fill-white' : ''} />
+                </button>
                 <button
                   type="button"
                   onClick={() => {
