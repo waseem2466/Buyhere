@@ -178,19 +178,19 @@ const Login: React.FC = () => {
                             {window.location.hostname}
                           </code>
                       </div>
-                      {window.location.hostname !== 'wrbuyhere.netlify.app' && (
+                      {window.location.hostname !== 'smileandsupplies.vercel.app' && (
                           <div className="flex items-center gap-2">
                             <span className="text-[10px] uppercase text-gray-500 w-16 tracking-wider font-bold">Production</span>
                             <code className="flex-1 bg-white dark:bg-black/40 p-2 rounded border border-gray-200 dark:border-gray-700 font-mono text-xs select-all text-gray-800 dark:text-gray-200">
-                                wrbuyhere.netlify.app
+                                smileandsupplies.vercel.app
                             </code>
                           </div>
                       )}
                     </div>
 
                     <ol className="list-decimal pl-4 space-y-1 text-gray-600 dark:text-gray-400 text-xs mb-4">
-                      <li>Go to <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:underline inline-flex items-center">Firebase Console <ExternalLink size={10} className="ml-0.5"/></a></li>
-                      <li>Select project <b>wr-web</b></li>
+                      <li>Go to <a href="https://console.firebase.google.com/project/wr-web-fec66/authentication/settings" target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:underline inline-flex items-center">Firebase Console <ExternalLink size={10} className="ml-0.5"/></a></li>
+                      <li>Select project <b>wr-web-fec66</b></li>
                       <li>Navigate to <b>Authentication</b> &gt; <b>Settings</b></li>
                       <li>Click <b>Authorized Domains</b> &gt; <b>Add Domain</b></li>
                       <li>Add the Current domain listed above.</li>
