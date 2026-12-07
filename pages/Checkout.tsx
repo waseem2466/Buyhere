@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { CURRENCY_SYMBOL, WHATSAPP_NUMBER, PAYPAL_CLIENT_ID, DEFAULT_LKR_PER_USD } from '../constants';
 import { storeService } from '../services/storeService';
 import { StoreSettings, Coupon } from '../types';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 
 const Checkout: React.FC = () => {
   const { cart, cartTotal, clearCart } = useCart();
@@ -328,7 +329,7 @@ const Checkout: React.FC = () => {
               const unitPrice = item.price_retail * (1 - (item.discount || 0) / 100);
               return (
                 <div key={uniqueKey} className="flex gap-4 py-4 border-b border-gray-200/30 dark:border-gray-700/30 last:border-0">
-                  <img src={item.images[0]} alt={item.title} className="w-16 h-16 rounded-lg object-cover" />
+                  <img src={optimizeCloudinaryUrl(item.images[0], { width: 160 })} alt={item.title} className="w-16 h-16 rounded-lg object-cover" />
                   <div className="flex-1">
                     <h4 className="font-semibold text-gray-800 dark:text-gray-200 text-sm">{item.title}</h4>
                     

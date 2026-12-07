@@ -1,0 +1,66 @@
+import { createHash } from 'crypto';
+import { metric } from '@vercel/functions';
+
+interface SignRequestBody {
+  folder?: string;
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const startedAt = performance.now();
+
+  try {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+    const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+    const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+
+    const missingVars: string[] = [];
+    if (!cloudName) missingVars.push('CLOUDINARY_CLOUD_NAME');
+    if (!apiKey) missingVars.push('CLOUDINARY_API_KEY');
+    if (!apiSecret) missingVars.push('CLOUDINARY_API_SECRET');
+
+    if (missingVars.length > 0) {
+      metric('cloudinary.sign_requested', 1, { outcome: 'unconfigured' });
+      return Response.json(
+        {
+          error: `Cloudinary setup incomplete. Missing environment variable(s): ${missingVars.join(', ')}`,
+          missingVars,
+        },
+        { status: 503 }
+      );
+    }
+
+    let body: SignRequestBody = {};
+    try {
+      body = (await request.json()) as SignRequestBody;
+    } catch {
+      body = {};
+    }
+
+    const safeSubfolder = body.folder === 'categories' ? 'categories' : 'products';
+    const folder = `wr-smile-supplies/${safeSubfolder}`;
+    const timestamp = Math.floor(Date.now() / 1000);
+    // Free-plan friendly incoming cap: keeps storage lean without consuming paid add-ons
+    const transformation = 'c_limit,w_1600,h_1600,q_auto:good';
+
+    // Cloudinary requires alphabetical parameter order before appending api_secret
+    const paramsToSign = `folder=${folder}&timestamp=${timestamp}&transformation=${transformation}${apiSecret}`;
+    const signature = createHash('sha1').update(paramsToSign).digest('hex');
+
+    metric('cloudinary.sign_requested', 1, { outcome: 'success' });
+    return Response.json({
+      cloudName,
+      apiKey,
+      timestamp,
+      signature,
+      folder,
+      transformation,
+    });
+  } catch (error) {
+    console.error('Cloudinary sign error:', error);
+    metric('cloudinary.sign_requested', 1, { outcome: 'error' });
+    const message = error instanceof Error ? error.message : 'Unable to generate upload signature.';
+    return Response.json({ error: message }, { status: 500 });
+  } finally {
+    metric('cloudinary.sign.duration_ms', performance.now() - startedAt);
+  }
+}

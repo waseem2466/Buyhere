@@ -5,6 +5,7 @@ import { storeService } from '../services/storeService';
 import { Order, SavedAddress } from '../types';
 import { useNavigate } from 'react-router-dom';
 import { CURRENCY_SYMBOL } from '../constants';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 
 type Tab = 'orders' | 'addresses' | 'settings';
 
@@ -227,7 +228,7 @@ const Profile: React.FC = () => {
                            {order.items.map((item, idx) => (
                              <div key={idx} className="flex gap-4 items-center">
                                 <div className="w-16 h-16 rounded-xl bg-gray-100 dark:bg-gray-800 overflow-hidden flex-shrink-0 border border-gray-200 dark:border-gray-700">
-                                  <img src={item.images[0]} alt={item.title} className="w-full h-full object-cover" />
+                                  <img src={optimizeCloudinaryUrl(item.images[0], { width: 160 })} alt={item.title} className="w-full h-full object-cover" />
                                 </div>
                                 <div className="flex-1">
                                   <h4 className="font-bold text-gray-900 dark:text-white text-sm">{item.title}</h4>

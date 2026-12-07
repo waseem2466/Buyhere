@@ -15,6 +15,12 @@ import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES } from '../constants';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import StudioFrame from '../components/StudioFrame';
+import {
+  isCloudinaryUrl,
+  optimizeCloudinaryUrl,
+  toggleCloudinaryPreset,
+  hasCloudinaryPreset,
+} from '../utils/cloudinary';
 
 const CATEGORY_ICON_PRESETS = ['🛠️', '🧰', '⚡', '🔧', '🔩', '💡', '🎧', '📱', '🏡', '🚗', '👟', '👜', '💼', '🍳', '🧸', '🍼', '✨', '⌚', '📦', '🎁'];
 const CATEGORY_GRADIENT_PRESETS = [
@@ -86,6 +92,9 @@ const Admin: React.FC = () => {
   });
 
   const [outOfStockSizes, setOutOfStockSizes] = useState<string[]>([]);
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [uploadSuccess, setUploadSuccess] = useState('');
 
   // Variant Inputs States (string represent comma separated input)
   const [variantInputs, setVariantInputs] = useState({
@@ -296,7 +305,67 @@ const Admin: React.FC = () => {
       materials: product.materials ? product.materials.join(', ') : ''
     });
     setOutOfStockSizes(product.outOfStockSizes || []);
+    setUploadError('');
+    setUploadSuccess('');
     setIsModalOpen(true);
+  };
+
+  const handleCloudinaryUpload = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+    if (files.length === 0) {
+      setUploadError('Please select valid image files (JPG, PNG, WEBP).');
+      return;
+    }
+
+    setUploadingImages(true);
+    setUploadError('');
+    setUploadSuccess('');
+
+    try {
+      const signRes = await fetch('/api/cloudinary/sign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder: 'products' }),
+      });
+      const sig = await signRes.json().catch(() => ({}));
+      if (!signRes.ok || !sig.signature || !sig.cloudName || !sig.apiKey) {
+        throw new Error(sig.error || 'Cloudinary upload signature failed.');
+      }
+
+      const uploadedUrls: string[] = [];
+      for (const file of files) {
+        if (file.size > 10 * 1024 * 1024) {
+          throw new Error(`"${file.name}" exceeds the 10 MB Cloudinary Free Plan file limit.`);
+        }
+        const form = new FormData();
+        form.append('file', file);
+        form.append('api_key', sig.apiKey);
+        form.append('timestamp', String(sig.timestamp));
+        form.append('signature', sig.signature);
+        form.append('folder', sig.folder);
+        form.append('transformation', sig.transformation);
+
+        const upRes = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`, {
+          method: 'POST',
+          body: form,
+        });
+        const upData = await upRes.json();
+        if (!upRes.ok || !upData.secure_url) {
+          throw new Error(upData.error?.message || `Failed to upload "${file.name}".`);
+        }
+        uploadedUrls.push(optimizeCloudinaryUrl(upData.secure_url));
+      }
+
+      setProductForm((prev) => {
+        const existing = (prev.images || []).filter((u) => u.trim() !== '');
+        return { ...prev, images: [...existing, ...uploadedUrls] };
+      });
+      setUploadSuccess(`Uploaded ${uploadedUrls.length} image${uploadedUrls.length > 1 ? 's' : ''} to Cloudinary CDN (auto-optimized WebP/AVIF).`);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Cloudinary upload failed.');
+    } finally {
+      setUploadingImages(false);
+    }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -1443,7 +1512,7 @@ const Admin: React.FC = () => {
                     {productForm.images?.[0] ? (
                       productForm.studioFrame && productForm.studioFrame !== 'none' ? (
                         <StudioFrame 
-                          src={productForm.images[0]} 
+                          src={optimizeCloudinaryUrl(productForm.images[0], { width: 800 })} 
                           alt="Preview" 
                           frame={productForm.studioFrame as any}
                           reflection={productForm.studioReflection}
@@ -1451,7 +1520,7 @@ const Admin: React.FC = () => {
                           scale={productForm.studioScale}
                         />
                       ) : (
-                        <img src={productForm.images[0]} alt="Preview" className="max-h-[85%] w-auto object-contain drop-shadow-xl" referrerPolicy="no-referrer" />
+                        <img src={optimizeCloudinaryUrl(productForm.images[0], { width: 800 })} alt="Preview" className="max-h-[85%] w-auto object-contain drop-shadow-xl" referrerPolicy="no-referrer" />
                       )
                     ) : (
                       <div className="text-center p-4">
@@ -1542,32 +1611,120 @@ const Admin: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-2 tracking-wide">Product Image Gallery (URLs)</label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+                      Product Image Gallery (Cloudinary Upload &amp; URLs)
+                    </label>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30">
+                      Free Plan Optimized
+                    </span>
+                  </div>
+
+                  {/* Direct Cloudinary Drag & Drop Uploader */}
+                  <label
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (e.dataTransfer.files?.length) {
+                        handleCloudinaryUpload(e.dataTransfer.files);
+                      }
+                    }}
+                    className={`mb-4 flex flex-col items-center justify-center p-5 rounded-2xl border-2 border-dashed transition-all cursor-pointer ${
+                      uploadingImages
+                        ? 'border-purple-500 bg-purple-500/10'
+                        : 'border-gray-300 dark:border-gray-700 hover:border-purple-500 bg-gray-50/70 dark:bg-black/20'
+                    }`}
+                  >
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      disabled={uploadingImages}
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files?.length) {
+                          handleCloudinaryUpload(e.target.files);
+                          e.target.value = '';
+                        }
+                      }}
+                    />
+                    <Upload size={22} className={`mb-2 ${uploadingImages ? 'animate-bounce text-purple-500' : 'text-purple-600 dark:text-purple-400'}`} />
+                    <p className="text-xs font-bold text-gray-800 dark:text-white">
+                      {uploadingImages ? 'Uploading & optimizing via Cloudinary...' : 'Click or Drag & Drop Product Photos'}
+                    </p>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                      Auto-compressed to WebP/AVIF (max 1600px, 10MB/file) — saves Cloudinary Free Plan bandwidth
+                    </p>
+                  </label>
+
+                  {uploadError && (
+                    <div className="mb-3 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
+                      {uploadError}
+                    </div>
+                  )}
+                  {uploadSuccess && (
+                    <div className="mb-3 p-3 rounded-xl bg-green-500/10 border border-green-500/30 text-xs text-green-600 dark:text-green-400">
+                      {uploadSuccess}
+                    </div>
+                  )}
+
                   <div className="space-y-3">
                     {(productForm.images || ['']).map((url, index) => (
-                      <div key={index} className="flex gap-2.5">
-                        <input 
-                          type="text"
-                          value={url}
-                          onChange={(e) => {
-                            const updatedUrls = [...(productForm.images || [''])];
-                            updatedUrls[index] = e.target.value;
-                            setProductForm(prev => ({ ...prev, images: updatedUrls }));
-                          }}
-                          className="flex-1 px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-purple-500 outline-none text-gray-900 dark:text-white font-mono text-xs"
-                          placeholder={`Image URL #${index + 1}`}
-                        />
-                        {(productForm.images || []).length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const updatedUrls = (productForm.images || ['']).filter((_, idx) => idx !== index);
+                      <div key={index} className="space-y-1.5">
+                        <div className="flex gap-2.5">
+                          <input 
+                            type="text"
+                            value={url}
+                            onChange={(e) => {
+                              const updatedUrls = [...(productForm.images || [''])];
+                              updatedUrls[index] = e.target.value;
                               setProductForm(prev => ({ ...prev, images: updatedUrls }));
                             }}
-                            className="p-3 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-950/20 dark:hover:bg-red-900/30 rounded-xl"
-                          >
-                            <Trash size={15} />
-                          </button>
+                            className="flex-1 px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-purple-500 outline-none text-gray-900 dark:text-white font-mono text-xs"
+                            placeholder={`Image URL #${index + 1}`}
+                          />
+                          {(productForm.images || []).length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updatedUrls = (productForm.images || ['']).filter((_, idx) => idx !== index);
+                                setProductForm(prev => ({ ...prev, images: updatedUrls }));
+                              }}
+                              className="p-3 bg-red-50 hover:bg-red-100 text-red-600 dark:bg-red-950/20 dark:hover:bg-red-900/30 rounded-xl"
+                            >
+                              <Trash size={15} />
+                            </button>
+                          )}
+                        </div>
+                        {isCloudinaryUrl(url) && (
+                          <div className="flex flex-wrap items-center gap-1.5 pl-1">
+                            <span className="text-[10px] font-bold text-gray-400 uppercase mr-1">Free Studio FX:</span>
+                            {([
+                              { key: 'enhance', label: '✨ Auto Enhance' },
+                              { key: 'square', label: '⬜ Square 1:1 Pad' },
+                              { key: 'sharpen', label: '🔍 HD Sharpen' },
+                            ] as const).map((fx) => {
+                              const active = hasCloudinaryPreset(url, fx.key);
+                              return (
+                                <button
+                                  key={fx.key}
+                                  type="button"
+                                  onClick={() => {
+                                    const updatedUrls = [...(productForm.images || [''])];
+                                    updatedUrls[index] = toggleCloudinaryPreset(url, fx.key);
+                                    setProductForm(prev => ({ ...prev, images: updatedUrls }));
+                                  }}
+                                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                                    active
+                                      ? 'bg-purple-600 text-white border-purple-500'
+                                      : 'bg-white/60 dark:bg-white/5 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:border-purple-400'
+                                  }`}
+                                >
+                                  {fx.label}
+                                </button>
+                              );
+                            })}
+                          </div>
                         )}
                       </div>
                     ))}
@@ -1580,7 +1737,7 @@ const Admin: React.FC = () => {
                     </button>
                   </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-2 leading-relaxed">
-                    💡 <strong>Pro-Tip:</strong> Use web services like <b>remove.bg</b> to make your image background transparent first, then add the URL here to let our <b>WR Smile AI Studio Framer</b> render studio textures!
+                    💡 <strong>Pro-Tip:</strong> Upload photos directly above or paste transparent PNGs from <b>remove.bg</b> to combine with our <b>WR Smile AI Studio Backdrop Framer</b>!
                   </p>
                 </div>
 

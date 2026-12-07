@@ -7,6 +7,7 @@ import { useCart } from '../context/CartContext';
 import { CURRENCY_SYMBOL } from '../constants';
 import StudioFrame from '../components/StudioFrame';
 import ProductCard from '../components/ProductCard';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 
 const ProductDetails: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -110,7 +111,7 @@ const ProductDetails: React.FC = () => {
           <div className="aspect-square rounded-3xl overflow-hidden glass-card p-0 bg-white/50 dark:bg-white/5 relative">
             {hasStudioFrame ? (
               <StudioFrame 
-                src={product.images[activeImage]} 
+                src={optimizeCloudinaryUrl(product.images[activeImage], { width: 1200 })} 
                 alt={product.title} 
                 frame={product.studioFrame}
                 reflection={product.studioReflection ?? true}
@@ -119,7 +120,7 @@ const ProductDetails: React.FC = () => {
               />
             ) : (
               <img 
-                src={product.images[activeImage]} 
+                src={optimizeCloudinaryUrl(product.images[activeImage], { width: 1200 })} 
                 alt={product.title} 
                 className="w-full h-full object-cover rounded-2xl shadow-sm"
               />
@@ -132,7 +133,7 @@ const ProductDetails: React.FC = () => {
                 onClick={() => setActiveImage(idx)}
                 className={`w-20 h-20 rounded-xl overflow-hidden border-2 transition-all flex-shrink-0 ${activeImage === idx ? 'border-purple-600 ring-2 ring-purple-600/20' : 'border-transparent opacity-70 hover:opacity-100'}`}
               >
-                <img src={img} alt="" className="w-full h-full object-cover" />
+                <img src={optimizeCloudinaryUrl(img, { width: 200 })} alt="" className="w-full h-full object-cover" />
               </button>
             ))}
           </div>

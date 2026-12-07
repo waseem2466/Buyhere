@@ -6,6 +6,7 @@ import { Product } from '../types';
 import { CURRENCY_SYMBOL } from '../constants';
 import { useCart } from '../context/CartContext';
 import StudioFrame from './StudioFrame';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 
 interface ProductCardProps {
   product: Product;
@@ -94,7 +95,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               className="w-full h-full"
             >
               <StudioFrame 
-                src={product.images[0]} 
+                src={optimizeCloudinaryUrl(product.images[0], { width: 600 })} 
                 alt={product.title} 
                 frame={product.studioFrame}
                 reflection={product.studioReflection ?? true}
@@ -109,7 +110,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                 hover: { scale: 1.08 }
               }}
               transition={{ type: 'spring', stiffness: 220, damping: 25 }}
-              src={product.images[0]} 
+              src={optimizeCloudinaryUrl(product.images[0], { width: 600 })} 
               alt={product.title} 
               className="w-full h-full object-contain drop-shadow-xl"
               referrerPolicy="no-referrer"

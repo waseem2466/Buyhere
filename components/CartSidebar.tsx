@@ -3,6 +3,7 @@ import { X, Plus, Minus, Trash2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { Link } from 'react-router-dom';
 import { CURRENCY_SYMBOL } from '../constants';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 
 const CartSidebar: React.FC = () => {
   const { cart, isCartOpen, toggleCart, updateQty, removeFromCart, cartTotal } = useCart();
@@ -47,7 +48,7 @@ const CartSidebar: React.FC = () => {
               return (
                 <div key={uniqueKey} className="flex gap-4 p-4 glass-card rounded-xl">
                   <img 
-                    src={item.images[0]} 
+                    src={optimizeCloudinaryUrl(item.images[0], { width: 160 })} 
                     alt={item.title} 
                     className="w-16 h-16 object-cover rounded-lg shadow-sm"
                   />
