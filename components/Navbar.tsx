@@ -51,7 +51,7 @@ const Navbar: React.FC = () => {
           {/* Logo */}
           <Link to="/" className="flex items-center gap-3 group">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-fuchsia-500 flex items-center justify-center text-white font-bold text-lg shadow-lg group-hover:scale-110 transition-transform duration-300">
-              SO
+              WR
             </div>
             <span className={`text-xl font-bold tracking-tight transition-opacity duration-300 ${isScrolled ? 'opacity-100' : 'opacity-100'} text-gray-900 dark:text-white hidden sm:block`}>
               {APP_NAME}

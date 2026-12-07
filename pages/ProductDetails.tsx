@@ -174,12 +174,12 @@ const ProductDetails: React.FC = () => {
                             ? 'border-gray-200 dark:border-zinc-800 bg-gray-100/50 dark:bg-zinc-900/10 text-gray-400 dark:text-gray-600 line-through cursor-not-allowed opacity-50'
                             : selectedSize === sz 
                               ? 'border-purple-600 bg-purple-500/10 text-purple-600 dark:text-purple-400 ring-2 ring-purple-600/20 cursor-pointer' 
-                              : 'border-gray-250 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/40 text-gray-700 dark:text-gray-300 hover:border-gray-400 cursor-pointer'
+                              : 'border-gray-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/40 text-gray-700 dark:text-gray-300 hover:border-gray-400 cursor-pointer'
                         }`}
                       >
                         {sz}
                         {isSizeOutOfStock && (
-                          <span className="absolute -top-1.5 -right-1.5 px-1 py-0.2 text-[8px] bg-red-650 text-white rounded-md whitespace-nowrap scale-90 leading-tight font-extrabold shadow-sm">
+                          <span className="absolute -top-1.5 -right-1.5 px-1 py-0.5 text-[8px] bg-red-600 text-white rounded-md whitespace-nowrap scale-90 leading-tight font-extrabold shadow-sm">
                             SOLD OUT
                           </span>
                         )}

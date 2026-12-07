@@ -13,15 +13,15 @@ interface ThemeProviderProps {
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   const [isDarkMode, setIsDarkMode] = useState(() => {
-    // Check local storage or system preference on initial load
+    // Default to dark & sleek unless the user previously chose light mode
     if (typeof window !== 'undefined') {
       const savedTheme = localStorage.getItem('wr_theme');
       if (savedTheme) {
         return savedTheme === 'dark';
       }
-      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+      return true;
     }
-    return false;
+    return true;
   });
 
   useEffect(() => {

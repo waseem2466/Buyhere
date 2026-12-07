@@ -30,8 +30,8 @@ const App: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Simulate initial load for premium feel
-    const timer = setTimeout(() => setIsLoading(false), 1500);
+    // Brief initial splash transition
+    const timer = setTimeout(() => setIsLoading(false), 600);
     return () => clearTimeout(timer);
   }, []);
 
@@ -51,7 +51,7 @@ const App: React.FC = () => {
               className="absolute inset-0 rounded-full border-4 border-violet-200 dark:border-violet-900 border-t-violet-600"
             />
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-2xl font-bold text-gradient">S</span>
+              <span className="text-xl font-bold text-gradient">WR</span>
             </div>
           </div>
           <motion.p
@@ -59,7 +59,7 @@ const App: React.FC = () => {
             transition={{ duration: 1.5, repeat: Infinity }}
             className="text-sm font-medium text-slate-500 dark:text-slate-400 tracking-widest uppercase"
           >
-            Shopora.lk
+            WR Smile &amp; Supplies
           </motion.p>
         </motion.div>
       </div>

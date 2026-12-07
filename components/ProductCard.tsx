@@ -77,7 +77,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
         {/* Sold Out Badge */}
         {isOutOfStock && (
-          <div className="absolute top-4 left-4 z-10 bg-red-650 text-white text-[10px] font-black tracking-widest uppercase px-3 py-1.5 rounded-full shadow-md">
+          <div className="absolute top-4 left-4 z-10 bg-red-600 text-white text-[10px] font-black tracking-widest uppercase px-3 py-1.5 rounded-full shadow-md">
             SOLD OUT
           </div>
         )}
@@ -119,7 +119,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           {/* Sold out semi-transparent visual overlay */}
           {isOutOfStock && (
             <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center">
-              <span className="bg-white/95 dark:bg-black/90 px-5 py-2.5 rounded-2xl text-xs font-black tracking-widest text-red-650 border border-red-500/20 shadow-2xl">
+              <span className="bg-white/95 dark:bg-black/90 px-5 py-2.5 rounded-2xl text-xs font-black tracking-widest text-red-600 dark:text-red-400 border border-red-500/20 shadow-2xl">
                 TEMPORARILY OUT OF STOCK
               </span>
             </div>

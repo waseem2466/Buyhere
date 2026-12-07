@@ -251,7 +251,7 @@ const Checkout: React.FC = () => {
                 <button 
                   type="button"
                   onClick={handleRemoveCoupon}
-                  className="px-4 py-2 bg-red-50 dark:bg-red-950/20 text-red-650 dark:text-red-400 font-bold rounded-xl text-xs hover:bg-red-100 transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 font-bold rounded-xl text-xs hover:bg-red-100 transition-colors cursor-pointer"
                 >
                   Remove
                 </button>
@@ -259,7 +259,7 @@ const Checkout: React.FC = () => {
                 <button 
                   type="button"
                   onClick={handleApplyCoupon}
-                  className="px-5 py-2.5 bg-purple-650 text-white font-bold rounded-xl text-xs hover:bg-purple-700 transition-colors cursor-pointer"
+                  className="px-5 py-2.5 bg-purple-600 text-white font-bold rounded-xl text-xs hover:bg-purple-700 transition-colors cursor-pointer"
                 >
                   Apply
                 </button>

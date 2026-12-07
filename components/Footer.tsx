@@ -11,8 +11,8 @@ const Footer: React.FC = () => {
           
           <div className="col-span-1 md:col-span-2">
             <Link to="/" className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-600 to-pink-500 flex items-center justify-center text-white font-bold text-base shadow-md">
-                SO
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-600 to-pink-500 flex items-center justify-center text-white font-bold text-sm shadow-md">
+                WR
               </div>
               <span className="text-xl font-bold text-gray-900 dark:text-white">{APP_NAME}</span>
             </Link>
