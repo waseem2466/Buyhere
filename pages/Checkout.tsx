@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Send, MapPin, CheckCircle2, ExternalLink, CreditCard, Banknote, AlertCircle, Tag } from 'lucide-react';
+import { Send, MapPin, CheckCircle2, ExternalLink, CreditCard, Banknote, AlertCircle, Tag, Copy, Check, Printer } from 'lucide-react';
 import { PayPalScriptProvider, PayPalButtons } from '@paypal/react-paypal-js';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -17,6 +17,7 @@ const Checkout: React.FC = () => {
   const [settings, setSettings] = useState<StoreSettings | null>(null);
   const [paymentMode, setPaymentMode] = useState<'cod' | 'paypal'>('cod');
   const [paypalError, setPaypalError] = useState('');
+  const [copiedOrderId, setCopiedOrderId] = useState(false);
   const [orderConfirmation, setOrderConfirmation] = useState<{
     orderId: string;
     whatsappUrl: string;
@@ -24,6 +25,10 @@ const Checkout: React.FC = () => {
     paymentMethod: 'cod' | 'paypal';
     paypalCaptureId?: string;
     amountUsd?: string;
+    customerName: string;
+    shippingAddress: string;
+    createdAt: string;
+    items: Array<{ title: string; qty: number; subtotal: number }>;
   } | null>(null);
   
   const [couponCodeInput, setCouponCodeInput] = useState('');
@@ -147,9 +152,27 @@ const Checkout: React.FC = () => {
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
               {orderConfirmation.paymentMethod === 'paypal' ? 'Payment Successful & Order Confirmed' : 'Order Placed'}
             </h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              Reference ID: <span className="font-mono font-semibold text-purple-500">{orderConfirmation.orderId}</span>
-            </p>
+            <div className="flex items-center justify-center gap-2 mt-2">
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Reference ID: <span className="font-mono font-semibold text-purple-500">{orderConfirmation.orderId}</span>
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(orderConfirmation.orderId);
+                    setCopiedOrderId(true);
+                    setTimeout(() => setCopiedOrderId(false), 1800);
+                  } catch {
+                    // Ignore clipboard errors
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-white/10 text-[11px] font-bold text-slate-700 dark:text-gray-200 hover:bg-slate-200 dark:hover:bg-white/20 print:hidden"
+                aria-label="Copy Order ID"
+              >
+                {copiedOrderId ? <><Check size={12} className="text-emerald-500" /> Copied</> : <><Copy size={12} /> Copy</>}
+              </button>
+            </div>
             {orderConfirmation.paypalCaptureId && (
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 PayPal Transaction: <span className="font-mono">{orderConfirmation.paypalCaptureId}</span>
@@ -160,7 +183,28 @@ const Checkout: React.FC = () => {
               Total: {CURRENCY_SYMBOL} {orderConfirmation.total.toLocaleString()}
             </p>
           </div>
-          <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+
+          {/* Printable Receipt Summary */}
+          <div className="text-left p-4 rounded-2xl bg-white/60 dark:bg-black/25 border border-gray-200/70 dark:border-white/10 text-xs space-y-2">
+            <div className="flex justify-between text-gray-500 dark:text-gray-400">
+              <span>Recipient</span>
+              <span className="font-semibold text-gray-800 dark:text-gray-200">{orderConfirmation.customerName}</span>
+            </div>
+            <div className="flex justify-between gap-4 text-gray-500 dark:text-gray-400">
+              <span className="shrink-0">Deliver To</span>
+              <span className="font-semibold text-gray-800 dark:text-gray-200 text-right">{orderConfirmation.shippingAddress}</span>
+            </div>
+            <div className="border-t border-gray-200/60 dark:border-white/10 pt-2 space-y-1">
+              {orderConfirmation.items.map((it, idx) => (
+                <div key={idx} className="flex justify-between gap-3 text-gray-700 dark:text-gray-300">
+                  <span className="truncate">{it.title} × {it.qty}</span>
+                  <span className="font-semibold shrink-0">{CURRENCY_SYMBOL} {it.subtotal.toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed print:hidden">
             {orderConfirmation.paymentMethod === 'paypal'
               ? 'Your PayPal payment is confirmed. You can optionally send a copy of your receipt to our WhatsApp team.'
               : 'Tap below to send your order details directly to our WhatsApp team to confirm delivery.'}
@@ -169,24 +213,38 @@ const Checkout: React.FC = () => {
             href={orderConfirmation.whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full py-4 bg-[#25D366] text-white rounded-xl font-bold text-base shadow-lg hover:shadow-green-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
+            className="w-full py-4 bg-[#25D366] text-white rounded-xl font-bold text-base shadow-lg hover:shadow-green-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 print:hidden"
           >
             <Send size={18} /> {orderConfirmation.paymentMethod === 'paypal' ? 'Send Receipt via WhatsApp' : 'Confirm via WhatsApp'} <ExternalLink size={16} />
           </a>
-          <div className="flex gap-3 pt-2">
+          <div className="flex flex-wrap gap-2.5 pt-1 print:hidden">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="py-3 px-4 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-white/10 transition-colors inline-flex items-center justify-center gap-1.5"
+            >
+              <Printer size={14} /> Print Receipt
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/track-order')}
+              className="py-3 px-4 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-bold text-purple-600 dark:text-purple-400 hover:bg-white/10 transition-colors"
+            >
+              Track Order
+            </button>
             {user && (
               <button
                 type="button"
                 onClick={() => navigate('/profile')}
-                className="flex-1 py-3 rounded-xl border border-gray-200 dark:border-white/10 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-white/10 transition-colors"
+                className="flex-1 py-3 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-white/10 transition-colors"
               >
-                View My Orders
+                My Orders
               </button>
             )}
             <button
               type="button"
               onClick={() => navigate('/shop')}
-              className="flex-1 py-3 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold hover:opacity-90 transition-opacity"
+              className="flex-1 py-3 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold hover:opacity-90 transition-opacity"
             >
               Continue Shopping
             </button>
@@ -288,6 +346,11 @@ const Checkout: React.FC = () => {
     const targetWhatsapp = snap.settings?.whatsappNumber || WHATSAPP_NUMBER;
     const whatsappUrl = `https://wa.me/${targetWhatsapp}?text=${message}`;
 
+    const receiptItems = snap.cart.map((item) => {
+      const unitPrice = item.price_retail * (1 - (item.discount || 0) / 100);
+      return { title: item.title, qty: item.qty, subtotal: Math.round(unitPrice * item.qty) };
+    });
+
     clearCart();
     setLoading(false);
     setOrderConfirmation({
@@ -297,6 +360,10 @@ const Checkout: React.FC = () => {
       paymentMethod: paymentMeta.paymentMethod,
       paypalCaptureId: paymentMeta.paypalCaptureId,
       amountUsd: paymentMeta.amountUsd,
+      customerName: snap.formData.name,
+      shippingAddress: fullAddress,
+      createdAt: new Date().toISOString(),
+      items: receiptItems,
     });
 
     if (paymentMeta.paymentMethod === 'cod') {

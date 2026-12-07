@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap, Heart, Clock } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap, Heart, Clock, Star, Trash2 } from 'lucide-react';
 import { storeService } from '../services/storeService';
-import { Product } from '../types';
+import { Product, ProductReview } from '../types';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
-import { CURRENCY_SYMBOL } from '../constants';
+import { useAuth } from '../context/AuthContext';
+import { APP_NAME, CURRENCY_SYMBOL } from '../constants';
 import StudioFrame from '../components/StudioFrame';
 import ProductCard from '../components/ProductCard';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
@@ -15,10 +16,15 @@ const ProductDetails: React.FC = () => {
   const navigate = useNavigate();
   const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist, recentlyViewedIds, recordProductView } = useWishlist();
+  const { user, isAdmin } = useAuth();
   
   const [product, setProduct] = useState<Product | null>(null);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [allCatalog, setAllCatalog] = useState<Product[]>([]);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [qty, setQty] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
@@ -50,8 +56,12 @@ const ProductDetails: React.FC = () => {
             setSelectedColor(data.colors && data.colors.length > 0 ? data.colors[0] : '');
             setSelectedMaterial(data.materials && data.materials.length > 0 ? data.materials[0] : '');
 
-            const all = await storeService.getProducts();
+            const [all, prodReviews] = await Promise.all([
+              storeService.getProducts(),
+              storeService.getReviews(data.id),
+            ]);
             setAllCatalog(all);
+            setReviews(prodReviews);
             const related = all
               .filter(p => p.id !== data.id && p.category === data.category)
               .slice(0, 3);
@@ -65,6 +75,75 @@ const ProductDetails: React.FC = () => {
         });
     }
   }, [slug]);
+
+  // Dynamic Browser Title & Schema.org Product JSON-LD
+  useEffect(() => {
+    if (!product) return;
+    document.title = `${product.title} — ${APP_NAME}`;
+    const finalPrice = product.discount ? Math.round(product.price_retail * (1 - product.discount / 100)) : product.price_retail;
+    const avg = reviews.length > 0 ? Number((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)) : undefined;
+    const ld: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.title,
+      image: product.images,
+      description: product.description,
+      category: product.category,
+      brand: { '@type': 'Brand', name: APP_NAME },
+      offers: {
+        '@type': 'Offer',
+        priceCurrency: 'LKR',
+        price: finalPrice,
+        availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        url: window.location.href,
+      },
+    };
+    if (avg && reviews.length > 0) {
+      ld.aggregateRating = {
+        '@type': 'AggregateRating',
+        ratingValue: avg,
+        reviewCount: reviews.length,
+      };
+    }
+
+    let script = document.getElementById('product-jsonld') as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = 'product-jsonld';
+      script.type = 'application/ld+json';
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify(ld);
+    return () => {
+      script?.remove();
+    };
+  }, [product, reviews]);
+
+  const handleReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!product || !user || !reviewComment.trim()) return;
+    setSubmittingReview(true);
+    try {
+      const added = await storeService.addReview({
+        productId: product.id,
+        userId: user.uid,
+        userName: user.name || user.email.split('@')[0],
+        rating: reviewRating,
+        comment: reviewComment,
+      });
+      setReviews((prev) => [added, ...prev]);
+      setReviewComment('');
+      setReviewRating(5);
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const handleReviewDelete = async (reviewId: string) => {
+    if (!product) return;
+    await storeService.deleteReview(reviewId, product.id);
+    setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+  };
 
   const handleShare = async () => {
     if (!product) return;
@@ -100,9 +179,13 @@ const ProductDetails: React.FC = () => {
     : product.price_retail;
 
   const hasStudioFrame = product.studioFrame && product.studioFrame !== 'none';
+  const averageRating = reviews.length > 0
+    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+    : null;
+  const isVariantUnavailable = product.stock <= 0 || (selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false);
 
   return (
-    <div className="pt-32 pb-20 px-6 max-w-7xl mx-auto min-h-screen">
+    <div className="pt-32 pb-32 md:pb-20 px-6 max-w-7xl mx-auto min-h-screen">
       <button 
         onClick={() => navigate(-1)} 
         className="flex items-center gap-2 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white mb-8 transition-colors"
@@ -174,7 +257,25 @@ const ProductDetails: React.FC = () => {
             </div>
           </div>
 
-          <h1 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-4">{product.title}</h1>
+          <h1 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-3">{product.title}</h1>
+
+          {averageRating && (
+            <a
+              href="#reviews"
+              className="inline-flex items-center gap-2 mb-4 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-xs font-bold text-amber-600 dark:text-amber-300"
+            >
+              <span className="inline-flex items-center gap-0.5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Star
+                    key={n}
+                    size={12}
+                    className={n <= Math.round(Number(averageRating)) ? 'fill-amber-400 text-amber-400' : 'text-gray-300 dark:text-gray-600'}
+                  />
+                ))}
+              </span>
+              <span>{averageRating} ({reviews.length} {reviews.length === 1 ? 'review' : 'reviews'})</span>
+            </a>
+          )}
           
           <div className="flex items-end gap-4 mb-6">
             <span className="text-4xl font-bold text-purple-600 dark:text-purple-400">
@@ -338,6 +439,120 @@ const ProductDetails: React.FC = () => {
         </div>
       </div>
 
+      {/* Customer Reviews Section */}
+      <section id="reviews" className="mt-20 scroll-mt-24">
+        <div className="glass-panel p-6 sm:p-8 rounded-3xl space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200/50 dark:border-white/10 pb-5">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <Star size={22} className="text-amber-400 fill-amber-400" />
+                Verified Customer Reviews
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                {reviews.length > 0
+                  ? `Rated ${averageRating}/5 across ${reviews.length} customer ${reviews.length === 1 ? 'review' : 'reviews'}`
+                  : 'Be the first customer to share feedback on this product'}
+              </p>
+            </div>
+          </div>
+
+          {user ? (
+            <form onSubmit={handleReviewSubmit} className="p-5 rounded-2xl bg-white/60 dark:bg-black/25 border border-gray-200/70 dark:border-white/10 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
+                  Your Rating as {user.name}
+                </span>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      aria-label={`Rate ${star} stars`}
+                      className="p-1 hover:scale-110 transition-transform cursor-pointer"
+                    >
+                      <Star
+                        size={20}
+                        className={star <= reviewRating ? 'fill-amber-400 text-amber-400' : 'text-gray-300 dark:text-gray-600'}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <textarea
+                rows={2}
+                required
+                maxLength={1000}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Share quality, fit, delivery speed, or overall experience..."
+                className="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-900/80 border border-gray-200 dark:border-white/15 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500"
+              />
+              <button
+                type="submit"
+                disabled={submittingReview}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-white text-xs font-bold shadow-md hover:opacity-95 disabled:opacity-50"
+              >
+                {submittingReview ? 'Submitting...' : 'Post Review'}
+              </button>
+            </form>
+          ) : (
+            <div className="p-4 rounded-2xl bg-white/50 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm text-gray-600 dark:text-gray-300">Sign in to leave a verified rating and review.</span>
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold"
+              >
+                Sign In to Review
+              </button>
+            </div>
+          )}
+
+          {reviews.length > 0 && (
+            <div className="grid sm:grid-cols-2 gap-4">
+              {reviews.map((rev) => (
+                <div
+                  key={rev.id}
+                  className="p-5 rounded-2xl bg-white/60 dark:bg-white/5 border border-gray-200/70 dark:border-white/10 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-sm text-gray-900 dark:text-white">{rev.userName}</p>
+                      <div className="flex items-center gap-0.5 mt-0.5">
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <Star
+                            key={n}
+                            size={12}
+                            className={n <= rev.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300 dark:text-gray-600'}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-gray-400">
+                        {new Date(rev.createdAt).toLocaleDateString()}
+                      </span>
+                      {(isAdmin || user?.uid === rev.userId) && (
+                        <button
+                          type="button"
+                          onClick={() => handleReviewDelete(rev.id)}
+                          aria-label="Delete review"
+                          className="text-red-400 hover:text-red-500 p-1"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">{rev.comment}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* Related Products */}
       {relatedProducts.length > 0 && (
         <section className="mt-20">
@@ -382,6 +597,37 @@ const ProductDetails: React.FC = () => {
           </section>
         );
       })()}
+
+      {/* Sticky Mobile Purchase Bar */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 px-4 py-3 bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl border-t border-slate-200 dark:border-white/10 shadow-[0_-10px_30px_rgba(0,0,0,0.2)] flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{product.title}</p>
+          <p className="text-sm font-black text-purple-600 dark:text-cyan-400">
+            {CURRENCY_SYMBOL} {discountPrice.toLocaleString()}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={isVariantUnavailable}
+            onClick={() => addToCart(product, qty, selectedSize || undefined, selectedColor || undefined, selectedMaterial || undefined)}
+            className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold disabled:opacity-40"
+          >
+            Add
+          </button>
+          <button
+            type="button"
+            disabled={isVariantUnavailable}
+            onClick={() => {
+              addToCart(product, qty, selectedSize || undefined, selectedColor || undefined, selectedMaterial || undefined);
+              navigate('/checkout');
+            }}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-white text-xs font-bold disabled:opacity-40"
+          >
+            Buy Now
+          </button>
+        </div>
+      </div>
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Search, Filter, X, Sparkles, Zap } from 'lucide-react';
+import { Search, Filter, X, Sparkles, Zap, CheckCircle2 } from 'lucide-react';
 import { storeService } from '../services/storeService';
 import { Product, CategoryItem } from '../types';
 import { DEFAULT_CATEGORIES } from '../constants';
@@ -24,6 +24,7 @@ const Shop: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>(querySearch);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [showOnlyOffers, setShowOnlyOffers] = useState<boolean>(false);
+  const [showOnlyInStock, setShowOnlyInStock] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'featured' | 'newest' | 'price-asc' | 'price-desc'>('featured');
 
   useEffect(() => {
@@ -72,7 +73,11 @@ const Shop: React.FC = () => {
       const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
       const matchesPrice = product.price_retail <= priceRange;
       const matchesOffers = !showOnlyOffers || (product.discount && product.discount > 0);
-      return matchesSearch && matchesCategory && matchesPrice && matchesOffers;
+      const validSizes = product.sizes?.filter((s) => s.trim() !== '') || [];
+      const allSizesOut = validSizes.length > 0 && validSizes.every((s) => product.outOfStockSizes?.includes(s));
+      const inStock = product.stock > 0 && !allSizesOut;
+      const matchesStock = !showOnlyInStock || inStock;
+      return matchesSearch && matchesCategory && matchesPrice && matchesOffers && matchesStock;
     });
 
     return [...filtered].sort((a, b) => {
@@ -83,7 +88,7 @@ const Shop: React.FC = () => {
       if (sortBy === 'newest') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       return Number(b.featured) - Number(a.featured);
     });
-  }, [products, searchQuery, selectedCategory, priceRange, showOnlyOffers, sortBy]);
+    }, [products, searchQuery, selectedCategory, priceRange, showOnlyOffers, showOnlyInStock, sortBy]);
 
   return (
     <div className="pt-28 pb-20 px-6 max-w-7xl mx-auto min-h-screen">
@@ -168,6 +173,25 @@ const Shop: React.FC = () => {
               <div className="w-10 h-[22px] bg-zinc-200 dark:bg-zinc-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-[18px] after:w-[18px] after:transition-all peer-checked:bg-purple-600"></div>
             </label>
           </div>
+
+          {/* In-Stock Filter Toggle */}
+          <div className="glass-card p-6 rounded-2xl flex items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-sm flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 size={15} /> In Stock Only
+              </h3>
+              <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1">Hide sold-out items</p>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                className="sr-only peer"
+                checked={showOnlyInStock}
+                onChange={(e) => setShowOnlyInStock(e.target.checked)}
+              />
+              <div className="w-10 h-[22px] bg-zinc-200 dark:bg-zinc-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-[18px] after:w-[18px] after:transition-all peer-checked:bg-emerald-600"></div>
+            </label>
+          </div>
         </aside>
 
         {/* Product Grid */}
@@ -191,16 +215,67 @@ const Shop: React.FC = () => {
               </select>
 
               {/* Active Filters Tags */}
-              {(selectedCategory !== 'All' || searchQuery || showOnlyOffers || priceRange < maxCatalogPrice) && (
+              {(selectedCategory !== 'All' || searchQuery || showOnlyOffers || showOnlyInStock || priceRange < maxCatalogPrice) && (
                 <button 
-                  onClick={() => { setSelectedCategory('All'); setSearchQuery(''); setShowOnlyOffers(false); setPriceRange(maxCatalogPrice); setSortBy('featured'); }}
+                  onClick={() => { setSelectedCategory('All'); setSearchQuery(''); setShowOnlyOffers(false); setShowOnlyInStock(false); setPriceRange(maxCatalogPrice); setSortBy('featured'); }}
                   className="text-sm text-red-500 hover:text-red-700 dark:hover:text-red-400 flex items-center gap-1 font-bold"
                 >
-                  Clear Filters <X size={14} />
+                  Clear All <X size={14} />
                 </button>
               )}
             </div>
           </div>
+
+          {/* Removable Active Filter Chips */}
+          {(selectedCategory !== 'All' || searchQuery || showOnlyOffers || showOnlyInStock || priceRange < maxCatalogPrice) && (
+            <div className="flex flex-wrap gap-2 mb-6">
+              {selectedCategory !== 'All' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('All')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-500/15 text-purple-600 dark:text-purple-300 border border-purple-500/25 hover:bg-purple-500/25"
+                >
+                  Category: {selectedCategory} <X size={12} />
+                </button>
+              )}
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border border-cyan-500/25 hover:bg-cyan-500/25"
+                >
+                  Search: &ldquo;{searchQuery}&rdquo; <X size={12} />
+                </button>
+              )}
+              {showOnlyOffers && (
+                <button
+                  type="button"
+                  onClick={() => setShowOnlyOffers(false)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25 hover:bg-amber-500/25"
+                >
+                  Special Offers <X size={12} />
+                </button>
+              )}
+              {showOnlyInStock && (
+                <button
+                  type="button"
+                  onClick={() => setShowOnlyInStock(false)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25"
+                >
+                  In Stock Only <X size={12} />
+                </button>
+              )}
+              {priceRange < maxCatalogPrice && (
+                <button
+                  type="button"
+                  onClick={() => setPriceRange(maxCatalogPrice)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-500/15 text-slate-700 dark:text-gray-200 border border-slate-500/25"
+                >
+                  Max {priceRange.toLocaleString()} LKR <X size={12} />
+                </button>
+              )}
+            </div>
+          )}
 
           {loading ? (
              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

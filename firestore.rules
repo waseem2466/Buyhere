@@ -79,6 +79,16 @@ service cloud.firestore {
              data.createdAt is string;
     }
 
+    function isValidReview(data) {
+      return data.keys().hasAll(['productId', 'userId', 'userName', 'rating', 'comment', 'createdAt']) &&
+             data.productId is string && data.productId.size() > 0 && data.productId.size() <= 128 &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() > 0 && data.userName.size() <= 100 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() > 0 && data.comment.size() <= 1000 &&
+             data.createdAt is string;
+    }
+
     // Product collection rule permissions
     match /products/{productId} {
       allow read: if true; // Public catalog access so visitors can browse books/items
@@ -132,6 +142,13 @@ service cloud.firestore {
       allow update: if (isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) && 
                        incoming().role == existing().role); // Cannot escalation-hack own roles
       allow delete: if isAdmin();
+    }
+
+    // Verified Product Reviews
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidReview(incoming()) && incoming().userId == request.auth.uid;
+      allow delete: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
     }
   }
 }

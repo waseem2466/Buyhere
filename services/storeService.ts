@@ -13,7 +13,7 @@ import {
   setDoc
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { Product, Order, StoreSettings, Coupon, CategoryItem } from '../types';
+import { Product, Order, StoreSettings, Coupon, CategoryItem, ProductReview } from '../types';
 import { MOCK_PRODUCTS, WHATSAPP_NUMBER, DEFAULT_CATEGORIES } from '../constants';
 
 enum OperationType {
@@ -704,6 +704,80 @@ class StoreService {
       await runWithTimeout(deleteDoc(doc(db, 'categories', id)), 1500);
     } catch (error) {
       console.warn(`Firestore: deleteCategory failed/timed out for ${id}. Deleted locally.`, error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  // Product Reviews
+  private getLocalReviews(productId: string): ProductReview[] {
+    try {
+      const raw = localStorage.getItem(`wr_reviews_${productId}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private saveLocalReviews(productId: string, reviews: ProductReview[]): void {
+    try {
+      localStorage.setItem(`wr_reviews_${productId}`, JSON.stringify(reviews));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
+  async getReviews(productId: string): Promise<ProductReview[]> {
+    const local = this.getLocalReviews(productId);
+    try {
+      const fetchPromise = (async () => {
+        const q = query(collection(db, 'reviews'), where('productId', '==', productId));
+        const snap = await getDocs(q);
+        const list: ProductReview[] = [];
+        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as ProductReview));
+        return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      })();
+      const remote = await runWithTimeout(fetchPromise, 2000);
+      this.saveLocalReviews(productId, remote);
+      return remote;
+    } catch {
+      return local.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }
+  }
+
+  async addReview(review: Omit<ProductReview, 'id' | 'createdAt'>): Promise<ProductReview> {
+    const cleanPayload = {
+      productId: review.productId,
+      userId: review.userId,
+      userName: review.userName.trim().slice(0, 100) || 'Customer',
+      rating: Math.min(5, Math.max(1, Math.round(review.rating))),
+      comment: review.comment.trim().slice(0, 1000),
+      createdAt: new Date().toISOString(),
+    };
+    const localItem: ProductReview = { id: `rev_${Date.now()}`, ...cleanPayload };
+    try {
+      const created = await runWithTimeout(
+        (async () => {
+          const ref = await addDoc(collection(db, 'reviews'), cleanPayload);
+          return { id: ref.id, ...cleanPayload } as ProductReview;
+        })(),
+        2500
+      );
+      const next = [created, ...this.getLocalReviews(review.productId).filter((r) => r.id !== created.id)];
+      this.saveLocalReviews(review.productId, next);
+      return created;
+    } catch {
+      const next = [localItem, ...this.getLocalReviews(review.productId)];
+      this.saveLocalReviews(review.productId, next);
+      return localItem;
+    }
+  }
+
+  async deleteReview(reviewId: string, productId: string): Promise<void> {
+    const filtered = this.getLocalReviews(productId).filter((r) => r.id !== reviewId);
+    this.saveLocalReviews(productId, filtered);
+    try {
+      await runWithTimeout(deleteDoc(doc(db, 'reviews', reviewId)), 2000);
+    } catch {
+      // Ignore offline/local delete
     }
   }
 }

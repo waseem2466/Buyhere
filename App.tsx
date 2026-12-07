@@ -1,6 +1,8 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { HashRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { Analytics } from '@vercel/analytics/react';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { CartProvider } from './context/CartContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -26,10 +28,27 @@ const TrackOrder = lazy(() => import('./pages/TrackOrder'));
 const ShippingReturns = lazy(() => import('./pages/ShippingReturns'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
+const ROUTE_TITLES: Record<string, string> = {
+  '/': `${APP_NAME} — Sri Lanka's Premium Smart Marketplace`,
+  '/shop': `Shop Catalog — ${APP_NAME}`,
+  '/checkout': `Checkout — ${APP_NAME}`,
+  '/track-order': `Track Order — ${APP_NAME}`,
+  '/shipping-returns': `Shipping & Returns — ${APP_NAME}`,
+  '/contact': `Contact Us — ${APP_NAME}`,
+  '/login': `Sign In — ${APP_NAME}`,
+  '/profile': `My Account — ${APP_NAME}`,
+  '/privacy': `Privacy Policy — ${APP_NAME}`,
+  '/admin': `Admin Console — ${APP_NAME}`,
+  '/admin-dashboard': `Admin Dashboard — ${APP_NAME}`,
+};
+
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (!pathname.startsWith('/product/') && !pathname.startsWith('/shop/')) {
+      document.title = ROUTE_TITLES[pathname] || `${APP_NAME} — Smart Marketplace`;
+    }
   }, [pathname]);
   return null;
 };
@@ -120,6 +139,8 @@ const App: React.FC = () => {
               <WhatsAppFloat />
             </div>
           </HashRouter>
+          <Analytics />
+          <SpeedInsights />
           </CartProvider>
         </WishlistProvider>
       </AuthProvider>

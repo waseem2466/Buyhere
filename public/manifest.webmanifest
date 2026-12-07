@@ -1,0 +1,24 @@
+{
+  "name": "WR Smile & Supplies",
+  "short_name": "WR Smile",
+  "description": "Sri Lanka's Smart Marketplace for power tools, electronics, fashion, footwear, handbags, beauty, and home essentials.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0f19",
+  "theme_color": "#0b0f19",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "https://res.cloudinary.com/wrsmile/image/upload/f_auto,q_auto,w_192/v1776608268/ChatGPT_Image_Apr_19_2026_07_38_26_PM_rn2v9r.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://res.cloudinary.com/wrsmile/image/upload/f_auto,q_auto,w_512/v1776608268/ChatGPT_Image_Apr_19_2026_07_38_26_PM_rn2v9r.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

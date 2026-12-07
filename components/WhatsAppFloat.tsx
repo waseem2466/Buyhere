@@ -9,13 +9,15 @@ const WhatsAppFloat: React.FC = () => {
     return null;
   }
 
+  const isProductPage = pathname.startsWith('/product/') || pathname.startsWith('/shop/');
+
   return (
     <a
       href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hi ${APP_NAME}, I need help with an order or product.`)}`}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat on WhatsApp"
-      className="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-4 py-3 rounded-full bg-[#25D366] text-white font-bold text-sm shadow-2xl shadow-green-500/30 hover:scale-105 active:scale-95 transition-transform"
+      className={`fixed ${isProductPage ? 'bottom-20 md:bottom-6' : 'bottom-6'} right-6 z-40 flex items-center gap-2 px-4 py-3 rounded-full bg-[#25D366] text-white font-bold text-sm shadow-2xl shadow-green-500/30 hover:scale-105 active:scale-95 transition-transform print:hidden`}
     >
       <MessageCircle size={20} />
       <span className="hidden sm:inline">Chat with Us</span>
