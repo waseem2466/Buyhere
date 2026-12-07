@@ -71,3 +71,13 @@ export interface StoreSettings {
   whatsappWebhookEnabled: boolean;
   whatsappWebhookUrl: string;
 }
+
+export interface SavedAddress {
+  id: string;
+  label: string;
+  phone: string;
+  address: string;
+  city: string;
+  postalCode?: string;
+  isDefault?: boolean;
+}

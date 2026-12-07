@@ -39,9 +39,24 @@ const Checkout: React.FC = () => {
       .catch(err => console.error("Checkout: failed to fetch settings:", err instanceof Error ? err.message : String(err)));
 
     if (user) {
+      let defaultAddr: { phone?: string; address?: string; city?: string; postalCode?: string } = {};
+      try {
+        const saved = localStorage.getItem(`wr_addresses_${user.uid}`);
+        if (saved) {
+          const list = JSON.parse(saved);
+          const chosen = list.find((a: any) => a.isDefault) || list[0];
+          if (chosen) defaultAddr = chosen;
+        }
+      } catch {
+        // Ignore invalid localStorage
+      }
       setFormData(prev => ({
         ...prev,
-        name: user.name || '',
+        name: prev.name || user.name || '',
+        phone: prev.phone || defaultAddr.phone || '',
+        address: prev.address || defaultAddr.address || '',
+        city: prev.city || defaultAddr.city || '',
+        postalCode: prev.postalCode || defaultAddr.postalCode || '',
       }));
     }
   }, [user]);

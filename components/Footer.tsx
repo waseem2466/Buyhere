@@ -41,6 +41,8 @@ const Footer: React.FC = () => {
             <h3 className="font-bold text-gray-900 dark:text-white mb-4">Quick Links</h3>
             <ul className="space-y-3">
               <li><Link to="/shop" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors">Shop All</Link></li>
+              <li><Link to="/track-order" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors">Track Order</Link></li>
+              <li><Link to="/shipping-returns" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors">Shipping &amp; Returns</Link></li>
               <li><Link to="/contact" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors">Contact Us</Link></li>
               <li><Link to="/login" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors">My Account</Link></li>
               <li><Link to="/privacy" className="text-gray-600 dark:text-gray-400 hover:text-purple-600 dark:hover:text-purple-400 transition-colors">Privacy Policy</Link></li>

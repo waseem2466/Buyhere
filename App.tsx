@@ -7,6 +7,7 @@ import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import CartSidebar from './components/CartSidebar';
 import Footer from './components/Footer';
+import WhatsAppFloat from './components/WhatsAppFloat';
 import Home from './pages/Home';
 import Shop from './pages/Shop';
 
@@ -18,6 +19,9 @@ const Contact = lazy(() => import('./pages/Contact'));
 const Login = lazy(() => import('./pages/Login'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Privacy = lazy(() => import('./pages/Privacy'));
+const TrackOrder = lazy(() => import('./pages/TrackOrder'));
+const ShippingReturns = lazy(() => import('./pages/ShippingReturns'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
@@ -99,12 +103,16 @@ const App: React.FC = () => {
                       <Route path="/login" element={<Login />} />
                       <Route path="/profile" element={<Profile />} />
                       <Route path="/privacy" element={<Privacy />} />
+                      <Route path="/track-order" element={<TrackOrder />} />
+                      <Route path="/shipping-returns" element={<ShippingReturns />} />
+                      <Route path="*" element={<NotFound />} />
                     </Routes>
                   </AnimatePresence>
                 </Suspense>
               </main>
 
               <Footer />
+              <WhatsAppFloat />
             </div>
           </HashRouter>
         </CartProvider>

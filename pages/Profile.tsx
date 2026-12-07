@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { User, Package, Clock, LogOut, MapPin, Settings, ChevronRight, Home as HomeIcon } from 'lucide-react';
+import { Package, LogOut, MapPin, Settings, ChevronRight, Home as HomeIcon, Plus, Trash2, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { storeService } from '../services/storeService';
-import { Order } from '../types';
+import { Order, SavedAddress } from '../types';
 import { useNavigate } from 'react-router-dom';
 import { CURRENCY_SYMBOL } from '../constants';
 
@@ -14,6 +14,15 @@ const Profile: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>('orders');
+  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
+  const [showAddressForm, setShowAddressForm] = useState(false);
+  const [addressForm, setAddressForm] = useState({
+    label: 'Home',
+    phone: '',
+    address: '',
+    city: '',
+    postalCode: '',
+  });
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -28,7 +37,50 @@ const Profile: React.FC = () => {
         setLoadingOrders(false);
       });
     }
+    if (user?.uid) {
+      try {
+        const saved = localStorage.getItem(`wr_addresses_${user.uid}`);
+        if (saved) setAddresses(JSON.parse(saved));
+      } catch {
+        setAddresses([]);
+      }
+    }
   }, [user]);
+
+  const persistAddresses = (next: SavedAddress[]) => {
+    setAddresses(next);
+    if (user?.uid) {
+      localStorage.setItem(`wr_addresses_${user.uid}`, JSON.stringify(next));
+    }
+  };
+
+  const handleAddAddress = (e: React.FormEvent) => {
+    e.preventDefault();
+    const newAddr: SavedAddress = {
+      id: 'addr_' + Date.now(),
+      label: addressForm.label.trim() || 'Home',
+      phone: addressForm.phone.trim(),
+      address: addressForm.address.trim(),
+      city: addressForm.city.trim(),
+      postalCode: addressForm.postalCode.trim() || undefined,
+      isDefault: addresses.length === 0,
+    };
+    persistAddresses([...addresses, newAddr]);
+    setAddressForm({ label: 'Home', phone: '', address: '', city: '', postalCode: '' });
+    setShowAddressForm(false);
+  };
+
+  const handleSetDefaultAddress = (id: string) => {
+    persistAddresses(addresses.map(a => ({ ...a, isDefault: a.id === id })));
+  };
+
+  const handleDeleteAddress = (id: string) => {
+    const remaining = addresses.filter(a => a.id !== id);
+    if (remaining.length > 0 && !remaining.some(a => a.isDefault)) {
+      remaining[0].isDefault = true;
+    }
+    persistAddresses(remaining);
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -196,37 +248,134 @@ const Profile: React.FC = () => {
           )}
 
           {activeTab === 'addresses' && (
-             <div className="animate-slide-in-right">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Saved Addresses</h2>
-                <div className="grid md:grid-cols-2 gap-6">
-                   {/* Mock Address Card */}
-                   <div className="bg-white/60 dark:bg-white/5 p-6 rounded-2xl border border-indigo-200 dark:border-indigo-500/30 relative shadow-sm">
-                      <div className="absolute top-4 right-4">
-                         <span className="bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold px-2 py-1 rounded">Default</span>
+             <div className="animate-slide-in-right space-y-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Saved Addresses</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddressForm(!showAddressForm)}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition-colors flex items-center gap-1.5"
+                  >
+                    <Plus size={16} /> {showAddressForm ? 'Cancel' : 'Add Address'}
+                  </button>
+                </div>
+
+                {showAddressForm && (
+                  <form onSubmit={handleAddAddress} className="glass-panel p-6 rounded-2xl space-y-4">
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">Label</label>
+                        <input
+                          required
+                          type="text"
+                          value={addressForm.label}
+                          onChange={(e) => setAddressForm({ ...addressForm, label: e.target.value })}
+                          placeholder="Home / Office"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white/60 dark:bg-white/10 dark:text-white border border-gray-200 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
                       </div>
-                      <div className="flex items-center gap-2 mb-4 text-gray-900 dark:text-white font-bold">
-                         <HomeIcon size={18} className="text-indigo-500" /> Home
+                      <div>
+                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">Phone</label>
+                        <input
+                          required
+                          type="tel"
+                          value={addressForm.phone}
+                          onChange={(e) => setAddressForm({ ...addressForm, phone: e.target.value })}
+                          placeholder="071 933 6848"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white/60 dark:bg-white/10 dark:text-white border border-gray-200 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">Street Address</label>
+                      <input
+                        required
+                        type="text"
+                        value={addressForm.address}
+                        onChange={(e) => setAddressForm({ ...addressForm, address: e.target.value })}
+                        placeholder="No. 12, Main Street"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/60 dark:bg-white/10 dark:text-white border border-gray-200 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">City</label>
+                        <input
+                          required
+                          type="text"
+                          value={addressForm.city}
+                          onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
+                          placeholder="Colombo"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white/60 dark:bg-white/10 dark:text-white border border-gray-200 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">Postal Code</label>
+                        <input
+                          type="text"
+                          value={addressForm.postalCode}
+                          onChange={(e) => setAddressForm({ ...addressForm, postalCode: e.target.value })}
+                          placeholder="10000"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white/60 dark:bg-white/10 dark:text-white border border-gray-200 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+                    <button type="submit" className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 transition-colors">
+                      Save Address
+                    </button>
+                  </form>
+                )}
+
+                <div className="grid md:grid-cols-2 gap-6">
+                  {addresses.map((addr) => (
+                    <div key={addr.id} className="bg-white/60 dark:bg-white/5 p-6 rounded-2xl border border-indigo-200/70 dark:border-indigo-500/30 relative shadow-sm">
+                      {addr.isDefault && (
+                        <div className="absolute top-4 right-4">
+                          <span className="bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold px-2 py-1 rounded">Default</span>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2 mb-3 text-gray-900 dark:text-white font-bold">
+                        <HomeIcon size={18} className="text-indigo-500" /> {addr.label}
                       </div>
                       <div className="space-y-1 text-sm text-gray-600 dark:text-gray-300">
                         <p className="font-medium text-gray-900 dark:text-white">{user.name}</p>
-                        <p>411/7 Kandy Road</p>
-                        <p>Mollipothana, Kanthale, 31300</p>
-                        <p>Sri Lanka</p>
+                        <p>{addr.address}</p>
+                        <p>{addr.city}{addr.postalCode ? `, ${addr.postalCode}` : ''}</p>
+                        <p>{addr.phone}</p>
                       </div>
-                      
-                      <div className="mt-6 flex gap-4 text-sm font-medium">
-                         <button className="text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline">Edit</button>
-                         <button className="text-red-500 hover:text-red-600 hover:underline">Delete</button>
+                      <div className="mt-5 flex gap-4 text-xs font-semibold">
+                        {!addr.isDefault && (
+                          <button
+                            type="button"
+                            onClick={() => handleSetDefaultAddress(addr.id)}
+                            className="text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                          >
+                            <Check size={14} /> Set Default
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAddress(addr.id)}
+                          className="text-red-500 hover:underline flex items-center gap-1"
+                        >
+                          <Trash2 size={14} /> Delete
+                        </button>
                       </div>
-                   </div>
+                    </div>
+                  ))}
 
-                   {/* Add New Address */}
-                   <button className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-2xl p-6 flex flex-col items-center justify-center text-gray-400 hover:border-indigo-500 hover:text-indigo-500 transition-all min-h-[200px] bg-gray-50/50 dark:bg-white/5 hover:bg-white">
-                      <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3 group-hover:bg-indigo-100 dark:group-hover:bg-indigo-900/30 transition-colors">
-                         <Settings size={24} />
+                  {!showAddressForm && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAddressForm(true)}
+                      className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-2xl p-6 flex flex-col items-center justify-center text-gray-400 hover:border-indigo-500 hover:text-indigo-500 transition-all min-h-[180px] bg-gray-50/50 dark:bg-white/5"
+                    >
+                      <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3">
+                        <Plus size={24} />
                       </div>
                       <span className="font-bold text-sm">Add New Address</span>
-                   </button>
+                    </button>
+                  )}
                 </div>
              </div>
           )}

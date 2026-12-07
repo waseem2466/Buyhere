@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ShoppingCart, Menu, X, Sun, Moon, User as UserIcon, LogOut } from 'lucide-react';
+import { ShoppingCart, Menu, X, Sun, Moon, User as UserIcon, LogOut, Search } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -12,6 +12,8 @@ const Navbar: React.FC = () => {
   const { user, isAdmin, logout } = useAuth();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [navSearch, setNavSearch] = useState('');
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -25,6 +27,7 @@ const Navbar: React.FC = () => {
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
+    setIsSearchOpen(false);
   }, [location]);
 
   const handleLogout = async () => {
@@ -32,9 +35,17 @@ const Navbar: React.FC = () => {
     navigate('/login');
   };
 
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = navSearch.trim();
+    navigate(trimmed ? `/shop?q=${encodeURIComponent(trimmed)}` : '/shop');
+    setIsSearchOpen(false);
+  };
+
   const navLinks = [
     { name: 'Home', path: '/' },
     { name: 'Shop', path: '/shop' },
+    { name: 'Track Order', path: '/track-order' },
     { name: 'Contact', path: '/contact' },
   ];
 
@@ -90,7 +101,37 @@ const Navbar: React.FC = () => {
           </div>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3">
+            {isSearchOpen ? (
+              <form onSubmit={handleSearchSubmit} className="hidden sm:flex items-center gap-1.5 bg-white/80 dark:bg-white/10 border border-gray-200 dark:border-white/15 rounded-full px-3 py-1.5">
+                <Search size={15} className="text-gray-400" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={navSearch}
+                  onChange={(e) => setNavSearch(e.target.value)}
+                  placeholder="Search items..."
+                  className="bg-transparent text-xs text-gray-900 dark:text-white outline-none w-32 md:w-44"
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsSearchOpen(false)}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-white"
+                  aria-label="Close Search"
+                >
+                  <X size={14} />
+                </button>
+              </form>
+            ) : (
+              <button
+                onClick={() => setIsSearchOpen(true)}
+                className="p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all"
+                aria-label="Search Products"
+              >
+                <Search size={19} strokeWidth={2} />
+              </button>
+            )}
+
             <button 
               onClick={toggleTheme}
               className="p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all"
@@ -145,6 +186,16 @@ const Navbar: React.FC = () => {
       {isMobileMenuOpen && (
         <div className="md:hidden absolute top-24 left-4 right-4 glass-panel rounded-3xl animate-fade-in-down shadow-2xl p-4 z-40 border border-white/20">
           <div className="flex flex-col gap-2">
+            <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/50 dark:bg-white/10 border border-gray-200 dark:border-white/10 mb-1">
+              <Search size={16} className="text-gray-400" />
+              <input
+                type="text"
+                value={navSearch}
+                onChange={(e) => setNavSearch(e.target.value)}
+                placeholder="Search products..."
+                className="bg-transparent text-sm text-gray-900 dark:text-white outline-none flex-1"
+              />
+            </form>
             {navLinks.map((link) => (
               <Link
                 key={link.path}

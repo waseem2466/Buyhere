@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag, ArrowLeft, Share2 } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap } from 'lucide-react';
 import { storeService } from '../services/storeService';
 import { Product } from '../types';
 import { useCart } from '../context/CartContext';
 import { CURRENCY_SYMBOL } from '../constants';
 import StudioFrame from '../components/StudioFrame';
+import ProductCard from '../components/ProductCard';
 
 const ProductDetails: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -13,9 +14,11 @@ const ProductDetails: React.FC = () => {
   const { addToCart } = useCart();
   
   const [product, setProduct] = useState<Product | null>(null);
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [qty, setQty] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
+  const [copiedShare, setCopiedShare] = useState(false);
 
   // Variant States
   const [selectedSize, setSelectedSize] = useState<string>('');
@@ -24,8 +27,11 @@ const ProductDetails: React.FC = () => {
 
   useEffect(() => {
     if (slug) {
+      setLoading(true);
+      setActiveImage(0);
+      setQty(1);
       storeService.getProductBySlug(slug)
-        .then(data => {
+        .then(async (data) => {
           setProduct(data || null);
           if (data) {
             const availableSizes = data.sizes?.filter(s => !data.outOfStockSizes?.includes(s)) || [];
@@ -33,9 +39,17 @@ const ProductDetails: React.FC = () => {
               setSelectedSize(availableSizes[0]);
             } else if (data.sizes && data.sizes.length > 0) {
               setSelectedSize(data.sizes[0]);
+            } else {
+              setSelectedSize('');
             }
-            if (data.colors && data.colors.length > 0) setSelectedColor(data.colors[0]);
-            if (data.materials && data.materials.length > 0) setSelectedMaterial(data.materials[0]);
+            setSelectedColor(data.colors && data.colors.length > 0 ? data.colors[0] : '');
+            setSelectedMaterial(data.materials && data.materials.length > 0 ? data.materials[0] : '');
+
+            const all = await storeService.getProducts();
+            const related = all
+              .filter(p => p.id !== data.id && p.category === data.category)
+              .slice(0, 3);
+            setRelatedProducts(related.length > 0 ? related : all.filter(p => p.id !== data.id).slice(0, 3));
           }
           setLoading(false);
         })
@@ -45,6 +59,26 @@ const ProductDetails: React.FC = () => {
         });
     }
   }, [slug]);
+
+  const handleShare = async () => {
+    if (!product) return;
+    const shareUrl = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: product.title, text: product.description, url: shareUrl });
+        return;
+      } catch {
+        // Fallback to clipboard if dismissed/unsupported
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedShare(true);
+      setTimeout(() => setCopiedShare(false), 2000);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
 
   if (loading) return <div className="h-screen flex items-center justify-center"><div className="w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full animate-spin"></div></div>;
   
@@ -110,8 +144,13 @@ const ProductDetails: React.FC = () => {
             <span className="bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-3 py-1 rounded-full text-sm font-bold uppercase tracking-wide">
               {product.category}
             </span>
-            <button className="p-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full text-gray-500 dark:text-gray-400 transition-colors">
-              <Share2 size={20} />
+            <button
+              type="button"
+              onClick={handleShare}
+              aria-label="Share product"
+              className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full text-gray-500 dark:text-gray-400 transition-colors flex items-center gap-1.5 text-xs font-semibold"
+            >
+              {copiedShare ? <><Check size={16} className="text-green-500" /> Copied</> : <Share2 size={20} />}
             </button>
           </div>
 
@@ -146,7 +185,7 @@ const ProductDetails: React.FC = () => {
                       className={`px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all ${
                         selectedColor === colour 
                           ? 'border-purple-600 bg-purple-500/10 text-purple-600 dark:text-purple-400 ring-2 ring-purple-600/20' 
-                          : 'border-gray-250 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/40 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                          : 'border-gray-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/40 text-gray-700 dark:text-gray-300 hover:border-gray-400'
                       }`}
                     >
                       {colour}
@@ -203,7 +242,7 @@ const ProductDetails: React.FC = () => {
                       className={`px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all ${
                         selectedMaterial === mat 
                           ? 'border-purple-600 bg-purple-500/10 text-purple-600 dark:text-purple-400 ring-2 ring-purple-600/20' 
-                          : 'border-gray-250 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/40 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                          : 'border-gray-200 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/40 text-gray-700 dark:text-gray-300 hover:border-gray-400'
                       }`}
                     >
                       {mat}
@@ -226,8 +265,8 @@ const ProductDetails: React.FC = () => {
                 </button>
                 <span className="font-bold text-lg w-8 text-center text-gray-900 dark:text-white">{product.stock <= 0 ? 0 : qty}</span>
                 <button 
-                  onClick={() => setQty(qty + 1)}
-                  disabled={product.stock <= 0}
+                  onClick={() => setQty(Math.min(product.stock, qty + 1))}
+                  disabled={product.stock <= 0 || qty >= product.stock}
                   className="p-1 hover:text-purple-600 dark:hover:text-purple-400 dark:text-gray-200 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   <Plus size={18} />
@@ -243,14 +282,14 @@ const ProductDetails: React.FC = () => {
             </div>
 
             {/* Actions */}
-            <div className="flex gap-4">
+            <div className="flex flex-col sm:flex-row gap-3">
               <button 
                 onClick={() => addToCart(product, qty, selectedSize || undefined, selectedColor || undefined, selectedMaterial || undefined)}
                 disabled={product.stock <= 0 || (selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false)}
-                className={`flex-1 py-4 rounded-xl font-bold text-lg shadow-xl transition-all flex items-center justify-center gap-2 ${
+                className={`flex-1 py-4 rounded-xl font-bold text-base shadow-xl transition-all flex items-center justify-center gap-2 ${
                   (product.stock <= 0 || (selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false))
-                    ? 'bg-gray-150 dark:bg-zinc-800 text-gray-400 dark:text-gray-600 cursor-not-allowed shadow-none'
-                    : 'bg-gray-900 dark:bg-white dark:text-gray-900 text-white hover:bg-gray-800 dark:hover:bg-gray-200 hover:shadow-2xl hover:-translate-y-1'
+                    ? 'bg-gray-100 dark:bg-zinc-800 text-gray-400 dark:text-gray-600 cursor-not-allowed shadow-none'
+                    : 'bg-gray-900 dark:bg-white dark:text-gray-900 text-white hover:bg-gray-800 dark:hover:bg-gray-200 hover:shadow-2xl hover:-translate-y-0.5'
                 }`}
               >
                 <ShoppingBag size={20} />
@@ -261,10 +300,40 @@ const ProductDetails: React.FC = () => {
                     : 'Add to Cart'
                 }
               </button>
+
+              {!(product.stock <= 0 || (selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false)) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    addToCart(product, qty, selectedSize || undefined, selectedColor || undefined, selectedMaterial || undefined);
+                    navigate('/checkout');
+                  }}
+                  className="px-6 py-4 rounded-xl font-bold text-base bg-gradient-to-r from-violet-600 to-cyan-500 text-white shadow-xl hover:opacity-95 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
+                >
+                  <Zap size={18} /> Buy Now
+                </button>
+              )}
             </div>
           </div>
         </div>
       </div>
+
+      {/* Related Products */}
+      {relatedProducts.length > 0 && (
+        <section className="mt-20">
+          <div className="flex items-center justify-between mb-8">
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">You May Also Like</h2>
+            <button onClick={() => navigate('/shop')} className="text-sm font-semibold text-purple-600 dark:text-purple-400 hover:underline">
+              View All →
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+            {relatedProducts.map(item => (
+              <ProductCard key={item.id} product={item} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

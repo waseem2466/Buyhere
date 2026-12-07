@@ -10,20 +10,24 @@ const Shop: React.FC = () => {
   const location = useLocation();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
 
-  const queryCategory = useMemo(() => {
+  const { queryCategory, querySearch } = useMemo(() => {
     const params = new URLSearchParams(location.search);
-    return params.get('category') || 'All';
+    return {
+      queryCategory: params.get('category') || 'All',
+      querySearch: params.get('q') || '',
+    };
   }, [location.search]);
 
+  const [searchQuery, setSearchQuery] = useState<string>(querySearch);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [showOnlyOffers, setShowOnlyOffers] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'featured' | 'newest' | 'price-asc' | 'price-desc'>('featured');
 
   useEffect(() => {
     setSelectedCategory(queryCategory);
-  }, [queryCategory]);
+    setSearchQuery(querySearch);
+  }, [queryCategory, querySearch]);
 
   const maxCatalogPrice = useMemo(() => {
     if (products.length === 0) return 50000;
@@ -49,7 +53,11 @@ const Shop: React.FC = () => {
 
   const filteredProducts = useMemo(() => {
     const filtered = products.filter(product => {
-      const matchesSearch = product.title.toLowerCase().includes(searchQuery.toLowerCase());
+      const q = searchQuery.trim().toLowerCase();
+      const matchesSearch = !q ||
+        product.title.toLowerCase().includes(q) ||
+        product.category.toLowerCase().includes(q) ||
+        product.description.toLowerCase().includes(q);
       const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
       const matchesPrice = product.price_retail <= priceRange;
       const matchesOffers = !showOnlyOffers || (product.discount && product.discount > 0);
