@@ -1,5 +1,5 @@
 import { metric } from '@vercel/functions';
-import { getPayPalAccessToken, getPayPalBaseUrl, getPayPalEnvironment } from './_client';
+import { getPayPalAccessToken, getPayPalBaseUrl, getPayPalEnvironment } from './_client.js';
 
 interface CaptureOrderBody {
   orderID?: string;

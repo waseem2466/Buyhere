@@ -1,5 +1,5 @@
 import { metric } from '@vercel/functions';
-import { getLkrPerUsd, getPayPalAccessToken, getPayPalBaseUrl, getPayPalEnvironment } from './_client';
+import { getLkrPerUsd, getPayPalAccessToken, getPayPalBaseUrl, getPayPalEnvironment } from './_client.js';
 
 interface CreateOrderBody {
   totalLkr?: number;

@@ -593,9 +593,11 @@ const Checkout: React.FC = () => {
                             description: `WR Smile & Supplies (${snap.cart.length} item${snap.cart.length === 1 ? '' : 's'})`,
                           }),
                         });
-                        const data = await res.json();
+                        const data = await res.json().catch(() => ({}));
                         if (!res.ok || !data.id) {
-                          throw new Error(data.error || 'Could not initialize PayPal order.');
+                          const msg = data.error || `Could not initialize PayPal order (HTTP ${res.status}).`;
+                          setPaypalError(msg);
+                          throw new Error(msg);
                         }
                         return data.id;
                       }}
@@ -625,7 +627,7 @@ const Checkout: React.FC = () => {
                       }}
                       onError={(err) => {
                         console.error('PayPal SDK error:', err);
-                        setPaypalError('PayPal checkout encountered an error. Please check your details or try again.');
+                        setPaypalError((prev) => prev || 'PayPal checkout encountered an error. Please check your details or try again.');
                       }}
                     />
                   </PayPalScriptProvider>
