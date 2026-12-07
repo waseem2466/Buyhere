@@ -3,7 +3,7 @@ import {
   Package, Plus, Trash, Search, X, Save, Upload, Edit, 
   ChevronDown, ChevronUp, ShoppingBag, Sparkles, Sliders, 
   TrendingUp, Users, DollarSign, BarChart3, PieChart, Settings, Tag, Layers,
-  Flame, ShoppingCart, AlertTriangle, Lightbulb, CheckCircle2, Wand2, Maximize2
+  Flame, ShoppingCart, AlertTriangle, Lightbulb, CheckCircle2, Wand2, Maximize2, Download
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
@@ -43,6 +43,57 @@ const Admin: React.FC = () => {
   const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'products' | 'categories' | 'orders' | 'coupons' | 'settings'>('dashboard');
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+  const [productSearch, setProductSearch] = useState('');
+  const [orderSearch, setOrderSearch] = useState('');
+
+  const downloadCsv = (filename: string, rows: (string | number | undefined)[][]) => {
+    const csv = rows
+      .map((row) =>
+        row
+          .map((cell) => {
+            const str = cell === undefined || cell === null ? '' : String(cell);
+            return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+          })
+          .join(',')
+      )
+      .join('\r\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportProductsCsv = () => {
+    const header = ['ID', 'Product Title', 'Category', 'Retail Price (LKR)', 'Discount (%)', 'Final Price (LKR)', 'Stock Qty', 'Featured'];
+    const rows = products.map((p) => {
+      const finalPrice = p.discount ? Math.round(p.price_retail * (1 - p.discount / 100)) : p.price_retail;
+      return [p.id, p.title, p.category, p.price_retail, p.discount || 0, finalPrice, p.stock, p.featured ? 'Yes' : 'No'];
+    });
+    downloadCsv(`wr-smile-products-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
+  };
+
+  const handleExportOrdersCsv = () => {
+    const header = ['Order ID', 'Date', 'Customer Name', 'Phone', 'Shipping Address', 'Items Summary', 'Payment Method', 'Payment Status', 'Order Status', 'Coupon Code', 'Total (LKR)'];
+    const rows = orders.map((o) => [
+      o.id,
+      o.createdAt.slice(0, 10),
+      o.customerName,
+      o.customerPhone,
+      o.shippingAddress,
+      o.items.map((it) => `${it.title} (x${it.qty})`).join('; '),
+      (o.paymentMethod || 'cod').toUpperCase(),
+      o.paymentStatus || 'unpaid',
+      o.status,
+      o.couponCode || '',
+      o.total,
+    ]);
+    downloadCsv(`wr-smile-orders-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
+  };
 
   // Category Modal State
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -812,16 +863,41 @@ const Admin: React.FC = () => {
         {activeTab === 'products' && (
           <div className="p-6">
             <div className="flex flex-col sm:flex-row justify-between mb-6 gap-4">
-              <div className="relative w-full sm:w-72">
+              <div className="relative w-full sm:w-80">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                <input type="text" placeholder="Search products..." className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500 dark:text-white text-sm" />
+                <input
+                  type="text"
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Search products by title or category..."
+                  className="w-full pl-9 pr-8 py-2.5 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500 dark:text-white text-sm"
+                />
+                {productSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setProductSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 dark:hover:text-white"
+                    aria-label="Clear product search"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
-              <button 
-                onClick={openAddModal}
-                className="flex items-center gap-2 bg-purple-600 text-white px-5 py-2.5 rounded-xl hover:bg-purple-700 transition-colors shadow-lg shadow-purple-500/30 text-sm font-bold"
-              >
-                <Plus size={18} /> Add Product
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleExportProductsCsv}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white/60 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-colors text-xs font-bold cursor-pointer"
+                >
+                  <Download size={15} /> Export CSV
+                </button>
+                <button 
+                  onClick={openAddModal}
+                  className="flex items-center gap-2 bg-purple-600 text-white px-5 py-2.5 rounded-xl hover:bg-purple-700 transition-colors shadow-lg shadow-purple-500/30 text-sm font-bold"
+                >
+                  <Plus size={18} /> Add Product
+                </button>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -834,7 +910,17 @@ const Admin: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
-                  {products.map(p => (
+                  {products
+                    .filter((p) => {
+                      const q = productSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        p.title.toLowerCase().includes(q) ||
+                        p.category.toLowerCase().includes(q) ||
+                        p.slug.toLowerCase().includes(q)
+                      );
+                    })
+                    .map(p => (
                     <tr key={p.id} className="group hover:bg-gray-50/80 dark:hover:bg-white/5 transition-colors">
                       <td className="p-4 flex items-center gap-4">
                         <div className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 overflow-hidden border border-gray-200 dark:border-gray-700">
@@ -891,8 +977,27 @@ const Admin: React.FC = () => {
 
         {activeTab === 'orders' && (
            <div className="p-6">
-             <div className="flex justify-between items-center mb-6">
-               <h2 className="text-lg font-bold text-gray-900 dark:text-white">Recent Orders</h2>
+             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-6">
+               <h2 className="text-lg font-bold text-gray-900 dark:text-white">Recent Orders ({orders.length})</h2>
+               <div className="flex flex-wrap items-center gap-2.5">
+                 <div className="relative w-full sm:w-64">
+                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
+                   <input
+                     type="text"
+                     value={orderSearch}
+                     onChange={(e) => setOrderSearch(e.target.value)}
+                     placeholder="Search order ID, name, phone..."
+                     className="w-full pl-9 pr-3 py-2 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-gray-700 text-xs dark:text-white outline-none focus:ring-2 focus:ring-purple-500"
+                   />
+                 </div>
+                 <button
+                   type="button"
+                   onClick={handleExportOrdersCsv}
+                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 dark:border-white/15 bg-white/60 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 text-xs font-bold cursor-pointer"
+                 >
+                   <Download size={14} /> Export Orders CSV
+                 </button>
+               </div>
              </div>
              {orders.length === 0 ? (
                <div className="text-center text-gray-500 dark:text-gray-400 py-20 flex flex-col items-center">
@@ -901,7 +1006,17 @@ const Admin: React.FC = () => {
                </div>
              ) : (
                <div className="space-y-4">
-                 {orders.map(order => (
+                 {orders
+                   .filter((o) => {
+                     const q = orderSearch.trim().toLowerCase();
+                     if (!q) return true;
+                     return (
+                       o.id.toLowerCase().includes(q) ||
+                       o.customerName.toLowerCase().includes(q) ||
+                       o.customerPhone.toLowerCase().includes(q)
+                     );
+                   })
+                   .map(order => (
                    <div key={order.id} className="bg-white dark:bg-white/5 border border-gray-100 dark:border-gray-700/50 rounded-xl overflow-hidden transition-all hover:shadow-md">
                      <div 
                         className="p-5 flex flex-wrap justify-between items-center cursor-pointer"
@@ -912,9 +1027,16 @@ const Admin: React.FC = () => {
                             {expandedOrder === order.id ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                          </div>
                          <div>
-                           <div className="flex items-center gap-3">
+                           <div className="flex flex-wrap items-center gap-2">
                               <span className="font-bold text-gray-900 dark:text-white">Order #{order.id}</span>
                               <span className="text-xs text-gray-400">{new Date(order.createdAt).toLocaleDateString()}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                order.paymentMethod === 'paypal' && order.paymentStatus === 'paid'
+                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                  : 'bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-gray-300'
+                              }`}>
+                                {order.paymentMethod === 'paypal' ? `PayPal ${order.paymentStatus === 'paid' ? 'PAID' : 'PENDING'}` : 'COD'}
+                              </span>
                            </div>
                            <p className="text-sm text-gray-600 dark:text-gray-400">{order.customerName}</p>
                          </div>

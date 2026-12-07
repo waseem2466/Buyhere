@@ -227,7 +227,7 @@ const Checkout: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => navigate('/track-order')}
+              onClick={() => navigate(`/track-order?id=${encodeURIComponent(orderConfirmation.orderId)}`)}
               className="py-3 px-4 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-bold text-purple-600 dark:text-purple-400 hover:bg-white/10 transition-colors"
             >
               Track Order

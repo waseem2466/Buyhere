@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Package, Search, Truck, CheckCircle2, Clock, MessageCircle } from 'lucide-react';
 import { Order } from '../types';
 import { CURRENCY_SYMBOL, WHATSAPP_NUMBER, APP_NAME } from '../constants';
@@ -7,26 +7,14 @@ import { CURRENCY_SYMBOL, WHATSAPP_NUMBER, APP_NAME } from '../constants';
 const statusSteps: Order['status'][] = ['pending', 'confirmed', 'shipped', 'delivered'];
 
 const TrackOrder: React.FC = () => {
+  const location = useLocation();
   const [orderQuery, setOrderQuery] = useState('');
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [matchedOrder, setMatchedOrder] = useState<Order | null>(null);
   const [searched, setSearched] = useState(false);
 
-  useEffect(() => {
-    try {
-      const local = localStorage.getItem('cached_orders');
-      if (local) {
-        const parsed: Order[] = JSON.parse(local);
-        setRecentOrders(parsed.slice(0, 5));
-      }
-    } catch {
-      setRecentOrders([]);
-    }
-  }, []);
-
-  const handleTrack = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = orderQuery.trim().toLowerCase();
+  const lookupOrder = (rawQuery: string) => {
+    const q = rawQuery.trim().toLowerCase();
     if (!q) return;
     setSearched(true);
     try {
@@ -41,6 +29,28 @@ const TrackOrder: React.FC = () => {
     } catch {
       setMatchedOrder(null);
     }
+  };
+
+  useEffect(() => {
+    try {
+      const local = localStorage.getItem('cached_orders');
+      if (local) {
+        const parsed: Order[] = JSON.parse(local);
+        setRecentOrders(parsed.slice(0, 5));
+      }
+    } catch {
+      setRecentOrders([]);
+    }
+    const idParam = new URLSearchParams(location.search).get('id');
+    if (idParam) {
+      setOrderQuery(idParam);
+      lookupOrder(idParam);
+    }
+  }, [location.search]);
+
+  const handleTrack = (e: React.FormEvent) => {
+    e.preventDefault();
+    lookupOrder(orderQuery);
   };
 
   const whatsappStatusUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
