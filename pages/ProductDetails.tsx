@@ -10,6 +10,7 @@ import { APP_NAME, CURRENCY_SYMBOL } from '../constants';
 import StudioFrame from '../components/StudioFrame';
 import ProductCard from '../components/ProductCard';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
+import { LEGACY_PRODUCT_SLUG_ALIASES } from '../utils/slug';
 
 const ProductDetails: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -37,6 +38,11 @@ const ProductDetails: React.FC = () => {
 
   useEffect(() => {
     if (!slug) return;
+    const redirectedSlug = LEGACY_PRODUCT_SLUG_ALIASES[slug];
+    if (redirectedSlug && redirectedSlug !== slug) {
+      navigate(`/product/${redirectedSlug}`, { replace: true });
+      return;
+    }
     let cancelled = false;
     setActiveImage(0);
     setQty(1);

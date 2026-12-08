@@ -1,6 +1,9 @@
 import { metric } from '@vercel/functions';
 
 const SITE_URL = 'https://smileandsupplies.vercel.app';
+const LEGACY_SLUG_ALIASES: Record<string, string> = {
+  'eco-wooden-blocks-playset': 'our-national-4-burner-gas-cooker',
+};
 const FIREBASE_PROJECT_ID =
   process.env.FIREBASE_PROJECT_ID?.trim() ||
   process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
@@ -77,7 +80,8 @@ async function fetchLiveProductEntries(): Promise<Array<{ slug: string; lastmod:
 
     const data = (await res.json()) as FirestoreListResponse;
     for (const doc of data.documents || []) {
-      const slug = doc.fields?.slug?.stringValue?.trim();
+      const rawSlug = doc.fields?.slug?.stringValue?.trim();
+      const slug = rawSlug ? LEGACY_SLUG_ALIASES[rawSlug] || rawSlug : '';
       if (!slug || seenSlugs.has(slug)) continue;
       seenSlugs.add(slug);
       entries.push({

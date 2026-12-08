@@ -15,6 +15,7 @@ import {
 import { auth, db } from '../firebase';
 import { Product, Order, StoreSettings, Coupon, CategoryItem, ProductReview } from '../types';
 import { MOCK_PRODUCTS, WHATSAPP_NUMBER, DEFAULT_CATEGORIES } from '../constants';
+import { getCandidateProductSlugs, getCanonicalProductSlug } from '../utils/slug';
 
 enum OperationType {
   CREATE = 'create',
@@ -111,8 +112,15 @@ class StoreService {
     }
   }
 
+  private normalizeProduct(product: Product): Product {
+    return {
+      ...product,
+      slug: getCanonicalProductSlug(product.slug),
+    };
+  }
+
   getCachedProductsSync(): Product[] {
-    return this.getLocalProducts();
+    return this.getLocalProducts().map((p) => this.normalizeProduct(p));
   }
 
   async getProducts(): Promise<Product[]> {
@@ -121,7 +129,7 @@ class StoreService {
         const querySnapshot = await getDocs(collection(db, 'products'));
         const products: Product[] = [];
         querySnapshot.forEach((doc) => {
-          products.push({ id: doc.id, ...doc.data() } as Product);
+          products.push(this.normalizeProduct({ id: doc.id, ...doc.data() } as Product));
         });
 
         if (products.length === 0) {
@@ -135,28 +143,32 @@ class StoreService {
       return products;
     } catch (error) {
       console.warn("Firestore: getProducts failed or timed out. Falling back to local/cached data.", error instanceof Error ? error.message : String(error));
-      return this.getLocalProducts();
+      return this.getLocalProducts().map((p) => this.normalizeProduct(p));
     }
   }
 
   async getProductBySlug(slug: string): Promise<Product | undefined> {
+    const candidates = getCandidateProductSlugs(slug);
+    const canonicalSlug = getCanonicalProductSlug(slug);
     try {
       const fetchPromise = (async () => {
-        const q = query(collection(db, 'products'), where("slug", "==", slug));
+        const q =
+          candidates.length === 1
+            ? query(collection(db, 'products'), where("slug", "==", candidates[0]))
+            : query(collection(db, 'products'), where("slug", "in", candidates));
         const querySnapshot = await getDocs(q);
         if (!querySnapshot.empty) {
           const doc = querySnapshot.docs[0];
-          return { id: doc.id, ...doc.data() } as Product;
+          return this.normalizeProduct({ id: doc.id, ...doc.data() } as Product);
         }
         return undefined;
       })();
 
       const product = await runWithTimeout(fetchPromise, 2500);
-      return product || this.getLocalProducts().find(p => p.slug === slug);
+      return product || this.getCachedProductsSync().find(p => p.slug === canonicalSlug || candidates.includes(p.slug));
     } catch (error) {
       console.warn(`Firestore: getProductBySlug failed/timed out for slug: ${slug}. Falling back to cached products.`, error instanceof Error ? error.message : String(error));
-      const localProducts = this.getLocalProducts();
-      return localProducts.find(p => p.slug === slug);
+      return this.getCachedProductsSync().find(p => p.slug === canonicalSlug || candidates.includes(p.slug));
     }
   }
 
@@ -177,7 +189,7 @@ class StoreService {
         return { id: docRef.id, ...product, createdAt: new Date().toISOString() } as Product;
       })();
 
-      const added = await runWithTimeout(addPromise, 1500);
+      const added = await runWithTimeout(addPromise, 3000);
       const current = this.getLocalProducts().filter(p => p.id !== localId);
       current.unshift(added);
       this.saveLocalProducts(current);
@@ -202,7 +214,7 @@ class StoreService {
         const { id, ...data } = product;
         await updateDoc(productRef, data);
       })();
-      await runWithTimeout(updatePromise, 1500);
+      await runWithTimeout(updatePromise, 3000);
     } catch (error) {
       console.warn(`Firestore: updateProduct failed/timed out for ${product.id}. Change persists in local storage.`, error instanceof Error ? error.message : String(error));
     }
@@ -215,7 +227,7 @@ class StoreService {
 
     try {
       const deletePromise = deleteDoc(doc(db, 'products', id));
-      await runWithTimeout(deletePromise, 1500);
+      await runWithTimeout(deletePromise, 3000);
     } catch (error) {
       console.warn(`Firestore: deleteProduct failed/timed out for product ${id}. Local cache remains updated.`, error instanceof Error ? error.message : String(error));
     }

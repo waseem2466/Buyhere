@@ -24,6 +24,7 @@ import {
   toggleCloudinaryPreset,
   hasCloudinaryPreset,
 } from '../utils/cloudinary';
+import { slugifyProductTitle } from '../utils/slug';
 
 const CATEGORY_GRADIENT_PRESETS = [
   { label: 'Amber / Orange', value: 'from-amber-500/25 to-orange-500/25' },
@@ -326,6 +327,7 @@ const Admin: React.FC = () => {
     setEditingProduct(null);
     setProductForm({
       title: '',
+      slug: '',
       category: categories[0]?.name || 'Power Tools',
       price_retail: 0,
       discount: 0,
@@ -462,16 +464,22 @@ const Admin: React.FC = () => {
 
     if (editingProduct) {
       // Update existing
+      const nextSlug = productForm.slug?.trim()
+        ? slugifyProductTitle(productForm.slug)
+        : editingProduct.slug || slugifyProductTitle(productForm.title);
       await storeService.updateProduct({
         ...editingProduct,
-        ...finalProductData as any
+        ...(finalProductData as any),
+        title: productForm.title.trim(),
+        slug: nextSlug,
       });
     } else {
       // Create new
-      const slug = productForm.title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
+      const slug = slugifyProductTitle(productForm.slug?.trim() || productForm.title);
       await storeService.addProduct({
-        ...finalProductData as any,
-        slug
+        ...(finalProductData as any),
+        title: productForm.title.trim(),
+        slug,
       });
     }
     
@@ -1699,6 +1707,33 @@ const Admin: React.FC = () => {
                       <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
                     </div>
                   </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+                      URL Slug <span className="font-normal lowercase text-gray-400">(/product/...)</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProductForm((prev) => ({
+                          ...prev,
+                          slug: slugifyProductTitle(prev.title || ''),
+                        }))
+                      }
+                      className="text-[11px] font-bold text-purple-600 dark:text-purple-400 hover:underline"
+                    >
+                      Generate from Title
+                    </button>
+                  </div>
+                  <input
+                    name="slug"
+                    value={productForm.slug || ''}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-purple-500 outline-none text-gray-900 dark:text-white font-mono text-xs transition-all"
+                    placeholder={slugifyProductTitle(productForm.title || 'my-product')}
+                  />
                 </div>
 
                 <div className="grid md:grid-cols-3 gap-6">
