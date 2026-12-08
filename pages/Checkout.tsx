@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Send, MapPin, CheckCircle2, ExternalLink, CreditCard, Banknote, AlertCircle, Tag, Copy, Check, Printer } from 'lucide-react';
-import { PayPalScriptProvider, PayPalButtons } from '@paypal/react-paypal-js';
+import { Send, MapPin, CheckCircle2, ExternalLink, CreditCard, Banknote, QrCode, ShieldCheck, AlertCircle, Tag, Copy, Check, Printer } from 'lucide-react';
+import { PayPalScriptProvider } from '@paypal/react-paypal-js';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { CURRENCY_SYMBOL, WHATSAPP_NUMBER, PAYPAL_CLIENT_ID, DEFAULT_LKR_PER_USD } from '../constants';
 import { storeService } from '../services/storeService';
 import { StoreSettings, Coupon } from '../types';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
+import LuxuryPaymentCardPanel from '../components/LuxuryPaymentCardPanel';
 import {
   calculateCouponDiscount,
   calculateFinalTotalLkr,
@@ -21,7 +22,7 @@ const Checkout: React.FC = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState<StoreSettings | null>(null);
-  const [paymentMode, setPaymentMode] = useState<'cod' | 'paypal'>('cod');
+  const [paymentMode, setPaymentMode] = useState<'cod' | 'lanka_qr' | 'paypal'>('cod');
   const [paypalError, setPaypalError] = useState('');
   const [copiedOrderId, setCopiedOrderId] = useState(false);
   const [orderConfirmation, setOrderConfirmation] = useState<{
@@ -326,8 +327,10 @@ const Checkout: React.FC = () => {
     }
 
     const paymentLine = paymentMeta.paymentMethod === 'paypal'
-      ? `*Payment:* Paid via PayPal (${paymentMeta.paypalCaptureId || paymentMeta.paypalOrderId || 'COMPLETED'})%0a`
-      : `*Payment:* Cash on Delivery / Local Transfer%0a`;
+      ? `*Payment:* Paid via Card / PayPal (${paymentMeta.paypalCaptureId || paymentMeta.paypalOrderId || 'COMPLETED'})%0a`
+      : paymentMode === 'lanka_qr'
+        ? `*Payment:* Lanka QR / Instant Bank Transfer (via WhatsApp)%0a`
+        : `*Payment:* Cash on Delivery%0a`;
 
     const orderRefLine = createdOrder?.id ? `*Order ID:* ${createdOrder.id}%0a` : '';
     const message = `*New Order Request* 🛍️%0a%0a` +
@@ -565,35 +568,50 @@ const Checkout: React.FC = () => {
             {/* Payment Method Selector */}
             <div className="pt-2 space-y-3">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Payment Method</label>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-2.5">
                 <button
                   type="button"
                   onClick={() => { setPaymentMode('cod'); setPaypalError(''); }}
-                  className={`p-3.5 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
+                  className={`p-3 rounded-2xl border text-left transition-all flex flex-col gap-1.5 ${
                     paymentMode === 'cod'
-                      ? 'border-purple-500 bg-purple-500/10 text-gray-900 dark:text-white ring-2 ring-purple-500/20'
-                      : 'border-gray-200 dark:border-white/10 bg-white/40 dark:bg-white/5 text-gray-600 dark:text-gray-300'
+                      ? 'border-emerald-500 bg-emerald-500/10 text-gray-900 dark:text-white ring-2 ring-emerald-500/20'
+                      : 'border-gray-200 dark:border-white/10 bg-white/40 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:border-gray-300 dark:hover:border-white/20'
                   }`}
                 >
-                  <Banknote size={18} className="text-green-500 shrink-0" />
+                  <Banknote size={18} className="text-emerald-500 shrink-0" />
                   <div>
-                    <p className="text-xs font-bold">Cash / WhatsApp</p>
-                    <p className="text-[10px] opacity-75">COD or Lanka QR</p>
+                    <p className="text-xs font-bold leading-tight">Cash (COD)</p>
+                    <p className="text-[10px] opacity-75">Pay on delivery</p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setPaymentMode('lanka_qr'); setPaypalError(''); }}
+                  className={`p-3 rounded-2xl border text-left transition-all flex flex-col gap-1.5 ${
+                    paymentMode === 'lanka_qr'
+                      ? 'border-cyan-500 bg-cyan-500/10 text-gray-900 dark:text-white ring-2 ring-cyan-500/20'
+                      : 'border-gray-200 dark:border-white/10 bg-white/40 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:border-gray-300 dark:hover:border-white/20'
+                  }`}
+                >
+                  <QrCode size={18} className="text-cyan-500 shrink-0" />
+                  <div>
+                    <p className="text-xs font-bold leading-tight">Lanka QR</p>
+                    <p className="text-[10px] opacity-75">Instant transfer</p>
                   </div>
                 </button>
                 <button
                   type="button"
                   onClick={() => { setPaymentMode('paypal'); setPaypalError(''); }}
-                  className={`p-3.5 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
+                  className={`p-3 rounded-2xl border text-left transition-all flex flex-col gap-1.5 ${
                     paymentMode === 'paypal'
-                      ? 'border-blue-500 bg-blue-500/10 text-gray-900 dark:text-white ring-2 ring-blue-500/20'
-                      : 'border-gray-200 dark:border-white/10 bg-white/40 dark:bg-white/5 text-gray-600 dark:text-gray-300'
+                      ? 'border-amber-400 bg-amber-400/10 text-gray-900 dark:text-white ring-2 ring-amber-400/25'
+                      : 'border-gray-200 dark:border-white/10 bg-white/40 dark:bg-white/5 text-gray-600 dark:text-gray-300 hover:border-gray-300 dark:hover:border-white/20'
                   }`}
                 >
-                  <CreditCard size={18} className="text-blue-500 shrink-0" />
+                  <CreditCard size={18} className="text-amber-500 dark:text-amber-300 shrink-0" />
                   <div>
-                    <p className="text-xs font-bold">PayPal / Card</p>
-                    <p className="text-[10px] opacity-75">Instant USD Checkout</p>
+                    <p className="text-xs font-bold leading-tight">Card / PayPal</p>
+                    <p className="text-[10px] opacity-75">Visa · MC · Amex</p>
                   </div>
                 </button>
               </div>
@@ -604,24 +622,51 @@ const Checkout: React.FC = () => {
                 <button 
                   type="submit" 
                   disabled={loading}
-                  className="w-full py-4 bg-[#25D366] text-white rounded-xl font-bold text-lg shadow-lg hover:shadow-green-500/40 hover:-translate-y-1 transition-all flex items-center justify-center gap-3 disabled:opacity-70"
+                  className="w-full py-4 bg-[#25D366] text-white rounded-2xl font-bold text-lg shadow-lg hover:shadow-green-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-3 disabled:opacity-70"
                 >
                   {loading ? 'Processing...' : (
                     <>
-                      <Send size={20} /> Order via WhatsApp
+                      <Send size={20} /> Order via WhatsApp (COD)
                     </>
                   )}
                 </button>
                 <p className="text-center text-xs text-gray-500 dark:text-gray-400 mt-4">
-                  By clicking above, you will be redirected to WhatsApp to confirm your order with our agent.
+                  Confirm via WhatsApp concierge and pay in cash when your courier arrives.
                 </p>
               </>
-            ) : (
+            ) : paymentMode === 'lanka_qr' ? (
               <div className="space-y-4 pt-2">
-                <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-700 dark:text-blue-300">
-                  PayPal settles in USD. Order total of <strong>{CURRENCY_SYMBOL} {finalTotal.toLocaleString()}</strong> converts to approximately <strong>${estimatedUsd} USD</strong> (1 USD = {DEFAULT_LKR_PER_USD} LKR).
+                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-cyan-500/10 via-white/60 to-violet-500/10 dark:from-cyan-500/10 dark:via-white/[0.04] dark:to-violet-500/10 border border-cyan-500/25 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+                      <QrCode size={14} /> Lanka QR &amp; Local Bank Concierge
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                      0% Card Fee
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                    Place your order below to receive our official **Lanka QR / Bank Transfer** details directly on WhatsApp for priority dispatch of <strong>{CURRENCY_SYMBOL} {finalTotal.toLocaleString()}</strong>.
+                  </p>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                    <ShieldCheck size={13} className="text-emerald-500 shrink-0" /> Same-day verification via WhatsApp (+94 71 933 6848)
+                  </p>
                 </div>
 
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-4 bg-gradient-to-r from-cyan-600 to-teal-500 text-white rounded-2xl font-bold text-base sm:text-lg shadow-lg hover:shadow-cyan-500/30 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-3 disabled:opacity-70"
+                >
+                  {loading ? 'Processing...' : (
+                    <>
+                      <QrCode size={20} /> Request Lanka QR via WhatsApp
+                    </>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
                 {paypalError && (
                   <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400 flex items-start gap-2">
                     <AlertCircle size={16} className="shrink-0 mt-0.5" />
@@ -633,23 +678,26 @@ const Checkout: React.FC = () => {
                   <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 space-y-1.5">
                     <p className="font-bold">PayPal API credentials not configured yet.</p>
                     <p>
-                      Add <code className="font-mono">VITE_PAYPAL_CLIENT_ID</code>, <code className="font-mono">PAYPAL_CLIENT_ID</code>, and <code className="font-mono">PAYPAL_CLIENT_SECRET</code> in your Vercel Project Environment Variables to activate live PayPal buttons.
+                      Add <code className="font-mono">VITE_PAYPAL_CLIENT_ID</code>, <code className="font-mono">PAYPAL_CLIENT_ID</code>, and <code className="font-mono">PAYPAL_CLIENT_SECRET</code> in your Vercel Project Environment Variables to activate live Card &amp; PayPal checkout.
                     </p>
                   </div>
                 ) : (
-                  <PayPalScriptProvider options={{ clientId: PAYPAL_CLIENT_ID, currency: 'USD', intent: 'capture' }}>
-                    <PayPalButtons
-                      style={{ layout: 'vertical', shape: 'rect', label: 'paypal' }}
-                      forceReRender={[finalTotal]}
-                      onClick={(_data, actions) => {
-                        if (!hasValidDeliveryDetails()) {
-                          setPaypalError('Please fill in your Full Name, Phone Number, City, and Address above before paying with PayPal.');
-                          return actions.reject();
-                        }
-                        setPaypalError('');
-                        return actions.resolve();
-                      }}
-                      createOrder={async () => {
+                  <PayPalScriptProvider
+                    options={{
+                      clientId: PAYPAL_CLIENT_ID,
+                      currency: 'USD',
+                      intent: 'capture',
+                      components: 'buttons,card-fields',
+                    }}
+                  >
+                    <LuxuryPaymentCardPanel
+                      cardholderName={formData.name}
+                      finalTotal={finalTotal}
+                      estimatedUsd={estimatedUsd}
+                      hasValidDeliveryDetails={hasValidDeliveryDetails}
+                      onValidationError={setPaypalError}
+                      processing={loading}
+                      onCreatePayPalOrder={async () => {
                         setPaypalError('');
                         const snap = latestStateRef.current;
                         const res = await fetch('/api/paypal/create-order', {
@@ -662,28 +710,28 @@ const Checkout: React.FC = () => {
                         });
                         const data = await res.json().catch(() => ({}));
                         if (!res.ok || !data.id) {
-                          const msg = data.error || `Could not initialize PayPal order (HTTP ${res.status}).`;
+                          const msg = data.error || `Could not initialize Card / PayPal order (HTTP ${res.status}).`;
                           setPaypalError(msg);
                           throw new Error(msg);
                         }
                         return data.id;
                       }}
-                      onApprove={async (data) => {
+                      onApprovePayPalOrder={async (orderID: string) => {
                         setLoading(true);
                         try {
                           const res = await fetch('/api/paypal/capture-order', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ orderID: data.orderID }),
+                            body: JSON.stringify({ orderID }),
                           });
                           const capture = await res.json();
                           if (!res.ok || capture.status !== 'COMPLETED') {
-                            throw new Error(capture.error || 'PayPal capture failed.');
+                            throw new Error(capture.error || 'Payment capture failed.');
                           }
                           await finalizeOrder({
                             paymentMethod: 'paypal',
                             paymentStatus: 'paid',
-                            paypalOrderId: data.orderID,
+                            paypalOrderId: orderID,
                             paypalCaptureId: capture.captureId,
                             amountUsd: capture.amount?.value || estimatedUsd,
                           });
@@ -692,9 +740,9 @@ const Checkout: React.FC = () => {
                           setPaypalError(err instanceof Error ? err.message : 'Payment capture failed. Please try again.');
                         }
                       }}
-                      onError={(err) => {
+                      onPayPalError={(err) => {
                         console.error('PayPal SDK error:', err);
-                        setPaypalError((prev) => prev || 'PayPal checkout encountered an error. Please check your details or try again.');
+                        setPaypalError((prev) => prev || 'Card / PayPal checkout encountered an error. Please check your details or try again.');
                       }}
                     />
                   </PayPalScriptProvider>

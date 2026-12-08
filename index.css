@@ -171,3 +171,18 @@ h1, h2, h3, .font-display {
   -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 35%, transparent 100%);
   mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 35%, transparent 100%);
 }
+
+/* 3D card flip helpers for luxury card payment showcase */
+.perspective-1000 {
+  perspective: 1000px;
+}
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
