@@ -67,16 +67,16 @@ const Navbar: React.FC = () => {
   return (
     <div className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 flex justify-center ${isScrolled ? 'py-4' : 'py-6'}`}>
       <nav 
-        className={`w-[95%] max-w-7xl transition-all duration-300 px-6 ${
+        className={`w-[95%] max-w-7xl transition-all duration-300 px-3.5 sm:px-6 ${
           isScrolled 
-            ? 'nav-glass rounded-full py-3 shadow-xl' 
+            ? 'nav-glass rounded-full py-2.5 sm:py-3 shadow-xl' 
             : 'bg-transparent py-2'
         }`}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 group shrink-0">
-            <div className="h-11 sm:h-12 px-2.5 py-1.5 rounded-2xl bg-white/95 shadow-lg ring-1 ring-black/5 dark:ring-white/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+          <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
+            <div className="h-9 sm:h-12 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl bg-white/95 shadow-lg ring-1 ring-black/5 dark:ring-white/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
               <img
                 src={LOGO_URL}
                 alt={APP_NAME}
@@ -118,7 +118,7 @@ const Navbar: React.FC = () => {
           </div>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-0.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
@@ -135,29 +135,29 @@ const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="lg:hidden p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all"
+              className="lg:hidden p-2 sm:p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all"
               aria-label="Search Products"
             >
-              <Search size={19} strokeWidth={2} />
+              <Search size={18} strokeWidth={2} />
             </button>
 
             <button 
               onClick={toggleTheme}
-              className="p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all"
+              className="p-2 sm:p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all"
               aria-label="Toggle Theme"
             >
-              {isDarkMode ? <Sun size={20} strokeWidth={2} /> : <Moon size={20} strokeWidth={2} />}
+              {isDarkMode ? <Sun size={18} strokeWidth={2} /> : <Moon size={18} strokeWidth={2} />}
             </button>
 
             <button
               type="button"
               onClick={() => toggleWishlistDrawer(true)}
-              className="relative p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all group"
+              className="relative p-2 sm:p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all group"
               aria-label="Open Saved Items"
             >
-              <Heart size={20} strokeWidth={2} className={wishlistCount > 0 ? 'text-rose-500' : ''} />
+              <Heart size={18} strokeWidth={2} className={wishlistCount > 0 ? 'text-rose-500' : ''} />
               {wishlistCount > 0 && (
-                <span className="absolute top-0 right-0 w-5 h-5 bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full shadow-lg border-2 border-white dark:border-gray-900 group-hover:scale-110 transition-transform">
+                <span className="absolute top-0 right-0 w-4 h-4 sm:w-5 sm:h-5 bg-rose-500 text-white text-[9px] sm:text-[10px] font-bold flex items-center justify-center rounded-full shadow-lg border-2 border-white dark:border-gray-900 group-hover:scale-110 transition-transform">
                   {wishlistCount}
                 </span>
               )}
@@ -165,12 +165,12 @@ const Navbar: React.FC = () => {
 
             <button 
               onClick={() => toggleCart(true)}
-              className="relative p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all group"
+              className="relative p-2 sm:p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all group"
               aria-label="Open Cart"
             >
-              <ShoppingCart size={20} strokeWidth={2} />
+              <ShoppingCart size={18} strokeWidth={2} />
               {cartCount > 0 && (
-                <span className="absolute top-0 right-0 w-5 h-5 bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center rounded-full shadow-lg border-2 border-white dark:border-gray-900 group-hover:scale-110 transition-transform">
+                <span className="absolute top-0 right-0 w-4 h-4 sm:w-5 sm:h-5 bg-indigo-600 text-white text-[9px] sm:text-[10px] font-bold flex items-center justify-center rounded-full shadow-lg border-2 border-white dark:border-gray-900 group-hover:scale-110 transition-transform">
                   {cartCount}
                 </span>
               )}
@@ -196,10 +196,11 @@ const Navbar: React.FC = () => {
             )}
 
             <button 
-              className="md:hidden p-2.5 text-gray-700 dark:text-gray-200"
+              className="md:hidden p-2 text-gray-700 dark:text-gray-200"
+              aria-label="Toggle Menu"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             >
-              {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+              {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
           </div>
         </div>

@@ -38,7 +38,7 @@ export const MOCK_PRODUCTS: Product[] = [
     price_retail: 4000,
     stock: 25,
     category: "Hand Bags",
-    images: ["https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=1200&auto=format&fit=crop"],
+    images: ["https://images.unsplash.com/photo-1584917865442-de89df76afd3?q=80&w=1200&auto=format&fit=crop"],
     featured: true,
     createdAt: new Date().toISOString()
   },

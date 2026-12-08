@@ -152,21 +152,21 @@ const Home: React.FC = () => {
       <div className="relative z-10">
         
         {/* HERO SECTION */}
-        <section className="max-w-7xl mx-auto px-6 pt-16 pb-20 grid lg:grid-cols-2 gap-14 items-center">
-          <div className="space-y-8 animate-fade-in">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-16 sm:pb-20 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+          <div className="space-y-6 sm:space-y-8 animate-fade-in min-w-0">
             {/* Sri Lanka Luxe Badge */}
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-sm font-medium tracking-wide shadow-lg dark:shadow-2xl backdrop-blur-md">
-              <span className="flex h-2.5 w-2.5 relative">
+            <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-full bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs sm:text-sm font-medium tracking-wide shadow-lg dark:shadow-2xl backdrop-blur-md max-w-full">
+              <span className="flex h-2.5 w-2.5 relative shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Sparkles size={14} className="text-cyan-500" /> Sri Lanka's Luxury Smart Marketplace
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Sparkles size={14} className="text-cyan-500 shrink-0" /> Sri Lanka&apos;s Luxury Smart Marketplace
               </span>
             </div>
 
             {/* Dynamic Typography Header */}
-            <h1 className="text-5xl md:text-7xl font-black leading-tight tracking-tight">
+            <h1 className="text-4xl sm:text-5xl md:text-7xl font-black leading-tight tracking-tight">
               Smart Shopping
               <span className="block bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-500 dark:from-violet-400 dark:via-fuchsia-400 dark:to-cyan-400 text-transparent bg-clip-text">
                 Starts Here
@@ -175,7 +175,7 @@ const Home: React.FC = () => {
             </h1>
 
             {/* Structured Description */}
-            <p className="text-slate-600 dark:text-gray-300 text-lg leading-relaxed max-w-xl">
+            <p className="text-slate-600 dark:text-gray-300 text-base sm:text-lg leading-relaxed max-w-xl">
               Discover pro-grade power tools, hardware &amp; DIY gear, smart electronics, fashion, footwear, handbags, beauty, and curated home essentials in one modern luxury marketplace.
             </p>
 
@@ -184,24 +184,24 @@ const Home: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleCategoryClick('Power Tools')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-300 hover:bg-amber-500/25 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-300 hover:bg-amber-500/25 transition-colors"
               >
                 <Wrench size={13} /> Power Tools &amp; Hardware
               </button>
               <button
                 type="button"
                 onClick={() => handleCategoryClick('Tech & Gadgets')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-violet-500/15 border border-violet-500/30 text-violet-600 dark:text-violet-300 hover:bg-violet-500/25 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-bold bg-violet-500/15 border border-violet-500/30 text-violet-600 dark:text-violet-300 hover:bg-violet-500/25 transition-colors"
               >
                 <Headphones size={13} /> Smart Tech &amp; Electrical
               </button>
             </div>
 
             {/* Action Buttons */}
-            <div className="flex flex-wrap gap-4 pt-4">
+            <div className="flex flex-wrap gap-3 sm:gap-4 pt-2 sm:pt-4">
               <Link 
                 to="/shop" 
-                className="px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 text-white font-bold hover:scale-105 active:scale-95 transition duration-300 shadow-2xl shadow-indigo-500/20 flex items-center gap-2"
+                className="px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 text-white font-bold hover:scale-105 active:scale-95 transition duration-300 shadow-2xl shadow-indigo-500/20 flex items-center gap-2 text-sm sm:text-base"
               >
                 <span>Shop Now</span>
                 <ArrowRight size={18} />
@@ -209,34 +209,34 @@ const Home: React.FC = () => {
 
               <a 
                 href="#categories" 
-                className="px-8 py-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur-xl hover:bg-white dark:hover:bg-white/10 transition-colors font-semibold"
+                className="px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur-xl hover:bg-white dark:hover:bg-white/10 transition-colors font-semibold text-sm sm:text-base"
               >
                 Explore Categories
               </a>
             </div>
 
             {/* Multi-counter Stats */}
-            <div className="grid grid-cols-3 gap-4 pt-10 border-t border-slate-200 dark:border-white/5">
-              <div className="p-5 rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 backdrop-blur-xl">
-                <h2 className="text-3xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent">5K+</h2>
-                <p className="text-slate-500 dark:text-gray-400 mt-1 text-xs uppercase font-semibold tracking-wider">Products</p>
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-4 pt-8 sm:pt-10 border-t border-slate-200 dark:border-white/5">
+              <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 backdrop-blur-xl min-w-0">
+                <h2 className="text-xl sm:text-3xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent">5K+</h2>
+                <p className="text-slate-500 dark:text-gray-400 mt-1 text-[10px] sm:text-xs uppercase font-semibold tracking-wider truncate">Products</p>
               </div>
 
-              <div className="p-5 rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 backdrop-blur-xl">
-                <h2 className="text-3xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent">2K+</h2>
-                <p className="text-slate-500 dark:text-gray-400 mt-1 text-xs uppercase font-semibold tracking-wider">Customers</p>
+              <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 backdrop-blur-xl min-w-0">
+                <h2 className="text-xl sm:text-3xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent">2K+</h2>
+                <p className="text-slate-500 dark:text-gray-400 mt-1 text-[10px] sm:text-xs uppercase font-semibold tracking-wider truncate">Customers</p>
               </div>
 
-              <div className="p-5 rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 backdrop-blur-xl">
-                <h2 className="text-3xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent">24/7</h2>
-                <p className="text-slate-500 dark:text-gray-400 mt-1 text-xs uppercase font-semibold tracking-wider">Support</p>
+              <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 backdrop-blur-xl min-w-0">
+                <h2 className="text-xl sm:text-3xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent">24/7</h2>
+                <p className="text-slate-500 dark:text-gray-400 mt-1 text-[10px] sm:text-xs uppercase font-semibold tracking-wider truncate">Support</p>
               </div>
             </div>
           </div>
 
           {/* Hero Premium Live Featured Product Stage */}
           <div
-            className="relative group"
+            className="relative group min-w-0"
             onMouseEnter={() => setIsSpotlightPaused(true)}
             onMouseLeave={() => setIsSpotlightPaused(false)}
           >
