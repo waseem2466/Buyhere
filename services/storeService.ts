@@ -70,13 +70,12 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
 // Helper to implement a timeout on any Firestore operation
 async function runWithTimeout<T>(
   promise: Promise<T>,
-  timeoutMs: number = 6000
+  timeoutMs: number = 3000
 ): Promise<T> {
-  const effectiveTimeout = Math.max(timeoutMs, 6000);
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       reject(new Error("Firestore timeout"));
-    }, effectiveTimeout);
+    }, timeoutMs);
 
     promise
       .then((res) => {
@@ -131,7 +130,7 @@ class StoreService {
         return products;
       })();
 
-      const products = await runWithTimeout(fetchPromise, 1500);
+      const products = await runWithTimeout(fetchPromise, 2500);
       this.saveLocalProducts(products);
       return products;
     } catch (error) {
@@ -152,8 +151,8 @@ class StoreService {
         return undefined;
       })();
 
-      const product = await runWithTimeout(fetchPromise, 1500);
-      return product;
+      const product = await runWithTimeout(fetchPromise, 2500);
+      return product || this.getLocalProducts().find(p => p.slug === slug);
     } catch (error) {
       console.warn(`Firestore: getProductBySlug failed/timed out for slug: ${slug}. Falling back to cached products.`, error instanceof Error ? error.message : String(error));
       const localProducts = this.getLocalProducts();

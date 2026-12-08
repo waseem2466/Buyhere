@@ -36,14 +36,34 @@ const ProductDetails: React.FC = () => {
   const [selectedMaterial, setSelectedMaterial] = useState<string>('');
 
   useEffect(() => {
-    if (slug) {
+    if (!slug) return;
+    let cancelled = false;
+    setActiveImage(0);
+    setQty(1);
+
+    const cachedCatalog = storeService.getCachedProductsSync();
+    const cachedMatch = cachedCatalog.find(p => p.slug === slug);
+    if (cachedMatch) {
+      setProduct(cachedMatch);
+      setAllCatalog(cachedCatalog);
+      const relatedCached = cachedCatalog.filter(p => p.id !== cachedMatch.id && p.category === cachedMatch.category).slice(0, 3);
+      setRelatedProducts(relatedCached.length > 0 ? relatedCached : cachedCatalog.filter(p => p.id !== cachedMatch.id).slice(0, 3));
+      recordProductView(cachedMatch.id);
+      const cachedSizes = cachedMatch.sizes?.filter(s => !cachedMatch.outOfStockSizes?.includes(s)) || [];
+      setSelectedSize(cachedSizes[0] || cachedMatch.sizes?.[0] || '');
+      setSelectedColor(cachedMatch.colors?.[0] || '');
+      setSelectedMaterial(cachedMatch.materials?.[0] || '');
+      setLoading(false);
+    } else {
       setLoading(true);
-      setActiveImage(0);
-      setQty(1);
-      storeService.getProductBySlug(slug)
-        .then(async (data) => {
-          setProduct(data || null);
-          if (data) {
+    }
+
+    storeService.getProductBySlug(slug)
+      .then((data) => {
+        if (cancelled) return;
+        setProduct(data || null);
+        setLoading(false);
+        if (data) {
             recordProductView(data.id);
             const availableSizes = data.sizes?.filter(s => !data.outOfStockSizes?.includes(s)) || [];
             if (availableSizes.length > 0) {
@@ -56,24 +76,31 @@ const ProductDetails: React.FC = () => {
             setSelectedColor(data.colors && data.colors.length > 0 ? data.colors[0] : '');
             setSelectedMaterial(data.materials && data.materials.length > 0 ? data.materials[0] : '');
 
-            const [all, prodReviews] = await Promise.all([
-              storeService.getProducts(),
-              storeService.getReviews(data.id),
-            ]);
+          Promise.all([
+            storeService.getProducts(),
+            storeService.getReviews(data.id),
+          ]).then(([all, prodReviews]) => {
+            if (cancelled) return;
             setAllCatalog(all);
             setReviews(prodReviews);
             const related = all
               .filter(p => p.id !== data.id && p.category === data.category)
               .slice(0, 3);
             setRelatedProducts(related.length > 0 ? related : all.filter(p => p.id !== data.id).slice(0, 3));
-          }
-          setLoading(false);
-        })
-        .catch(err => {
-          console.error("ProductDetails: failed to fetch product details:", err instanceof Error ? err.message : String(err));
-          setLoading(false);
-        });
-    }
+          }).catch(() => {
+            // Keep cached related catalog and reviews
+          });
+        }
+      })
+      .catch(err => {
+        if (cancelled) return;
+        console.error("ProductDetails: failed to fetch product details:", err instanceof Error ? err.message : String(err));
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [slug]);
 
   // Dynamic Browser Title & Schema.org Product JSON-LD
