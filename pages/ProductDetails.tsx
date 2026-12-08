@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap, Heart, Clock, Star, Trash2 } from 'lucide-react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap, Heart, Clock, Star, Trash2, ChevronRight, Truck, ShieldCheck, Banknote } from 'lucide-react';
 import { storeService } from '../services/storeService';
 import { Product, ProductReview } from '../types';
 import { useCart } from '../context/CartContext';
@@ -217,14 +217,31 @@ const ProductDetails: React.FC = () => {
     : null;
   const isVariantUnavailable = product.stock <= 0 || (selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false);
 
+  const savingsAmount = product.discount ? Math.max(0, Math.round(product.price_retail - discountPrice)) : 0;
+
   return (
-    <div className="pt-32 pb-32 md:pb-20 px-6 max-w-7xl mx-auto min-h-screen">
-      <button 
-        onClick={() => navigate(-1)} 
-        className="flex items-center gap-2 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white mb-8 transition-colors"
-      >
-        <ArrowLeft size={20} /> Back
-      </button>
+    <div className="pt-6 md:pt-8 pb-32 md:pb-20 px-4 sm:px-6 max-w-7xl mx-auto min-h-screen">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-gray-500 dark:text-gray-400 mb-6">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/70 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 hover:text-gray-900 dark:hover:text-white transition-colors mr-1"
+        >
+          <ArrowLeft size={14} /> Back
+        </button>
+        <Link to="/" className="hover:text-gray-900 dark:hover:text-white transition-colors">Home</Link>
+        <ChevronRight size={13} className="opacity-50" />
+        <Link to="/shop" className="hover:text-gray-900 dark:hover:text-white transition-colors">Shop</Link>
+        <ChevronRight size={13} className="opacity-50" />
+        <Link
+          to={`/shop?category=${encodeURIComponent(product.category)}`}
+          className="hover:text-gray-900 dark:hover:text-white transition-colors"
+        >
+          {product.category}
+        </Link>
+        <ChevronRight size={13} className="opacity-50" />
+        <span className="text-gray-900 dark:text-white font-semibold truncate max-w-[200px] sm:max-w-xs">{product.title}</span>
+      </nav>
 
       <div className="grid md:grid-cols-2 gap-12">
         {/* Gallery */}
@@ -310,15 +327,20 @@ const ProductDetails: React.FC = () => {
             </a>
           )}
           
-          <div className="flex items-end gap-4 mb-6">
-            <span className="text-4xl font-bold text-purple-600 dark:text-purple-400">
-              {CURRENCY_SYMBOL} {discountPrice.toLocaleString()}
+          <div className="flex flex-wrap items-center gap-3 mb-6">
+            <span className="text-3xl sm:text-4xl font-extrabold text-purple-600 dark:text-purple-400">
+              {CURRENCY_SYMBOL} {Math.round(discountPrice).toLocaleString()}
             </span>
-            {product.discount && (
-              <span className="text-xl text-gray-400 line-through mb-1">
-                {CURRENCY_SYMBOL} {product.price_retail.toLocaleString()}
-              </span>
-            )}
+            {product.discount ? (
+              <>
+                <span className="text-lg sm:text-xl text-gray-400 line-through">
+                  {CURRENCY_SYMBOL} {product.price_retail.toLocaleString()}
+                </span>
+                <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                  Save {product.discount}% · {CURRENCY_SYMBOL} {savingsAmount.toLocaleString()}
+                </span>
+              </>
+            ) : null}
           </div>
 
           <p className="text-gray-600 dark:text-gray-300 leading-relaxed mb-8 text-lg">
@@ -443,7 +465,7 @@ const ProductDetails: React.FC = () => {
                 className={`flex-1 py-4 rounded-xl font-bold text-base shadow-xl transition-all flex items-center justify-center gap-2 ${
                   (product.stock <= 0 || (selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false))
                     ? 'bg-gray-100 dark:bg-zinc-800 text-gray-400 dark:text-gray-600 cursor-not-allowed shadow-none'
-                    : 'bg-gray-900 dark:bg-white dark:text-gray-900 text-white hover:bg-gray-800 dark:hover:bg-gray-200 hover:shadow-2xl hover:-translate-y-0.5'
+                    : 'bg-gray-900 dark:bg-white/10 dark:border dark:border-white/20 text-white hover:bg-gray-800 dark:hover:bg-white/20 hover:shadow-2xl hover:-translate-y-0.5'
                 }`}
               >
                 <ShoppingBag size={20} />
@@ -467,6 +489,22 @@ const ProductDetails: React.FC = () => {
                   <Zap size={18} /> Buy Now
                 </button>
               )}
+            </div>
+
+            {/* Store Assurance Bar */}
+            <div className="grid grid-cols-3 gap-2 pt-3 border-t border-gray-200/50 dark:border-white/10 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+              <div className="flex items-center gap-1.5 rounded-xl bg-white/50 dark:bg-white/5 px-2.5 py-2 border border-gray-200/60 dark:border-white/10">
+                <Truck size={14} className="text-cyan-500 shrink-0" />
+                <span className="truncate">1–4 Day Courier</span>
+              </div>
+              <div className="flex items-center gap-1.5 rounded-xl bg-white/50 dark:bg-white/5 px-2.5 py-2 border border-gray-200/60 dark:border-white/10">
+                <ShieldCheck size={14} className="text-emerald-500 shrink-0" />
+                <span className="truncate">Quality Verified</span>
+              </div>
+              <div className="flex items-center gap-1.5 rounded-xl bg-white/50 dark:bg-white/5 px-2.5 py-2 border border-gray-200/60 dark:border-white/10">
+                <Banknote size={14} className="text-violet-500 shrink-0" />
+                <span className="truncate">COD &amp; PayPal</span>
+              </div>
             </div>
           </div>
         </div>

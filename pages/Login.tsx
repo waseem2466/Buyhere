@@ -103,7 +103,7 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="pt-32 pb-20 px-6 min-h-screen flex items-center justify-center">
+    <div className="pt-6 md:pt-8 pb-20 px-4 sm:px-6 min-h-screen flex items-center justify-center">
       <div className="w-full max-w-md animate-fade-in-up">
         
         {/* Card */}

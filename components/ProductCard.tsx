@@ -202,11 +202,18 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         </div>
 
         {/* Content Area */}
-        <div className="p-6 flex flex-col flex-grow">
+        <div className="p-5 sm:p-6 flex flex-col flex-grow">
           <div className="flex-grow">
-            <p className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 mb-2 uppercase tracking-widest">
-              {product.category}
-            </p>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <p className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest truncate">
+                {product.category}
+              </p>
+              {!isOutOfStock && product.stock <= 15 && (
+                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25">
+                  Only {product.stock} left
+                </span>
+              )}
+            </div>
             <h3 className="font-bold text-gray-800 dark:text-white text-lg leading-snug mb-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
               {product.title}
             </h3>

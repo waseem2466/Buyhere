@@ -25,7 +25,7 @@ const Contact: React.FC = () => {
   };
 
   return (
-    <div className="pt-32 pb-20 px-6 max-w-7xl mx-auto min-h-screen">
+    <div className="pt-6 md:pt-8 pb-20 px-4 sm:px-6 max-w-7xl mx-auto min-h-screen">
       <div className="text-center mb-16 animate-fade-in-up">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-violet-500/10 border border-violet-500/20 text-violet-600 dark:text-cyan-300 text-xs font-bold uppercase tracking-wider mb-4">
           <MessageCircle size={14} /> Direct WhatsApp &amp; Kanthale HQ

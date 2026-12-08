@@ -97,14 +97,14 @@ const Shop: React.FC = () => {
     }, [products, searchQuery, selectedCategory, priceRange, showOnlyOffers, showOnlyInStock, sortBy]);
 
   return (
-    <div className="pt-28 pb-20 px-6 max-w-7xl mx-auto min-h-screen">
+    <div className="pt-6 md:pt-8 pb-20 px-4 sm:px-6 max-w-7xl mx-auto min-h-screen">
       <div className="flex flex-col md:flex-row gap-8">
         
         {/* Sidebar Filters */}
         <aside className="w-full md:w-64 space-y-6">
           {/* Search + Mobile Filter Trigger */}
           <div className="flex items-center gap-2.5">
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
               <input 
                 type="text" 

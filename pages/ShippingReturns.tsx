@@ -25,7 +25,7 @@ const ShippingReturns: React.FC = () => {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <div className="pt-32 pb-20 px-6 max-w-5xl mx-auto min-h-screen">
+    <div className="pt-6 md:pt-8 pb-20 px-4 sm:px-6 max-w-5xl mx-auto min-h-screen">
       <div className="text-center mb-14 animate-fade-in-up">
         <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">
           Shipping, Returns &amp; FAQ

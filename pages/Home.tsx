@@ -152,7 +152,7 @@ const Home: React.FC = () => {
       <div className="relative z-10">
         
         {/* HERO SECTION */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-16 sm:pb-20 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-16 sm:pb-20 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
           <div className="space-y-6 sm:space-y-8 animate-fade-in min-w-0">
             {/* Sri Lanka Luxe Badge */}
             <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-full bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs sm:text-sm font-medium tracking-wide shadow-lg dark:shadow-2xl backdrop-blur-md max-w-full">
@@ -275,38 +275,45 @@ const Home: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Interactive Stage Frame */}
+                  {/* Interactive Stage Frame (crossfade preloaded slides so images never flash black) */}
                   <Link
                     to={`/product/${spotlightProduct.slug}`}
                     className="block relative h-[360px] sm:h-[400px] rounded-[28px] overflow-hidden bg-slate-100/70 dark:bg-black/40 border border-slate-200/70 dark:border-white/10"
                   >
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={spotlightProduct.id}
-                        initial={{ opacity: 0, scale: 0.96 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 1.03 }}
-                        transition={{ duration: 0.35, ease: 'easeOut' }}
-                        className="w-full h-full"
-                      >
-                        {spotlightProduct.studioFrame && spotlightProduct.studioFrame !== 'none' ? (
-                          <StudioFrame
-                            src={optimizeCloudinaryUrl(spotlightProduct.images[0], { width: 900 })}
-                            alt={spotlightProduct.title}
-                            frame={spotlightProduct.studioFrame}
-                            reflection={spotlightProduct.studioReflection ?? true}
-                            shadow={spotlightProduct.studioShadow ?? true}
-                            scale={spotlightProduct.studioScale ?? 100}
-                          />
-                        ) : (
-                          <img
-                            src={optimizeCloudinaryUrl(spotlightProduct.images[0], { width: 1000 })}
-                            alt={spotlightProduct.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                          />
-                        )}
-                      </motion.div>
-                    </AnimatePresence>
+                    {featuredProducts.map((item, idx) => {
+                      const isActive = idx === spotlightIndex;
+                      const itemStudio = item.studioFrame && item.studioFrame !== 'none';
+                      return (
+                        <div
+                          key={item.id}
+                          aria-hidden={!isActive}
+                          className={`absolute inset-0 w-full h-full transition-all duration-700 ease-out ${
+                            isActive
+                              ? 'opacity-100 scale-100 z-[1]'
+                              : 'opacity-0 scale-105 pointer-events-none z-0'
+                          }`}
+                        >
+                          {itemStudio ? (
+                            <StudioFrame
+                              src={optimizeCloudinaryUrl(item.images[0], { width: 900 })}
+                              alt={item.title}
+                              frame={item.studioFrame}
+                              reflection={item.studioReflection ?? true}
+                              shadow={item.studioShadow ?? true}
+                              scale={item.studioScale ?? 100}
+                            />
+                          ) : (
+                            <img
+                              src={optimizeCloudinaryUrl(item.images[0], { width: 1000 })}
+                              alt={item.title}
+                              loading={idx < 2 ? 'eager' : 'lazy'}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                    <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/35 via-black/10 to-transparent pointer-events-none z-[2]" />
 
                     {spotlightProduct.discount ? (
                       <div className="absolute top-4 right-4 z-10 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-purple-600 text-white text-xs font-black shadow-lg">

@@ -4,7 +4,7 @@ import { APP_NAME } from '../constants';
 
 const Privacy: React.FC = () => {
   return (
-    <div className="pt-32 pb-20 px-6 max-w-4xl mx-auto min-h-screen">
+    <div className="pt-6 md:pt-8 pb-20 px-4 sm:px-6 max-w-4xl mx-auto min-h-screen">
        {/* Header */}
        <div className="text-center mb-12 animate-fade-in-up">
           <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">Privacy Policy</h1>

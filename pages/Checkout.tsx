@@ -140,7 +140,7 @@ const Checkout: React.FC = () => {
 
   if (orderConfirmation) {
     return (
-      <div className="pt-32 pb-20 px-6 max-w-xl mx-auto min-h-screen flex items-center justify-center">
+      <div className="pt-6 md:pt-8 pb-20 px-4 sm:px-6 max-w-xl mx-auto min-h-screen flex items-center justify-center">
         <div className="glass-panel p-8 md:p-10 rounded-3xl text-center space-y-6 w-full animate-fade-in-up">
           <div className="w-16 h-16 mx-auto rounded-2xl bg-green-500/15 border border-green-500/30 flex items-center justify-center text-green-500">
             <CheckCircle2 size={36} />
@@ -380,7 +380,7 @@ const Checkout: React.FC = () => {
   };
 
   return (
-    <div className="pt-32 pb-20 px-6 max-w-7xl mx-auto min-h-screen">
+    <div className="pt-6 md:pt-8 pb-20 px-4 sm:px-6 max-w-7xl mx-auto min-h-screen">
       <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-10 text-center">Checkout</h1>
 
       <div className="grid md:grid-cols-2 gap-12">

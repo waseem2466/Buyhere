@@ -90,7 +90,7 @@ const TrackOrder: React.FC = () => {
   const currentStepIndex = matchedOrder ? statusSteps.indexOf(matchedOrder.status) : -1;
 
   return (
-    <div className="pt-32 pb-20 px-6 max-w-4xl mx-auto min-h-screen">
+    <div className="pt-6 md:pt-8 pb-20 px-4 sm:px-6 max-w-4xl mx-auto min-h-screen">
       <div className="text-center mb-12 animate-fade-in-up">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-xs font-bold uppercase tracking-wider mb-4">
           <Truck size={14} /> Island-Wide Delivery Tracking
