@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { CartItem, Product } from '../types';
+import { calculateCartTotal } from '../utils/pricing';
 
 interface CartContextType {
   cart: CartItem[];
@@ -115,13 +116,7 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
     setIsCartOpen(prev => isOpen ?? !prev);
   };
 
-  const cartTotal = cart.reduce((sum, item) => {
-    // Simple implementation using retail/discount logic
-    const finalPrice = item.discount 
-      ? item.price_retail * (1 - item.discount / 100) 
-      : item.price_retail;
-    return sum + (finalPrice * item.qty);
-  }, 0);
+  const cartTotal = calculateCartTotal(cart);
 
   const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
 

@@ -1,0 +1,113 @@
+import { createHash } from 'crypto';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { POST as cloudinarySignPost } from '../api/cloudinary/sign';
+import { POST as paypalCreatePost } from '../api/paypal/create-order';
+import { POST as paypalCapturePost } from '../api/paypal/capture-order';
+import { GET as sitemapGet } from '../api/sitemap';
+
+describe('Vercel serverless API handlers', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('returns 503 when Cloudinary env vars are missing and valid SHA1 signature when set', async () => {
+    vi.stubEnv('CLOUDINARY_CLOUD_NAME', '');
+    vi.stubEnv('CLOUDINARY_API_KEY', '');
+    vi.stubEnv('CLOUDINARY_API_SECRET', '');
+
+    const unconfiguredRes = await cloudinarySignPost(
+      new Request('https://smileandsupplies.vercel.app/api/cloudinary/sign', {
+        method: 'POST',
+        body: JSON.stringify({ folder: 'products' }),
+      })
+    );
+    expect(unconfiguredRes.status).toBe(503);
+
+    vi.stubEnv('CLOUDINARY_CLOUD_NAME', 'wrsmile');
+    vi.stubEnv('CLOUDINARY_API_KEY', 'key_123');
+    vi.stubEnv('CLOUDINARY_API_SECRET', 'secret_abc');
+
+    const okRes = await cloudinarySignPost(
+      new Request('https://smileandsupplies.vercel.app/api/cloudinary/sign', {
+        method: 'POST',
+        body: JSON.stringify({ folder: 'categories' }),
+      })
+    );
+    expect(okRes.status).toBe(200);
+    const data = (await okRes.json()) as {
+      cloudName: string;
+      apiKey: string;
+      timestamp: number;
+      signature: string;
+      folder: string;
+      transformation: string;
+    };
+    expect(data.folder).toBe('wr-smile-supplies/categories');
+
+    const expectedSig = createHash('sha1')
+      .update(
+        `folder=${data.folder}&timestamp=${data.timestamp}&transformation=${data.transformation}secret_abc`
+      )
+      .digest('hex');
+    expect(data.signature).toBe(expectedSig);
+  });
+
+  it('rejects invalid PayPal create-order totals and malformed capture order IDs', async () => {
+    const badCreate = await paypalCreatePost(
+      new Request('https://smileandsupplies.vercel.app/api/paypal/create-order', {
+        method: 'POST',
+        body: JSON.stringify({ totalLkr: 0 }),
+      })
+    );
+    expect(badCreate.status).toBe(400);
+
+    const badCapture = await paypalCapturePost(
+      new Request('https://smileandsupplies.vercel.app/api/paypal/capture-order', {
+        method: 'POST',
+        body: JSON.stringify({ orderID: '../bad-id!' }),
+      })
+    );
+    expect(badCapture.status).toBe(400);
+  });
+
+  it('generates XML sitemap with canonical slugs and handles Firestore failure gracefully', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          documents: [
+            {
+              updateTime: '2026-12-08T05:00:00Z',
+              fields: { slug: { stringValue: 'eco-wooden-blocks-playset' } },
+            },
+            {
+              updateTime: '2026-12-08T05:00:00Z',
+              fields: { slug: { stringValue: 'smart-watch' } },
+            },
+            {
+              updateTime: '2026-12-08T05:00:00Z',
+              fields: { slug: { stringValue: 'smart-watch' } },
+            },
+          ],
+        }),
+      })
+    );
+
+    const xmlRes = await sitemapGet();
+    expect(xmlRes.status).toBe(200);
+    expect(xmlRes.headers.get('Content-Type')).toContain('application/xml');
+    const xml = await xmlRes.text();
+    expect(xml).toContain('https://smileandsupplies.vercel.app/product/our-national-4-burner-gas-cooker');
+    expect(xml).not.toContain('eco-wooden-blocks-playset');
+    expect(xml.match(/smart-watch/g)?.length).toBe(1);
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
+    const fallbackRes = await sitemapGet();
+    expect(fallbackRes.status).toBe(200);
+    const fallbackXml = await fallbackRes.text();
+    expect(fallbackXml).toContain('https://smileandsupplies.vercel.app/shop');
+  });
+});
+

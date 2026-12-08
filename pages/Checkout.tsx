@@ -8,6 +8,12 @@ import { CURRENCY_SYMBOL, WHATSAPP_NUMBER, PAYPAL_CLIENT_ID, DEFAULT_LKR_PER_USD
 import { storeService } from '../services/storeService';
 import { StoreSettings, Coupon } from '../types';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
+import {
+  calculateCouponDiscount,
+  calculateFinalTotalLkr,
+  convertLkrToUsd,
+  getDiscountedUnitPrice,
+} from '../utils/pricing';
 
 const Checkout: React.FC = () => {
   const { cart, cartTotal, clearCart } = useCart();
@@ -107,18 +113,9 @@ const Checkout: React.FC = () => {
     setCouponError('');
   };
 
-  const getDiscountAmount = () => {
-    if (!appliedCoupon) return 0;
-    if (appliedCoupon.type === 'percent') {
-      return Math.round((cartTotal * appliedCoupon.value) / 100);
-    } else {
-      return Math.min(cartTotal, appliedCoupon.value);
-    }
-  };
-
-  const discountAmount = getDiscountAmount();
-  const finalTotal = Math.max(0, Math.round(cartTotal - discountAmount));
-  const estimatedUsd = Math.max(0.01, finalTotal / DEFAULT_LKR_PER_USD).toFixed(2);
+  const discountAmount = calculateCouponDiscount(cartTotal, appliedCoupon);
+  const finalTotal = calculateFinalTotalLkr(cartTotal, discountAmount);
+  const estimatedUsd = convertLkrToUsd(finalTotal, DEFAULT_LKR_PER_USD);
 
   const latestStateRef = useRef({
     cart,
@@ -318,7 +315,7 @@ const Checkout: React.FC = () => {
       if (item.selectedColor) variantSpecs.push(`Color: ${item.selectedColor}`);
       if (item.selectedMaterial) variantSpecs.push(`Mat: ${item.selectedMaterial}`);
       const variantStr = variantSpecs.length > 0 ? ` (${variantSpecs.join(', ')})` : '';
-      const unitPrice = item.price_retail * (1 - (item.discount || 0) / 100);
+      const unitPrice = getDiscountedUnitPrice(item.price_retail, item.discount);
       return `• ${item.title}${variantStr} (x${item.qty}) - ${CURRENCY_SYMBOL} ${Math.round(unitPrice * item.qty).toLocaleString()}`;
     }).join('%0a');
 
@@ -347,7 +344,7 @@ const Checkout: React.FC = () => {
     const whatsappUrl = `https://wa.me/${targetWhatsapp}?text=${message}`;
 
     const receiptItems = snap.cart.map((item) => {
-      const unitPrice = item.price_retail * (1 - (item.discount || 0) / 100);
+      const unitPrice = getDiscountedUnitPrice(item.price_retail, item.discount);
       return { title: item.title, qty: item.qty, subtotal: Math.round(unitPrice * item.qty) };
     });
 
@@ -393,7 +390,7 @@ const Checkout: React.FC = () => {
           <div className="space-y-4 max-h-96 overflow-y-auto pr-2 custom-scrollbar">
             {cart.map(item => {
               const uniqueKey = `${item.id}-${item.selectedSize || ''}-${item.selectedColor || ''}-${item.selectedMaterial || ''}`;
-              const unitPrice = item.price_retail * (1 - (item.discount || 0) / 100);
+              const unitPrice = getDiscountedUnitPrice(item.price_retail, item.discount);
               return (
                 <div key={uniqueKey} className="flex gap-4 py-4 border-b border-gray-200/30 dark:border-gray-700/30 last:border-0">
                   <img src={optimizeCloudinaryUrl(item.images[0], { width: 160 })} alt={item.title} className="w-16 h-16 rounded-lg object-cover" />

@@ -8,7 +8,8 @@ export function slugifyProductTitle(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 100);
+    .slice(0, 100)
+    .replace(/-+$/g, '');
   return cleaned || 'product';
 }
 
