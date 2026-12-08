@@ -345,15 +345,20 @@ class StoreService {
     }
   }
 
-  async updateOrderStatus(orderId: string, status: Order['status']): Promise<void> {
+  async updateOrderStatus(
+    orderId: string,
+    status: Order['status'],
+    extraFields?: Partial<Pick<Order, 'stockDeducted'>>
+  ): Promise<void> {
+    const patch = { status, ...(extraFields || {}) };
     const allLocal = this.getLocalOrders();
-    const updated = allLocal.map(o => o.id === orderId ? { ...o, status } : o);
+    const updated = allLocal.map(o => o.id === orderId ? { ...o, ...patch } : o);
     this.saveLocalOrders(updated);
 
     try {
       const updatePromise = (async () => {
         const orderRef = doc(db, 'orders', orderId);
-        await updateDoc(orderRef, { status });
+        await updateDoc(orderRef, patch);
       })();
       await runWithTimeout(updatePromise, 1500);
     } catch (error) {

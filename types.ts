@@ -51,6 +51,7 @@ export interface Order {
   paymentStatus?: 'unpaid' | 'paid';
   paypalOrderId?: string;
   paypalCaptureId?: string;
+  stockDeducted?: boolean;
 }
 
 export interface Coupon {

@@ -487,7 +487,30 @@ const Admin: React.FC = () => {
   };
 
   const handleStatusChange = async (orderId: string, newStatus: Order['status']) => {
-    await storeService.updateOrderStatus(orderId, newStatus);
+    const targetOrder = orders.find((o) => o.id === orderId);
+    const shouldDeductStock =
+      Boolean(targetOrder) &&
+      !targetOrder?.stockDeducted &&
+      (newStatus === 'confirmed' || newStatus === 'shipped' || newStatus === 'delivered');
+
+    if (shouldDeductStock && targetOrder) {
+      await Promise.all(
+        targetOrder.items.map(async (item) => {
+          const matchedProduct = products.find((p) => p.id === item.id || p.slug === item.slug);
+          if (!matchedProduct) return;
+          const nextStock = Math.max(0, matchedProduct.stock - item.qty);
+          if (nextStock !== matchedProduct.stock) {
+            await storeService.updateProduct({ ...matchedProduct, stock: nextStock });
+          }
+        })
+      );
+    }
+
+    await storeService.updateOrderStatus(
+      orderId,
+      newStatus,
+      shouldDeductStock ? { stockDeducted: true } : undefined
+    );
     loadData();
   };
 

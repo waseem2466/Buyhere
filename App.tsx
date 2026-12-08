@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect } from 'react';
-import { HashRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { CartProvider } from './context/CartContext';
@@ -43,12 +43,18 @@ const ROUTE_TITLES: Record<string, string> = {
 
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+
   useEffect(() => {
+    if (window.location.hash.startsWith('#/')) {
+      navigate(window.location.hash.slice(1), { replace: true });
+      return;
+    }
     window.scrollTo(0, 0);
     if (!pathname.startsWith('/product/') && !pathname.startsWith('/shop/')) {
       document.title = ROUTE_TITLES[pathname] || `${APP_NAME} — Smart Marketplace`;
     }
-  }, [pathname]);
+  }, [pathname, navigate]);
   return null;
 };
 
@@ -58,7 +64,7 @@ const App: React.FC = () => {
       <AuthProvider>
         <WishlistProvider>
           <CartProvider>
-            <HashRouter>
+            <BrowserRouter>
               <ScrollToTop />
               <div className="min-h-screen flex flex-col font-sans text-gray-900 dark:text-gray-100 transition-colors duration-300 overflow-x-hidden w-full relative">
                 <Navbar />
@@ -96,7 +102,7 @@ const App: React.FC = () => {
               <Footer />
               <WhatsAppFloat />
             </div>
-          </HashRouter>
+          </BrowserRouter>
           <Analytics />
           <SpeedInsights />
           </CartProvider>

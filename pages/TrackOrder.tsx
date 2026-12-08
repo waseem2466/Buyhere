@@ -3,50 +3,80 @@ import { Link, useLocation } from 'react-router-dom';
 import { Package, Search, Truck, CheckCircle2, Clock, MessageCircle } from 'lucide-react';
 import { Order } from '../types';
 import { CURRENCY_SYMBOL, WHATSAPP_NUMBER, APP_NAME } from '../constants';
+import { useAuth } from '../context/AuthContext';
+import { storeService } from '../services/storeService';
 
 const statusSteps: Order['status'][] = ['pending', 'confirmed', 'shipped', 'delivered'];
 
 const TrackOrder: React.FC = () => {
   const location = useLocation();
+  const { user } = useAuth();
   const [orderQuery, setOrderQuery] = useState('');
+  const [allKnownOrders, setAllKnownOrders] = useState<Order[]>([]);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [matchedOrder, setMatchedOrder] = useState<Order | null>(null);
   const [searched, setSearched] = useState(false);
 
-  const lookupOrder = (rawQuery: string) => {
-    const q = rawQuery.trim().toLowerCase();
-    if (!q) return;
-    setSearched(true);
+  const readLocalOrders = (): Order[] => {
     try {
       const local = localStorage.getItem('cached_orders');
-      const all: Order[] = local ? JSON.parse(local) : [];
-      const found = all.find(
-        (o) =>
-          o.id.toLowerCase() === q ||
-          o.customerPhone.replace(/\s+/g, '').toLowerCase().includes(q.replace(/\s+/g, ''))
-      );
-      setMatchedOrder(found || null);
+      return local ? JSON.parse(local) : [];
     } catch {
-      setMatchedOrder(null);
+      return [];
     }
   };
 
+  const lookupOrder = (rawQuery: string, sourceOrders?: Order[]) => {
+    const q = rawQuery.trim().toLowerCase();
+    if (!q) return;
+    setSearched(true);
+    const pool = sourceOrders || (allKnownOrders.length > 0 ? allKnownOrders : readLocalOrders());
+    const found = pool.find(
+      (o) =>
+        o.id.toLowerCase() === q ||
+        o.customerPhone.replace(/\s+/g, '').toLowerCase().includes(q.replace(/\s+/g, ''))
+    );
+    setMatchedOrder(found || null);
+  };
+
   useEffect(() => {
-    try {
-      const local = localStorage.getItem('cached_orders');
-      if (local) {
-        const parsed: Order[] = JSON.parse(local);
-        setRecentOrders(parsed.slice(0, 5));
-      }
-    } catch {
-      setRecentOrders([]);
-    }
+    let cancelled = false;
+    const localList = readLocalOrders();
+    setAllKnownOrders(localList);
+    setRecentOrders(localList.slice(0, 5));
+
     const idParam = new URLSearchParams(location.search).get('id');
     if (idParam) {
       setOrderQuery(idParam);
-      lookupOrder(idParam);
+      lookupOrder(idParam, localList);
     }
-  }, [location.search]);
+
+    if (user?.email) {
+      storeService
+        .getUserOrders(user.email)
+        .then((remoteOrders) => {
+          if (cancelled) return;
+          const mergedMap = new Map<string, Order>();
+          localList.forEach((o) => mergedMap.set(o.id, o));
+          remoteOrders.forEach((o) => mergedMap.set(o.id, o));
+          const merged = Array.from(mergedMap.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+          setAllKnownOrders(merged);
+          setRecentOrders(merged.slice(0, 5));
+          if (idParam) {
+            lookupOrder(idParam, merged);
+          }
+        })
+        .catch(() => {
+          // Keep local cached fallback cleanly
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [location.search, user?.email]);
 
   const handleTrack = (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,7 +195,7 @@ const TrackOrder: React.FC = () => {
       {recentOrders.length > 0 && (
         <div className="glass-card p-6 rounded-3xl mb-8">
           <h3 className="text-sm font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-4">
-            Recent Orders on This Device
+            {user ? 'Your Recent Orders' : 'Recent Orders on This Device'}
           </h3>
           <div className="space-y-3">
             {recentOrders.map((o) => (
