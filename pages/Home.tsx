@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, Sparkles, Wrench, Headphones, Truck, QrCode, CreditCard,
   Banknote, Clock, ChevronLeft, ChevronRight, Plus, Check, ShieldCheck,
-  RotateCcw, Tag, MapPin, MessageCircle
+  RotateCcw, Tag, MapPin, MessageCircle, ShoppingBag, Utensils
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { storeService } from '../services/storeService';
@@ -142,143 +142,113 @@ const Home: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-black text-slate-900 dark:text-white relative overflow-x-hidden font-sans transition-colors duration-300">
       
-      {/* Background Effects matching color and liquidglass */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,#7c3aed25,transparent_40%),radial-gradient(circle_at_bottom_left,#06b6d420,transparent_35%)] dark:bg-[radial-gradient(circle_at_top_right,#7c3aed40,transparent_40%),radial-gradient(circle_at_bottom_left,#06b6d435,transparent_35%)] pointer-events-none z-0" />
+      {/* Architectural Ambient Backdrop */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,#7c3aed22,transparent_45%),radial-gradient(ellipse_at_bottom_left,#06b6d41c,transparent_40%)] dark:bg-[radial-gradient(ellipse_at_top_right,#7c3aed38,transparent_48%),radial-gradient(ellipse_at_bottom_left,#06b6d428,transparent_42%)] pointer-events-none z-0" />
+      <div className="absolute inset-x-0 top-0 h-[760px] hero-grid-mask pointer-events-none z-0 opacity-70 dark:opacity-45" />
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-[35%] right-[-10%] w-[50vw] h-[50vw] rounded-full bg-[radial-gradient(circle_at_center,rgba(124,58,237,0.12)_0%,transparent_70%)] blur-[100px] animate-pulse duration-[10000ms]"></div>
-        <div className="absolute bottom-[20%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.12)_0%,transparent_70%)] blur-[100px]"></div>
+        <div className="absolute top-[25%] right-[-8%] w-[46vw] h-[46vw] rounded-full bg-[radial-gradient(circle_at_center,rgba(124,58,237,0.14)_0%,transparent_70%)] blur-[110px]" />
+        <div className="absolute bottom-[20%] left-[-10%] w-[46vw] h-[46vw] rounded-full bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.11)_0%,transparent_70%)] blur-[110px]" />
       </div>
 
       <div className="relative z-10">
         
         {/* HERO SECTION */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-16 sm:pb-20 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
-          <div className="space-y-6 sm:space-y-8 animate-fade-in min-w-0">
-            {/* Sri Lanka Luxe Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-full bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs sm:text-sm font-medium tracking-wide shadow-lg dark:shadow-2xl backdrop-blur-md max-w-full">
-              <span className="flex h-2.5 w-2.5 relative shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-14 sm:pb-20 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="lg:col-span-6 space-y-6 sm:space-y-7 animate-fade-in min-w-0">
+            {/* Editorial Status Pill */}
+            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/80 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-slate-700 dark:text-slate-200 shadow-sm backdrop-blur-xl max-w-full">
+              <span className="flex h-2 w-2 relative shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-              <span className="inline-flex items-center gap-1.5 truncate">
-                <Sparkles size={14} className="text-cyan-500 shrink-0" /> Sri Lanka&apos;s Luxury Smart Marketplace
-              </span>
+              <span className="truncate">Curated in Sri Lanka · Island-Wide Dispatch</span>
             </div>
 
-            {/* Dynamic Typography Header */}
-            <h1 className="text-4xl sm:text-5xl md:text-7xl font-black leading-tight tracking-tight">
-              Smart Shopping
-              <span className="block bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-500 dark:from-violet-400 dark:via-fuchsia-400 dark:to-cyan-400 text-transparent bg-clip-text">
-                Starts Here
-              </span>
-              In One Place
-            </h1>
+            {/* Editorial Luxury Headline */}
+            <div className="space-y-4">
+              <h1 className="text-4xl sm:text-5xl xl:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.03em] text-slate-900 dark:text-white">
+                Curated Goods.
+                <span className="block mt-1 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 dark:from-white dark:via-violet-300 dark:to-cyan-300 text-transparent bg-clip-text">
+                  Elevated Living.
+                </span>
+              </h1>
 
-            {/* Structured Description */}
-            <p className="text-slate-600 dark:text-gray-300 text-base sm:text-lg leading-relaxed max-w-xl">
-              Discover pro-grade power tools, hardware &amp; DIY gear, smart electronics, fashion, footwear, handbags, beauty, and curated home essentials in one modern luxury marketplace.
-            </p>
+              <p className="text-slate-600 dark:text-gray-300/90 text-base sm:text-lg leading-relaxed max-w-lg">
+                Pro-grade power tools, smart electronics, genuine leathercraft, footwear &amp; modern home essentials — inspected for quality and delivered to your door.
+              </p>
+            </div>
 
-            {/* Quick Featured Category Pills */}
+            {/* Minimal Quick Department Links */}
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => handleCategoryClick('Power Tools')}
-                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-300 hover:bg-amber-500/25 transition-colors"
-              >
-                <Wrench size={13} /> Power Tools &amp; Hardware
-              </button>
-              <button
-                type="button"
-                onClick={() => handleCategoryClick('Tech & Gadgets')}
-                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-bold bg-violet-500/15 border border-violet-500/30 text-violet-600 dark:text-violet-300 hover:bg-violet-500/25 transition-colors"
-              >
-                <Headphones size={13} /> Smart Tech &amp; Electrical
-              </button>
+              {[
+                { label: 'Power Tools', Icon: Wrench },
+                { label: 'Tech & Gadgets', Icon: Headphones },
+                { label: 'Kitchen', Icon: Utensils },
+                { label: 'Hand Bags', Icon: ShoppingBag },
+              ].map(({ label, Icon }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => handleCategoryClick(label)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/70 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-gray-200 hover:border-violet-400/60 hover:text-violet-600 dark:hover:text-cyan-300 transition-all backdrop-blur-md"
+                >
+                  <Icon size={12} className="opacity-80" />
+                  <span>{label}</span>
+                </button>
+              ))}
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex flex-wrap gap-3 sm:gap-4 pt-2 sm:pt-4">
+            {/* Primary & Secondary CTAs */}
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-1">
               <Link 
                 to="/shop" 
-                className="px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 text-white font-bold hover:scale-105 active:scale-95 transition duration-300 shadow-2xl shadow-indigo-500/20 flex items-center gap-2 text-sm sm:text-base"
+                className="group/cta px-7 py-3.5 sm:py-4 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-bold hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 shadow-2xl shadow-violet-500/15 flex items-center gap-2.5 text-sm sm:text-base"
               >
-                <span>Shop Now</span>
-                <ArrowRight size={18} />
+                <span>Explore Collection</span>
+                <ArrowRight size={17} className="group-hover/cta:translate-x-1 transition-transform" />
               </Link>
 
               <a 
                 href="#categories" 
-                className="px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur-xl hover:bg-white dark:hover:bg-white/10 transition-colors font-semibold text-sm sm:text-base"
+                className="px-6 py-3.5 sm:py-4 rounded-2xl border border-slate-200 dark:border-white/15 bg-white/75 dark:bg-white/[0.04] backdrop-blur-xl hover:bg-white dark:hover:bg-white/10 transition-all font-semibold text-sm sm:text-base text-slate-800 dark:text-gray-100"
               >
-                Explore Categories
+                Browse Departments
               </a>
             </div>
 
-            {/* Multi-counter Stats */}
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-4 pt-8 sm:pt-10 border-t border-slate-200 dark:border-white/5">
-              <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 backdrop-blur-xl min-w-0">
-                <h2 className="text-xl sm:text-3xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent">5K+</h2>
-                <p className="text-slate-500 dark:text-gray-400 mt-1 text-[10px] sm:text-xs uppercase font-semibold tracking-wider truncate">Products</p>
+            {/* Architectural Unified Metrics Strip */}
+            <div className="grid grid-cols-3 divide-x divide-slate-200/80 dark:divide-white/10 rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 backdrop-blur-xl overflow-hidden shadow-sm">
+              <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
+                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">5K+</p>
+                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider truncate">Curated Goods</p>
               </div>
-
-              <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 backdrop-blur-xl min-w-0">
-                <h2 className="text-xl sm:text-3xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent">2K+</h2>
-                <p className="text-slate-500 dark:text-gray-400 mt-1 text-[10px] sm:text-xs uppercase font-semibold tracking-wider truncate">Customers</p>
+              <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
+                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">2K+</p>
+                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider truncate">Happy Buyers</p>
               </div>
-
-              <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 backdrop-blur-xl min-w-0">
-                <h2 className="text-xl sm:text-3xl font-bold bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-gray-400 bg-clip-text text-transparent">24/7</h2>
-                <p className="text-slate-500 dark:text-gray-400 mt-1 text-[10px] sm:text-xs uppercase font-semibold tracking-wider truncate">Support</p>
+              <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
+                <p className="text-lg sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-violet-600 to-cyan-500 dark:from-violet-300 dark:to-cyan-300 text-transparent bg-clip-text">1–4d</p>
+                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider truncate">Island Courier</p>
               </div>
             </div>
           </div>
 
-          {/* Hero Premium Live Featured Product Stage */}
+          {/* Hero Full-Bleed Architectural Gallery Showcase */}
           <div
-            className="relative group min-w-0"
+            className="lg:col-span-6 relative group min-w-0"
             onMouseEnter={() => setIsSpotlightPaused(true)}
             onMouseLeave={() => setIsSpotlightPaused(false)}
           >
-            {/* Background Blur Orbs */}
-            <div className="absolute -top-10 -left-10 w-52 h-52 bg-violet-600/25 blur-3xl rounded-full pointer-events-none" />
-            <div className="absolute -bottom-10 -right-10 w-52 h-52 bg-cyan-600/25 blur-3xl rounded-full pointer-events-none" />
+            <div className="absolute -inset-4 bg-gradient-to-tr from-violet-600/20 via-fuchsia-500/10 to-cyan-500/20 blur-3xl rounded-[44px] pointer-events-none opacity-80" />
 
-            <div className="relative overflow-hidden luxury-ring bg-white/75 dark:bg-slate-900/70 border border-slate-200 dark:border-white/15 rounded-[40px] p-5 sm:p-6 backdrop-blur-2xl shadow-2xl">
+            <div className="relative overflow-hidden luxury-ring rounded-[32px] h-[440px] sm:h-[520px] bg-slate-900 border border-slate-200/80 dark:border-white/15 shadow-2xl">
               {spotlightProduct ? (
                 <>
-                  {/* Top Stage Bar */}
-                  <div className="flex items-center justify-between gap-3 mb-4 px-1">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-600/10 dark:bg-white/10 border border-violet-500/20 dark:border-white/10 text-[11px] font-bold uppercase tracking-wider text-violet-700 dark:text-cyan-300">
-                      <Sparkles size={12} /> Live Spotlight · {spotlightProduct.category}
-                    </div>
-
-                    {featuredProducts.length > 1 && (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setSpotlightIndex((prev) => (prev - 1 + featuredProducts.length) % featuredProducts.length)}
-                          aria-label="Previous featured product"
-                          className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-violet-600 hover:text-white flex items-center justify-center transition-colors"
-                        >
-                          <ChevronLeft size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSpotlightIndex((prev) => (prev + 1) % featuredProducts.length)}
-                          aria-label="Next featured product"
-                          className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-violet-600 hover:text-white flex items-center justify-center transition-colors"
-                        >
-                          <ChevronRight size={15} />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Interactive Stage Frame (crossfade preloaded slides so images never flash black) */}
+                  {/* Crossfading Full-Bleed Photography Layers */}
                   <Link
                     to={`/product/${spotlightProduct.slug}`}
-                    className="block relative h-[360px] sm:h-[400px] rounded-[28px] overflow-hidden bg-slate-100/70 dark:bg-black/40 border border-slate-200/70 dark:border-white/10"
+                    aria-label={`View ${spotlightProduct.title}`}
+                    className="block absolute inset-0 w-full h-full"
                   >
                     {featuredProducts.map((item, idx) => {
                       const isActive = idx === spotlightIndex;
@@ -295,7 +265,7 @@ const Home: React.FC = () => {
                         >
                           {itemStudio ? (
                             <StudioFrame
-                              src={optimizeCloudinaryUrl(item.images[0], { width: 900 })}
+                              src={optimizeCloudinaryUrl(item.images[0], { width: 1000 })}
                               alt={item.title}
                               frame={item.studioFrame}
                               reflection={item.studioReflection ?? true}
@@ -304,7 +274,7 @@ const Home: React.FC = () => {
                             />
                           ) : (
                             <img
-                              src={optimizeCloudinaryUrl(item.images[0], { width: 1000 })}
+                              src={optimizeCloudinaryUrl(item.images[0], { width: 1100 })}
                               alt={item.title}
                               loading={idx < 2 ? 'eager' : 'lazy'}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
@@ -313,102 +283,143 @@ const Home: React.FC = () => {
                         </div>
                       );
                     })}
-                    <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/35 via-black/10 to-transparent pointer-events-none z-[2]" />
-
-                    {spotlightProduct.discount ? (
-                      <div className="absolute top-4 right-4 z-10 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-purple-600 text-white text-xs font-black shadow-lg">
-                        <Tag size={12} /> {spotlightProduct.discount}% OFF
-                      </div>
-                    ) : null}
+                    {/* Editorial Top & Bottom Readability Scrims */}
+                    <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 via-black/20 to-transparent pointer-events-none z-[2]" />
+                    <div className="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-black/85 via-black/45 to-transparent pointer-events-none z-[2]" />
                   </Link>
 
-                  {/* Floating Live Product Action Dock */}
-                  <div className="mt-4 p-4 sm:p-5 rounded-3xl bg-slate-900 text-white border border-white/10 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <Link
-                        to={`/product/${spotlightProduct.slug}`}
-                        className="font-bold text-base sm:text-lg text-white hover:text-cyan-300 transition-colors block truncate"
-                      >
-                        {spotlightProduct.title}
-                      </Link>
-                      <div className="flex items-baseline gap-2.5 mt-0.5">
-                        <span className="text-lg font-black text-cyan-400">
-                          {CURRENCY_SYMBOL}{' '}
-                          {(spotlightProduct.discount
-                            ? spotlightProduct.price_retail * (1 - spotlightProduct.discount / 100)
-                            : spotlightProduct.price_retail
-                          ).toLocaleString()}
-                        </span>
-                        {spotlightProduct.discount ? (
-                          <span className="text-xs text-gray-400 line-through">
-                            {CURRENCY_SYMBOL} {spotlightProduct.price_retail.toLocaleString()}
-                          </span>
-                        ) : null}
-                      </div>
+                  {/* Top Floating Header Overlay */}
+                  <div className="absolute top-4 inset-x-4 sm:top-5 sm:inset-x-5 z-10 flex items-center justify-between gap-3 pointer-events-none">
+                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/45 border border-white/15 backdrop-blur-xl text-[11px] font-bold uppercase tracking-wider text-white pointer-events-auto">
+                      <Sparkles size={12} className="text-cyan-300" />
+                      <span>Spotlight · {spotlightProduct.category}</span>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleSpotlightQuickAdd(spotlightProduct)}
-                        className={`px-4 py-2.5 rounded-2xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                          spotlightAdded
-                            ? 'bg-emerald-500 text-white'
-                            : 'bg-white text-slate-950 hover:bg-cyan-300'
-                        }`}
-                      >
-                        {spotlightAdded ? <Check size={15} /> : <Plus size={15} />}
-                        <span>{spotlightAdded ? 'Added' : 'Add to Bag'}</span>
-                      </button>
-                      <Link
-                        to={`/product/${spotlightProduct.slug}`}
-                        className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 inline-flex items-center gap-1 transition-colors"
-                      >
-                        <span>View</span>
-                        <ArrowRight size={13} />
-                      </Link>
+                    <div className="flex items-center gap-2 pointer-events-auto">
+                      {spotlightProduct.discount ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-violet-600/90 text-white text-[11px] font-black shadow-lg backdrop-blur-md">
+                          <Tag size={11} /> {spotlightProduct.discount}% OFF
+                        </span>
+                      ) : null}
+
+                      {featuredProducts.length > 1 && (
+                        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-black/45 border border-white/15 backdrop-blur-xl">
+                          <button
+                            type="button"
+                            onClick={() => setSpotlightIndex((prev) => (prev - 1 + featuredProducts.length) % featuredProducts.length)}
+                            aria-label="Previous featured product"
+                            className="w-7 h-7 rounded-full text-white hover:bg-white/20 flex items-center justify-center transition-colors"
+                          >
+                            <ChevronLeft size={14} />
+                          </button>
+                          <span className="text-[10px] font-mono font-bold text-white/80 px-1">
+                            {String(spotlightIndex + 1).padStart(2, '0')}/{String(featuredProducts.length).padStart(2, '0')}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSpotlightIndex((prev) => (prev + 1) % featuredProducts.length)}
+                            aria-label="Next featured product"
+                            className="w-7 h-7 rounded-full text-white hover:bg-white/20 flex items-center justify-center transition-colors"
+                          >
+                            <ChevronRight size={14} />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Pagination Dots */}
-                  {featuredProducts.length > 1 && (
-                    <div className="flex items-center justify-center gap-2 mt-4">
-                      {featuredProducts.map((fp, idx) => (
+                  {/* Bottom Floating Frosted Product Dock */}
+                  <div className="absolute bottom-4 inset-x-4 sm:bottom-5 sm:inset-x-5 z-10 p-4 sm:p-5 rounded-2xl bg-black/55 border border-white/15 backdrop-blur-2xl shadow-2xl">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                      <div className="min-w-0">
+                        <Link
+                          to={`/product/${spotlightProduct.slug}`}
+                          className="font-bold text-base sm:text-xl text-white hover:text-cyan-300 transition-colors block truncate"
+                        >
+                          {spotlightProduct.title}
+                        </Link>
+                        <div className="flex items-baseline gap-2.5 mt-0.5">
+                          <span className="text-lg sm:text-xl font-black text-cyan-300">
+                            {CURRENCY_SYMBOL}{' '}
+                            {Math.round(
+                              spotlightProduct.discount
+                                ? spotlightProduct.price_retail * (1 - spotlightProduct.discount / 100)
+                                : spotlightProduct.price_retail
+                            ).toLocaleString()}
+                          </span>
+                          {spotlightProduct.discount ? (
+                            <span className="text-xs text-white/55 line-through">
+                              {CURRENCY_SYMBOL} {spotlightProduct.price_retail.toLocaleString()}
+                            </span>
+                          ) : null}
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300/90 ml-auto sm:ml-2">
+                            {spotlightProduct.stock > 0 ? 'In Stock' : 'Sold Out'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
-                          key={fp.id}
                           type="button"
-                          onClick={() => setSpotlightIndex(idx)}
-                          aria-label={`Show ${fp.title}`}
-                          className={`h-1.5 rounded-full transition-all ${
-                            idx === spotlightIndex
-                              ? 'w-7 bg-gradient-to-r from-violet-500 to-cyan-400'
-                              : 'w-2 bg-slate-300 dark:bg-white/20 hover:bg-slate-400'
+                          onClick={() => handleSpotlightQuickAdd(spotlightProduct)}
+                          className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                            spotlightAdded
+                              ? 'bg-emerald-500 text-white'
+                              : 'bg-white text-slate-950 hover:bg-cyan-300'
                           }`}
-                        />
-                      ))}
+                        >
+                          {spotlightAdded ? <Check size={14} /> : <Plus size={14} />}
+                          <span>{spotlightAdded ? 'Added' : 'Add to Bag'}</span>
+                        </button>
+                        <Link
+                          to={`/product/${spotlightProduct.slug}`}
+                          className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 inline-flex items-center gap-1 transition-colors"
+                        >
+                          <span>View</span>
+                          <ArrowRight size={13} />
+                        </Link>
+                      </div>
                     </div>
-                  )}
+
+                    {featuredProducts.length > 1 && (
+                      <div className="flex items-center gap-1.5 mt-3.5 pt-3 border-t border-white/10">
+                        {featuredProducts.map((fp, idx) => (
+                          <button
+                            key={fp.id}
+                            type="button"
+                            onClick={() => setSpotlightIndex(idx)}
+                            aria-label={`Show ${fp.title}`}
+                            className={`h-1 rounded-full transition-all ${
+                              idx === spotlightIndex
+                                ? 'flex-[2] bg-gradient-to-r from-violet-400 to-cyan-300'
+                                : 'flex-1 bg-white/25 hover:bg-white/45'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </>
               ) : (
                 <>
                   <img
                     src="https://images.unsplash.com/photo-1523381210434-271e8be1f52b?q=80&w=1200&auto=format&fit=crop"
                     alt="WR Smile & Supplies Featured Collection"
-                    className="w-full h-[450px] object-cover rounded-[30px] filter brightness-90 group-hover:scale-105 transition-transform duration-700 ease-out"
+                    className="w-full h-full object-cover filter brightness-90 group-hover:scale-105 transition-transform duration-700 ease-out"
                   />
-                  <div className="absolute bottom-10 left-10 right-10 bg-black/50 backdrop-blur-2xl rounded-3xl p-6 border border-white/10 shadow-2xl">
+                  <div className="absolute bottom-5 inset-x-5 bg-black/55 backdrop-blur-2xl rounded-2xl p-5 border border-white/15 shadow-2xl">
                     <div className="flex items-center justify-between gap-4">
                       <div>
-                        <p className="text-xs text-indigo-400 font-bold uppercase tracking-widest flex items-center gap-1">
+                        <p className="text-xs text-cyan-300 font-bold uppercase tracking-widest flex items-center gap-1">
                           <Sparkles size={12} /> Trending Collection
                         </p>
-                        <h3 className="text-xl font-bold mt-1 text-white">Classic Mode Arrivals</h3>
+                        <h3 className="text-xl font-bold mt-1 text-white">Curated Luxury Arrivals</h3>
                       </div>
                       <Link
                         to="/shop"
-                        className="px-5 py-3 rounded-2xl bg-white text-black font-semibold hover:bg-neutral-200 transition-colors text-sm"
+                        className="px-5 py-2.5 rounded-xl bg-white text-black font-semibold hover:bg-neutral-200 transition-colors text-sm"
                       >
-                        Buy Now
+                        Explore
                       </Link>
                     </div>
                   </div>
