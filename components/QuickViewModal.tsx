@@ -118,13 +118,13 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                   frame={product.studioFrame}
                   reflection={product.studioReflection ?? true}
                   shadow={product.studioShadow ?? true}
-                  scale={product.studioScale ?? 92}
+                  scale={product.studioScale ?? 100}
                 />
               ) : (
                 <img
                   src={optimizeCloudinaryUrl(product.images[activeImage] || product.images[0], { width: 900 })}
                   alt={product.title}
-                  className="w-full h-full object-contain p-4"
+                  className="w-full h-full object-cover"
                 />
               )}
             </div>

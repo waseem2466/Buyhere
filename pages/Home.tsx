@@ -296,13 +296,13 @@ const Home: React.FC = () => {
                             frame={spotlightProduct.studioFrame}
                             reflection={spotlightProduct.studioReflection ?? true}
                             shadow={spotlightProduct.studioShadow ?? true}
-                            scale={spotlightProduct.studioScale ?? 92}
+                            scale={spotlightProduct.studioScale ?? 100}
                           />
                         ) : (
                           <img
-                            src={optimizeCloudinaryUrl(spotlightProduct.images[0], { width: 900 })}
+                            src={optimizeCloudinaryUrl(spotlightProduct.images[0], { width: 1000 })}
                             alt={spotlightProduct.title}
-                            className="w-full h-full object-contain p-8 group-hover:scale-105 transition-transform duration-700"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                           />
                         )}
                       </motion.div>

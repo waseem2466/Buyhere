@@ -27,7 +27,7 @@ const StudioFrame: React.FC<StudioFrameProps> = ({
         <img 
           src={src} 
           alt={alt} 
-          className={`w-full h-full object-contain ${className}`} 
+          className={`w-full h-full object-cover ${className}`} 
           referrerPolicy="no-referrer"
         />
       </div>
@@ -121,11 +121,11 @@ const StudioFrame: React.FC<StudioFrameProps> = ({
       )}
 
       {/* Foreground Main Stage Container */}
-      <div className="relative w-full h-full z-20 flex flex-col items-center justify-end pb-[26%]">
+      <div className="relative w-full h-full z-20 flex flex-col items-center justify-end pb-[14%]">
         
         {/* Floating Product Image Container */}
         <div 
-          className="relative transition-transform duration-500 flex items-center justify-center select-none"
+          className="relative w-full h-[80%] transition-transform duration-500 flex items-center justify-center select-none"
           style={{ transform: `scale(${visualScale})` }}
         >
           {/* UNDER SHADOW: Soft dropped horizontal floor ellipse shadow */}
@@ -139,7 +139,7 @@ const StudioFrame: React.FC<StudioFrameProps> = ({
           <img
             src={src}
             alt={alt}
-            className={`max-h-[160px] md:max-h-[190px] w-auto max-w-[85%] object-contain filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] select-none ${className}`}
+            className={`max-h-[92%] w-auto max-w-[90%] object-contain filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.15)] select-none ${className}`}
             referrerPolicy="no-referrer"
           />
 
@@ -163,7 +163,7 @@ const StudioFrame: React.FC<StudioFrameProps> = ({
               <img
                 src={src}
                 alt=""
-                className="max-h-[160px] md:max-h-[190px] w-auto max-w-[85%] object-contain pointer-events-none select-none"
+                className="h-full w-auto max-w-[85%] object-contain pointer-events-none select-none"
                 referrerPolicy="no-referrer"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent" />

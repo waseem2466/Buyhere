@@ -142,7 +142,7 @@ const Admin: React.FC = () => {
     studioFrame: 'none',
     studioReflection: true,
     studioShadow: true,
-    studioScale: 90
+    studioScale: 100
   });
 
   const [outOfStockSizes, setOutOfStockSizes] = useState<string[]>([]);
@@ -336,7 +336,7 @@ const Admin: React.FC = () => {
       studioFrame: 'none',
       studioReflection: true,
       studioShadow: true,
-      studioScale: 90
+      studioScale: 100
     });
     setVariantInputs({
       sizes: '',
@@ -1639,7 +1639,7 @@ const Admin: React.FC = () => {
                 {/* Image Preview */}
                 <div className="flex flex-col items-center gap-2">
                   <span className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest">Real-time Visual Preview</span>
-                  <div className="w-full h-56 max-w-sm rounded-[2rem] bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-800 flex items-center justify-center overflow-hidden relative group transition-colors">
+                  <div className="w-full aspect-square max-w-[290px] rounded-[2rem] bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-800 flex items-center justify-center overflow-hidden relative group transition-colors">
                     {productForm.images?.[0] ? (
                       productForm.studioFrame && productForm.studioFrame !== 'none' ? (
                         <StudioFrame 
@@ -1651,7 +1651,7 @@ const Admin: React.FC = () => {
                           scale={productForm.studioScale}
                         />
                       ) : (
-                        <img src={optimizeCloudinaryUrl(productForm.images[0], { width: 800 })} alt="Preview" className="max-h-[85%] w-auto object-contain drop-shadow-xl" referrerPolicy="no-referrer" />
+                        <img src={optimizeCloudinaryUrl(productForm.images[0], { width: 800 })} alt="Preview" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                       )
                     ) : (
                       <div className="text-center p-4">
@@ -1902,13 +1902,13 @@ const Admin: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5 tracking-wide">Product Zoom Scale ({productForm.studioScale || 90}%)</label>
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5 tracking-wide">Product Zoom Scale ({productForm.studioScale || 100}%)</label>
                       <input 
                         type="range"
                         name="studioScale"
-                        min="40"
-                        max="145"
-                        value={productForm.studioScale || 90}
+                        min="50"
+                        max="160"
+                        value={productForm.studioScale || 100}
                         onChange={(e) => setProductForm(prev => ({ ...prev, studioScale: Number(e.target.value) }))}
                         className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-600 mt-2"
                       />

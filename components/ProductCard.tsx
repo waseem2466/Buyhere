@@ -119,7 +119,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         </button>
         
         {/* Image Area */}
-        <div className={`relative aspect-square overflow-hidden ${hasStudioFrame ? 'p-0' : 'p-8 bg-gradient-to-br from-white/40 to-white/10 dark:from-white/5 dark:to-transparent group-hover:from-white/50 dark:group-hover:from-white/10'} transition-colors`}>
+        <div className={`relative aspect-square overflow-hidden ${hasStudioFrame ? 'p-0' : 'p-0 bg-gradient-to-br from-white/40 to-white/10 dark:from-white/5 dark:to-transparent'} transition-colors`}>
           {hasStudioFrame ? (
             <motion.div 
               variants={{
@@ -135,7 +135,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                 frame={product.studioFrame}
                 reflection={product.studioReflection ?? true}
                 shadow={product.studioShadow ?? true}
-                scale={product.studioScale ?? 90}
+                scale={product.studioScale ?? 100}
               />
             </motion.div>
           ) : (
@@ -143,19 +143,19 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               <motion.img 
                 variants={{
                   initial: { scale: 1 },
-                  hover: { scale: 1.08 }
+                  hover: { scale: 1.06 }
                 }}
                 transition={{ type: 'spring', stiffness: 220, damping: 25 }}
-                src={optimizeCloudinaryUrl(product.images[0], { width: 600 })} 
+                src={optimizeCloudinaryUrl(product.images[0], { width: 800 })} 
                 alt={product.title} 
-                className={`w-full h-full object-contain drop-shadow-xl transition-opacity duration-500 ${hasSecondaryImage ? 'group-hover:opacity-0' : ''}`}
+                className={`w-full h-full object-cover transition-opacity duration-500 ${hasSecondaryImage ? 'group-hover:opacity-0' : ''}`}
                 referrerPolicy="no-referrer"
               />
               {hasSecondaryImage && (
                 <img
-                  src={optimizeCloudinaryUrl(product.images[1], { width: 600 })}
+                  src={optimizeCloudinaryUrl(product.images[1], { width: 800 })}
                   alt={`${product.title} preview`}
-                  className="absolute inset-0 w-full h-full object-contain p-8 drop-shadow-xl opacity-0 group-hover:opacity-100 scale-105 transition-all duration-500 pointer-events-none"
+                  className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 scale-105 transition-all duration-500 pointer-events-none"
                   referrerPolicy="no-referrer"
                 />
               )}
