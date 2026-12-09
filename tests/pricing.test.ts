@@ -4,7 +4,9 @@ import {
   calculateCartTotal,
   calculateCouponDiscount,
   calculateFinalTotalLkr,
+  calculateRetailPriceForTargetNet,
   convertLkrToUsd,
+  estimatePayPalBreakdown,
   getDiscountedUnitPrice,
 } from '../utils/pricing';
 
@@ -53,6 +55,22 @@ describe('pricing and coupon helpers', () => {
     expect(calculateFinalTotalLkr(12345.4, 1235)).toBe(11110);
     expect(convertLkrToUsd(3500, 300)).toBe('11.67');
     expect(convertLkrToUsd(1, 300)).toBe('0.01');
+  });
+
+  it('estimates PayPal fees and calculates gross retail price to hit target net LKR', () => {
+    const breakdown = estimatePayPalBreakdown(8500, 300);
+    expect(breakdown.grossUsd).toBe('28.33');
+    expect(breakdown.feeLkr).toBeGreaterThan(400);
+    expect(breakdown.netLkr).toBe(8500 - breakdown.feeLkr);
+
+    const requiredRetail = calculateRetailPriceForTargetNet(8500, 10, 300);
+    expect(Number.isInteger(requiredRetail)).toBe(true);
+    const discountedCheckout = Math.round(getDiscountedUnitPrice(requiredRetail, 10));
+    const afterFees = estimatePayPalBreakdown(discountedCheckout, 300);
+    expect(afterFees.netLkr).toBeGreaterThanOrEqual(8500);
+
+    expect(estimatePayPalBreakdown(0, 300).netLkr).toBe(0);
+    expect(calculateRetailPriceForTargetNet(0, 10, 300)).toBe(0);
   });
 });
 

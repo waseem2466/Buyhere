@@ -30,6 +30,69 @@ export function calculateFinalTotalLkr(cartTotal: number, discountAmount: number
   return Math.max(0, Math.round(cartTotal - Math.max(0, discountAmount)));
 }
 
+export const PAYPAL_FEE_PERCENT = 0.044;
+export const PAYPAL_FIXED_FEE_USD = 0.3;
+
+export interface PayPalFeeBreakdown {
+  finalLkr: number;
+  grossUsd: string;
+  feeUsd: string;
+  feeLkr: number;
+  netUsd: string;
+  netLkr: number;
+}
+
+export function estimatePayPalBreakdown(
+  finalPriceLkr: number,
+  lkrPerUsd: number = 300
+): PayPalFeeBreakdown {
+  const safeRate = Number.isFinite(lkrPerUsd) && lkrPerUsd > 0 ? lkrPerUsd : 300;
+  const safeLkr = Number.isFinite(finalPriceLkr) && finalPriceLkr > 0 ? Math.round(finalPriceLkr) : 0;
+  if (safeLkr <= 0) {
+    return {
+      finalLkr: 0,
+      grossUsd: '0.00',
+      feeUsd: '0.00',
+      feeLkr: 0,
+      netUsd: '0.00',
+      netLkr: 0,
+    };
+  }
+
+  const grossUsdNum = Math.max(0.01, safeLkr / safeRate);
+  const feeUsdNum = grossUsdNum * PAYPAL_FEE_PERCENT + PAYPAL_FIXED_FEE_USD;
+  const feeLkr = Math.round(feeUsdNum * safeRate);
+  const netUsdNum = Math.max(0, grossUsdNum - feeUsdNum);
+  const netLkr = Math.max(0, safeLkr - feeLkr);
+
+  return {
+    finalLkr: safeLkr,
+    grossUsd: grossUsdNum.toFixed(2),
+    feeUsd: feeUsdNum.toFixed(2),
+    feeLkr,
+    netUsd: netUsdNum.toFixed(2),
+    netLkr,
+  };
+}
+
+export function calculateRetailPriceForTargetNet(
+  targetNetLkr: number,
+  discountPercent: number = 0,
+  lkrPerUsd: number = 300
+): number {
+  if (!Number.isFinite(targetNetLkr) || targetNetLkr <= 0) return 0;
+  const safeRate = Number.isFinite(lkrPerUsd) && lkrPerUsd > 0 ? lkrPerUsd : 300;
+  const safeDiscount =
+    Number.isFinite(discountPercent) && discountPercent > 0
+      ? Math.min(99, Math.max(0, discountPercent))
+      : 0;
+
+  const fixedFeeLkr = PAYPAL_FIXED_FEE_USD * safeRate;
+  const requiredFinalLkr = (targetNetLkr + fixedFeeLkr) / (1 - PAYPAL_FEE_PERCENT);
+  const requiredRetailLkr = requiredFinalLkr / (1 - safeDiscount / 100);
+  return Math.ceil(requiredRetailLkr);
+}
+
 export function convertLkrToUsd(totalLkr: number, lkrPerUsd: number): string {
   const safeRate = Number.isFinite(lkrPerUsd) && lkrPerUsd > 0 ? lkrPerUsd : 300;
   return Math.max(0.01, totalLkr / safeRate).toFixed(2);

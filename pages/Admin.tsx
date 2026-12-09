@@ -13,7 +13,7 @@ import {
 } from 'recharts';
 import { storeService } from '../services/storeService';
 import { Product, Order, StoreSettings, Coupon, CategoryItem } from '../types';
-import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES } from '../constants';
+import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES, DEFAULT_LKR_PER_USD } from '../constants';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import StudioFrame from '../components/StudioFrame';
@@ -25,6 +25,11 @@ import {
   hasCloudinaryPreset,
 } from '../utils/cloudinary';
 import { slugifyProductTitle } from '../utils/slug';
+import {
+  calculateRetailPriceForTargetNet,
+  estimatePayPalBreakdown,
+  getDiscountedUnitPrice,
+} from '../utils/pricing';
 
 const CATEGORY_GRADIENT_PRESETS = [
   { label: 'Amber / Orange', value: 'from-amber-500/25 to-orange-500/25' },
@@ -455,11 +460,13 @@ const Admin: React.FC = () => {
 
     const finalProductData = {
       ...productForm,
+      price_retail: Math.max(0, Math.round(Number(productForm.price_retail) || 0)),
+      stock: Math.max(0, Math.round(Number(productForm.stock) || 0)),
       sizes: sizesArr,
       colors: colorsArr,
       materials: materialsArr,
       outOfStockSizes: outOfStockSizes.filter(s => sizesArr.includes(s)),
-      discount: Number(productForm.discount) || 0
+      discount: Math.min(100, Math.max(0, Math.round(Number(productForm.discount) || 0)))
     };
 
     if (editingProduct) {
@@ -1775,6 +1782,66 @@ const Admin: React.FC = () => {
                     />
                   </div>
                 </div>
+
+                {(() => {
+                  const retailVal = Number(productForm.price_retail) || 0;
+                  const discountVal = Number(productForm.discount) || 0;
+                  const customerFinalLkr = Math.round(getDiscountedUnitPrice(retailVal, discountVal));
+                  const pp = estimatePayPalBreakdown(customerFinalLkr, DEFAULT_LKR_PER_USD);
+                  const coveredRetailPrice = calculateRetailPriceForTargetNet(
+                    customerFinalLkr > 0 ? customerFinalLkr : retailVal,
+                    discountVal,
+                    DEFAULT_LKR_PER_USD
+                  );
+                  return (
+                    <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-cyan-300 flex items-center gap-1.5">
+                          <DollarSign size={13} /> Smart Pricing &amp; PayPal Net Calculator
+                        </span>
+                        {customerFinalLkr > 0 && coveredRetailPrice > retailVal && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProductForm((prev) => ({ ...prev, price_retail: coveredRetailPrice }))
+                            }
+                            className="px-3 py-1 rounded-lg bg-gradient-to-r from-violet-600 to-cyan-500 text-white text-[11px] font-bold hover:opacity-95 transition-opacity shadow-sm cursor-pointer"
+                            title="Raise retail price so your PayPal payout equals your current checkout price after fees"
+                          >
+                            Cover PayPal Fee → Set {CURRENCY_SYMBOL} {coveredRetailPrice.toLocaleString()}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-black/30 border border-slate-200/70 dark:border-white/10">
+                          <p className="text-[10px] text-gray-500 dark:text-gray-400 uppercase font-semibold">Buyer Checkout Price</p>
+                          <p className="font-extrabold text-slate-900 dark:text-white mt-0.5">
+                            {CURRENCY_SYMBOL} {pp.finalLkr.toLocaleString()}{' '}
+                            <span className="font-mono text-[10px] text-gray-400">(${pp.grossUsd})</span>
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-black/30 border border-slate-200/70 dark:border-white/10">
+                          <p className="text-[10px] text-gray-500 dark:text-gray-400 uppercase font-semibold">Est. PayPal Fee (~4.4%+$0.30)</p>
+                          <p className="font-bold text-rose-600 dark:text-rose-400 mt-0.5">
+                            -{CURRENCY_SYMBOL} {pp.feeLkr.toLocaleString()}{' '}
+                            <span className="font-mono text-[10px] opacity-80">(-${pp.feeUsd})</span>
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                          <p className="text-[10px] text-emerald-700 dark:text-emerald-300 uppercase font-semibold">Est. Net Payout</p>
+                          <p className="font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5">
+                            {CURRENCY_SYMBOL} {pp.netLkr.toLocaleString()}{' '}
+                            <span className="font-mono text-[10px] opacity-80">(${pp.netUsd})</span>
+                          </p>
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-gray-500 dark:text-gray-400">
+                        COD &amp; Lanka QR keep 100% ({CURRENCY_SYMBOL} {pp.finalLkr.toLocaleString()}). Rate used: 1 USD = {DEFAULT_LKR_PER_USD} LKR.
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 <div>
                   <div className="flex items-center justify-between mb-2">
