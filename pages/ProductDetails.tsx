@@ -402,7 +402,7 @@ const ProductDetails: React.FC = () => {
             </div>
           </div>
 
-          <h1 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-3">{product.title}</h1>
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-3 break-words [overflow-wrap:anywhere]">{product.title}</h1>
 
           {averageRating && (
             <a
@@ -438,7 +438,7 @@ const ProductDetails: React.FC = () => {
             ) : null}
           </div>
 
-          <p className="text-gray-600 dark:text-gray-300 leading-relaxed mb-8 text-base sm:text-lg whitespace-pre-line break-words">
+          <p className="text-gray-600 dark:text-gray-300 leading-relaxed mb-8 text-base sm:text-lg whitespace-pre-line break-words [overflow-wrap:anywhere]">
             {product.description}
           </p>
 
@@ -524,7 +524,7 @@ const ProductDetails: React.FC = () => {
             )}
 
             {/* Quantity */}
-            <div className="flex items-center gap-6 pt-2">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-6 pt-2">
               <span className="font-medium text-gray-700 dark:text-gray-300">Quantity</span>
               <div className="flex items-center gap-4 bg-white/60 dark:bg-white/10 rounded-xl px-4 py-2 border border-white dark:border-gray-600">
                 <button 
