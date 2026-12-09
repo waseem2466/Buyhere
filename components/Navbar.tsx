@@ -70,7 +70,7 @@ const Navbar: React.FC = () => {
         className={`w-[95%] max-w-7xl transition-all duration-300 px-3.5 sm:px-6 ${
           isScrolled 
             ? 'nav-glass rounded-full py-2.5 sm:py-3 shadow-xl' 
-            : 'bg-transparent py-2'
+            : 'nav-glass rounded-full py-2.5 sm:py-3'
         }`}
       >
         <div className="flex items-center justify-between gap-2">
@@ -97,6 +97,7 @@ const Navbar: React.FC = () => {
                   <Link
                     key={link.path}
                     to={link.path}
+                    aria-current={isActive ? 'page' : undefined}
                     className={`relative px-5 py-2 rounded-full text-sm font-semibold transition-colors duration-200 ${
                       isActive
                         ? 'text-white'
@@ -128,7 +129,7 @@ const Navbar: React.FC = () => {
               <Search size={14} className="text-violet-600 dark:text-cyan-400" />
               <span>Search...</span>
               <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-[10px] font-mono text-slate-400 dark:text-gray-400 border border-slate-200 dark:border-white/10">
-                ⌘K
+                ?K
               </kbd>
             </button>
 
@@ -144,7 +145,7 @@ const Navbar: React.FC = () => {
             <button 
               onClick={toggleTheme}
               className="p-2 sm:p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all"
-              aria-label="Toggle Theme"
+              aria-label={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'}
             >
               {isDarkMode ? <Sun size={18} strokeWidth={2} /> : <Moon size={18} strokeWidth={2} />}
             </button>
@@ -153,7 +154,7 @@ const Navbar: React.FC = () => {
               type="button"
               onClick={() => toggleWishlistDrawer(true)}
               className="relative p-2 sm:p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all group"
-              aria-label="Open Saved Items"
+              aria-label={`Open saved items, ${wishlistCount} items`}
             >
               <Heart size={18} strokeWidth={2} className={wishlistCount > 0 ? 'text-rose-500' : ''} />
               {wishlistCount > 0 && (
@@ -166,7 +167,7 @@ const Navbar: React.FC = () => {
             <button 
               onClick={() => toggleCart(true)}
               className="relative p-2 sm:p-2.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 transition-all group"
-              aria-label="Open Cart"
+              aria-label={`Open cart, ${cartCount} items`}
             >
               <ShoppingCart size={18} strokeWidth={2} />
               {cartCount > 0 && (
@@ -278,3 +279,4 @@ const Navbar: React.FC = () => {
 };
 
 export default Navbar;
+

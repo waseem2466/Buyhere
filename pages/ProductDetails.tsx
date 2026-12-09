@@ -1,296 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap, Heart, Clock, Star, Trash2, ChevronRight, Truck, ShieldCheck, Banknote, Copy, MessageCircle, Send } from 'lucide-react';
-import { storeService } from '../services/storeService';
-import { Product, ProductReview } from '../types';
-import { useCart } from '../context/CartContext';
-import { useWishlist } from '../context/WishlistContext';
-import { useAuth } from '../context/AuthContext';
-import { APP_NAME, CURRENCY_SYMBOL } from '../constants';
-import StudioFrame from '../components/StudioFrame';
-import ProductCard from '../components/ProductCard';
-import { optimizeCloudinaryUrl } from '../utils/cloudinary';
-import { LEGACY_PRODUCT_SLUG_ALIASES } from '../utils/slug';
-import {
-  buildFacebookShareUrl,
-  buildProductShareUrl,
-  buildProductSocialCaption,
-  buildTelegramShareUrl,
-  buildWhatsAppShareUrl,
-} from '../utils/share';
-import { getDiscountedUnitPrice, getVariantBasePrice } from '../utils/pricing';
-
-const ProductDetails: React.FC = () => {
-  const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
-  const { addToCart } = useCart();
-  const { isWishlisted, toggleWishlist, recentlyViewedIds, recordProductView } = useWishlist();
-  const { user, isAdmin } = useAuth();
-  
-  const [product, setProduct] = useState<Product | null>(null);
-  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
-  const [allCatalog, setAllCatalog] = useState<Product[]>([]);
-  const [reviews, setReviews] = useState<ProductReview[]>([]);
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewComment, setReviewComment] = useState('');
-  const [submittingReview, setSubmittingReview] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [qty, setQty] = useState(1);
-  const [activeImage, setActiveImage] = useState(0);
-  const [copiedShare, setCopiedShare] = useState(false);
-  const [copiedCaption, setCopiedCaption] = useState(false);
-  const [shareMenuOpen, setShareMenuOpen] = useState(false);
-
-  // Variant States
-  const [selectedSize, setSelectedSize] = useState<string>('');
-  const [selectedColor, setSelectedColor] = useState<string>('');
-  const [selectedMaterial, setSelectedMaterial] = useState<string>('');
-
-  useEffect(() => {
-    if (!slug) return;
-    const redirectedSlug = LEGACY_PRODUCT_SLUG_ALIASES[slug];
-    if (redirectedSlug && redirectedSlug !== slug) {
-      navigate(`/product/${redirectedSlug}`, { replace: true });
-      return;
-    }
-    let cancelled = false;
-    setActiveImage(0);
-    setQty(1);
-
-    const cachedCatalog = storeService.getCachedProductsSync();
-    const cachedMatch = cachedCatalog.find(p => p.slug === slug);
-    if (cachedMatch) {
-      setProduct(cachedMatch);
-      setAllCatalog(cachedCatalog);
-      const relatedCached = cachedCatalog.filter(p => p.id !== cachedMatch.id && p.category === cachedMatch.category).slice(0, 3);
-      setRelatedProducts(relatedCached.length > 0 ? relatedCached : cachedCatalog.filter(p => p.id !== cachedMatch.id).slice(0, 3));
-      recordProductView(cachedMatch.id);
-      const cachedSizes = cachedMatch.sizes?.filter(s => !cachedMatch.outOfStockSizes?.includes(s)) || [];
-      setSelectedSize(cachedSizes[0] || cachedMatch.sizes?.[0] || '');
-      setSelectedColor(cachedMatch.colors?.[0] || '');
-      setSelectedMaterial(cachedMatch.materials?.[0] || '');
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
-
-    storeService.getProductBySlug(slug)
-      .then((data) => {
-        if (cancelled) return;
-        setProduct(data || null);
-        setLoading(false);
-        if (data) {
-            recordProductView(data.id);
-            const availableSizes = data.sizes?.filter(s => !data.outOfStockSizes?.includes(s)) || [];
-            if (availableSizes.length > 0) {
-              setSelectedSize(availableSizes[0]);
-            } else if (data.sizes && data.sizes.length > 0) {
-              setSelectedSize(data.sizes[0]);
-            } else {
-              setSelectedSize('');
-            }
-            setSelectedColor(data.colors && data.colors.length > 0 ? data.colors[0] : '');
-            setSelectedMaterial(data.materials && data.materials.length > 0 ? data.materials[0] : '');
-
-          Promise.all([
-            storeService.getProducts(),
-            storeService.getReviews(data.id),
-          ]).then(([all, prodReviews]) => {
-            if (cancelled) return;
-            setAllCatalog(all);
-            setReviews(prodReviews);
-            const related = all
-              .filter(p => p.id !== data.id && p.category === data.category)
-              .slice(0, 3);
-            setRelatedProducts(related.length > 0 ? related : all.filter(p => p.id !== data.id).slice(0, 3));
-          }).catch(() => {
-            // Keep cached related catalog and reviews
-          });
-        }
-      })
-      .catch(err => {
-        if (cancelled) return;
-        console.error("ProductDetails: failed to fetch product details:", err instanceof Error ? err.message : String(err));
-        setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [slug]);
-
-  // Dynamic Browser Title & Schema.org Product JSON-LD
-  useEffect(() => {
-    if (!product) return;
-    document.title = `${product.title} — ${APP_NAME}`;
-    const finalPrice = product.discount ? Math.round(product.price_retail * (1 - product.discount / 100)) : product.price_retail;
-    const avg = reviews.length > 0 ? Number((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)) : undefined;
-    const ld: Record<string, unknown> = {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: product.title,
-      image: product.images,
-      description: product.description,
-      category: product.category,
-      brand: { '@type': 'Brand', name: APP_NAME },
-      offers: {
-        '@type': 'Offer',
-        priceCurrency: 'LKR',
-        price: finalPrice,
-        availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-        url: window.location.href,
-      },
-    };
-    if (avg && reviews.length > 0) {
-      ld.aggregateRating = {
-        '@type': 'AggregateRating',
-        ratingValue: avg,
-        reviewCount: reviews.length,
-      };
-    }
-
-    let script = document.getElementById('product-jsonld') as HTMLScriptElement | null;
-    if (!script) {
-      script = document.createElement('script');
-      script.id = 'product-jsonld';
-      script.type = 'application/ld+json';
-      document.head.appendChild(script);
-    }
-    script.textContent = JSON.stringify(ld);
-    return () => {
-      script?.remove();
-    };
-  }, [product, reviews]);
-
-  const handleReviewSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!product || !user || !reviewComment.trim()) return;
-    setSubmittingReview(true);
-    try {
-      const added = await storeService.addReview({
-        productId: product.id,
-        userId: user.uid,
-        userName: user.name || user.email.split('@')[0],
-        rating: reviewRating,
-        comment: reviewComment,
-      });
-      setReviews((prev) => [added, ...prev]);
-      setReviewComment('');
-      setReviewRating(5);
-    } finally {
-      setSubmittingReview(false);
-    }
-  };
-
-  const handleReviewDelete = async (reviewId: string) => {
-    if (!product) return;
-    await storeService.deleteReview(reviewId, product.id);
-    setReviews((prev) => prev.filter((r) => r.id !== reviewId));
-  };
-
-  const handleShare = async () => {
-    if (!product) return;
-    setShareMenuOpen((prev) => !prev);
-  };
-
-  const handleCopyShareLink = async () => {
-    if (!product) return;
-    try {
-      await navigator.clipboard.writeText(buildProductShareUrl(product.slug));
-      setCopiedShare(true);
-      setTimeout(() => setCopiedShare(false), 2000);
-    } catch {
-      // Ignore clipboard failures
-    }
-  };
-
-  const handleCopyCaption = async () => {
-    if (!product) return;
-    try {
-      await navigator.clipboard.writeText(buildProductSocialCaption(product));
-      setCopiedCaption(true);
-      setTimeout(() => setCopiedCaption(false), 2000);
-    } catch {
-      // Ignore clipboard failures
-    }
-  };
-
-  const handleNativeShare = async () => {
-    if (!product || !navigator.share) return;
-    try {
-      await navigator.share({
-        title: product.title,
-        text: buildProductSocialCaption(product),
-        url: buildProductShareUrl(product.slug),
-      });
-      setShareMenuOpen(false);
-    } catch {
-      // User cancelled native share sheet
-    }
-  };
-
-  if (loading) return <div className="h-screen flex items-center justify-center"><div className="w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full animate-spin"></div></div>;
-  
-  if (!product) return (
-    <div className="h-screen flex flex-col items-center justify-center gap-4 text-gray-800 dark:text-gray-100">
-      <h2 className="text-2xl font-bold">Product not found</h2>
-      <button onClick={() => navigate('/shop')} className="text-purple-600 dark:text-purple-400 hover:underline">Back to Shop</button>
-    </div>
-  );
-
-  const activeBasePrice = getVariantBasePrice(product, selectedSize || undefined);
-  const discountPrice = getDiscountedUnitPrice(activeBasePrice, product.discount);
-
-  const hasStudioFrame = product.studioFrame && product.studioFrame !== 'none';
-  const averageRating = reviews.length > 0
-    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
-    : null;
-  const isVariantUnavailable = product.stock <= 0 || (selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false);
-
-  const savingsAmount = product.discount ? Math.max(0, Math.round(activeBasePrice - discountPrice)) : 0;
-
-  return (
-    <div className="pt-6 md:pt-8 pb-32 md:pb-20 px-4 sm:px-6 max-w-7xl mx-auto min-h-screen">
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-gray-500 dark:text-gray-400 mb-6">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/70 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 hover:text-gray-900 dark:hover:text-white transition-colors mr-1"
-        >
-          <ArrowLeft size={14} /> Back
-        </button>
-        <Link to="/" className="hover:text-gray-900 dark:hover:text-white transition-colors">Home</Link>
-        <ChevronRight size={13} className="opacity-50" />
-        <Link to="/shop" className="hover:text-gray-900 dark:hover:text-white transition-colors">Shop</Link>
-        <ChevronRight size={13} className="opacity-50" />
-        <Link
-          to={`/shop?category=${encodeURIComponent(product.category)}`}
-          className="hover:text-gray-900 dark:hover:text-white transition-colors"
-        >
-          {product.category}
-        </Link>
-        <ChevronRight size={13} className="opacity-50" />
-        <span className="text-gray-900 dark:text-white font-semibold truncate max-w-[200px] sm:max-w-xs">{product.title}</span>
-      </nav>
-
-      <div className="grid md:grid-cols-2 gap-12">
-        {/* Gallery */}
-        <div className="space-y-4">
-          <div className="aspect-square rounded-3xl overflow-hidden glass-card p-0 bg-white/50 dark:bg-white/5 relative">
-            {hasStudioFrame ? (
-              <StudioFrame 
-                src={optimizeCloudinaryUrl(product.images?.[activeImage] || product.images?.[0] || '', { width: 1200 })} 
-                alt={product.title} 
-                frame={product.studioFrame}
-                reflection={product.studioReflection ?? true}
-                shadow={product.studioShadow ?? true}
-                scale={product.studioScale ? product.studioScale * 1.1 : 100} // slight scale boost for detail page
-              />
-            ) : (
-              <img 
-                src={optimizeCloudinaryUrl(product.images?.[activeImage] || product.images?.[0] || '', { width: 1200 })} 
-                alt={product.title} 
-                className="w-full h-full object-cover rounded-2xl shadow-sm"
+ow-sm"
               />
             )}
           </div>
@@ -430,13 +138,13 @@ const ProductDetails: React.FC = () => {
                   {CURRENCY_SYMBOL} {activeBasePrice.toLocaleString()}
                 </span>
                 <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-                  Save {product.discount}% · {CURRENCY_SYMBOL} {savingsAmount.toLocaleString()}
+                  Save {product.discount}% � {CURRENCY_SYMBOL} {savingsAmount.toLocaleString()}
                 </span>
               </>
             ) : null}
           </div>
 
-          <p className="text-gray-600 dark:text-gray-300 leading-relaxed mb-8 text-lg">
+          <p className="text-gray-600 dark:text-gray-300 leading-relaxed mb-8 text-base sm:text-lg whitespace-pre-line break-words">
             {product.description}
           </p>
 
@@ -588,7 +296,7 @@ const ProductDetails: React.FC = () => {
             <div className="grid grid-cols-3 gap-2 pt-3 border-t border-gray-200/50 dark:border-white/10 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
               <div className="flex items-center gap-1.5 rounded-xl bg-white/50 dark:bg-white/5 px-2.5 py-2 border border-gray-200/60 dark:border-white/10">
                 <Truck size={14} className="text-cyan-500 shrink-0" />
-                <span className="truncate">1–4 Day Courier</span>
+                <span className="truncate">1-4 Day Courier</span>
               </div>
               <div className="flex items-center gap-1.5 rounded-xl bg-white/50 dark:bg-white/5 px-2.5 py-2 border border-gray-200/60 dark:border-white/10">
                 <ShieldCheck size={14} className="text-emerald-500 shrink-0" />
@@ -757,10 +465,10 @@ const ProductDetails: React.FC = () => {
           <div className="flex items-center justify-between mb-8">
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white">You May Also Like</h2>
             <button onClick={() => navigate('/shop')} className="text-sm font-semibold text-purple-600 dark:text-purple-400 hover:underline">
-              View All →
+              View All 
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-8">
             {relatedProducts.map(item => (
               <ProductCard key={item.id} product={item} />
             ))}
@@ -784,10 +492,10 @@ const ProductDetails: React.FC = () => {
                 <Clock size={20} className="text-cyan-500" /> Recently Viewed
               </h2>
               <button onClick={() => navigate('/shop')} className="text-sm font-semibold text-cyan-600 dark:text-cyan-400 hover:underline">
-                Browse Catalog →
+                Browse Catalog 
               </button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-8">
               {recentList.map((item) => (
                 <ProductCard key={item.id} product={item} />
               ))}
@@ -831,3 +539,4 @@ const ProductDetails: React.FC = () => {
 };
 
 export default ProductDetails;
+

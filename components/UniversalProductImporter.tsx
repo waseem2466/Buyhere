@@ -1,828 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  Crop,
-  Download,
-  Edit3,
-  ExternalLink,
-  FileText,
-  Globe,
-  History,
-  Image as ImageIcon,
-  Layers,
-  Link as LinkIcon,
-  Loader2,
-  Plus,
-  RefreshCw,
-  Save,
-  Send,
-  ShieldAlert,
-  Sparkles,
-  Tag,
-  Trash2,
-  Upload,
-  Wand2,
-  X,
-} from 'lucide-react';
-import { auth } from '../firebase';
-import { CURRENCY_SYMBOL, DEFAULT_LKR_PER_USD } from '../constants';
-import { storeService } from '../services/storeService';
-import {
-  CategoryItem,
-  ExtractedProductData,
-  ImportedImageCandidate,
-  ImportLog,
-  Product,
-  ProductSpec,
-} from '../types';
-import { fetchLiveLkrPerUsd } from '../utils/fx';
-import { optimizeCloudinaryUrl } from '../utils/cloudinary';
-import {
-  calculateImportedPricing,
-  computeDiscountPercentFromSalePrice,
-  convertSupplierCurrencyToLkr,
-  findDuplicateProduct,
-  mapToStoreCategory,
-  ProfitMode,
-} from '../utils/importer';
-import { estimatePayPalBreakdown } from '../utils/pricing';
-import { slugifyProductTitle } from '../utils/slug';
-import ImageCropModal from './ImageCropModal';
-
-interface UniversalProductImporterProps {
-  categories: CategoryItem[];
-  existingProducts: Product[];
-  onCatalogUpdated: () => Promise<void> | void;
-}
-
-interface GalleryItemState {
-  url: string;
-  selected: boolean;
-  suspiciousReason?: string;
-  hostedInStorage: boolean;
-  importing: boolean;
-}
-
-interface BulkQueueRow {
-  id: string;
-  url: string;
-  status: 'pending' | 'reading' | 'ready' | 'duplicate' | 'blocked' | 'failed' | 'published' | 'draft';
-  selectedForPublish: boolean;
-  extracted?: ExtractedProductData;
-  title: string;
-  sku: string;
-  category: string;
-  supplierPriceLkr: number;
-  sellingPriceLkr: number;
-  images: string[];
-  duplicateInfo?: string;
-  error?: string;
-}
-
-async function getAdminAuthHeaders(): Promise<Record<string, string>> {
-  try {
-    await auth.authStateReady();
-    const token = await auth.currentUser?.getIdToken();
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  } catch {
-    return {};
-  }
-}
-
-const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
-  categories,
-  existingProducts,
-  onCatalogUpdated,
-}) => {
-  const [subMode, setSubMode] = useState<'single' | 'bulk' | 'history'>('single');
-  const [liveLkrPerUsd, setLiveLkrPerUsd] = useState<number>(DEFAULT_LKR_PER_USD);
-
-  // Single URL Importer state
-  const [urlInput, setUrlInput] = useState('');
-  const [showHtmlPaste, setShowHtmlPaste] = useState(false);
-  const [pastedHtmlInput, setPastedHtmlInput] = useState('');
-  const [readingUrl, setReadingUrl] = useState(false);
-  const [readError, setReadError] = useState('');
-  const [extracted, setExtracted] = useState<ExtractedProductData | null>(null);
-  const [isEditingReview, setIsEditingReview] = useState(true);
-
-  // Editable review product state
-  const [reviewTitle, setReviewTitle] = useState('');
-  const [reviewSlug, setReviewSlug] = useState('');
-  const [reviewSku, setReviewSku] = useState('');
-  const [reviewBrand, setReviewBrand] = useState('');
-  const [reviewCategory, setReviewCategory] = useState('');
-  const [reviewDescription, setReviewDescription] = useState('');
-  const [reviewStock, setReviewStock] = useState<number>(10);
-  const [reviewSizes, setReviewSizes] = useState('');
-  const [reviewColors, setReviewColors] = useState('');
-  const [reviewMaterials, setReviewMaterials] = useState('');
-  const [reviewFeatured, setReviewFeatured] = useState(false);
-  const [reviewSpecs, setReviewSpecs] = useState<ProductSpec[]>([]);
-  const [galleryItems, setGalleryItems] = useState<GalleryItemState[]>([]);
-  const [customReplaceUrl, setCustomReplaceUrl] = useState('');
-  const [replaceTargetIdx, setReplaceTargetIdx] = useState<number | null>(null);
-  const replaceFileInputRef = useRef<HTMLInputElement | null>(null);
-  const titleInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Automatic Price Calculator state
-  const [supplierPriceLkr, setSupplierPriceLkr] = useState<number>(0);
-  const [profitMode, setProfitMode] = useState<ProfitMode>('fixed');
-  const [fixedProfit, setFixedProfit] = useState<number>(500);
-  const [percentMargin, setPercentMargin] = useState<number>(25);
-  const [manualSellingPrice, setManualSellingPrice] = useState<number>(0);
-  const [discountPercent, setDiscountPercent] = useState<number>(0);
-
-  // Action feedback & crop modal
-  const [croppingIndex, setCroppingIndex] = useState<number | null>(null);
-  const [importingAllImages, setImportingAllImages] = useState(false);
-  const [savingProduct, setSavingProduct] = useState(false);
-  const [actionBanner, setActionBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-  // Bulk URL Importer state
-  const [bulkUrlsText, setBulkUrlsText] = useState('');
-  const [bulkCategory, setBulkCategory] = useState<string>('');
-  const [bulkProfitMode, setBulkProfitMode] = useState<'fixed' | 'percent'>('fixed');
-  const [bulkProfitValue, setBulkProfitValue] = useState<number>(500);
-  const [bulkRows, setBulkRows] = useState<BulkQueueRow[]>([]);
-  const [bulkProcessing, setBulkProcessing] = useState(false);
-  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number }>({ done: 0, total: 0 });
-  const [bulkSaving, setBulkSaving] = useState(false);
-
-  // Import history logs
-  const [importLogs, setImportLogs] = useState<ImportLog[]>([]);
-  const [loadingLogs, setLoadingLogs] = useState(false);
-
-  const categoryNames = useMemo(() => categories.map((c) => c.name), [categories]);
-
-  useEffect(() => {
-    fetchLiveLkrPerUsd(DEFAULT_LKR_PER_USD)
-      .then((fx) => setLiveLkrPerUsd(fx.rate))
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    if (!bulkCategory && categoryNames.length > 0) {
-      setBulkCategory(categoryNames[0]);
-    }
-  }, [bulkCategory, categoryNames]);
-
-  const loadImportLogs = async () => {
-    setLoadingLogs(true);
-    try {
-      const list = await storeService.getImportLogs();
-      setImportLogs(list);
-    } finally {
-      setLoadingLogs(false);
-    }
-  };
-
-  useEffect(() => {
-    if (subMode === 'history') {
-      void loadImportLogs();
-    }
-  }, [subMode]);
-
-  const pricing = useMemo(
-    () =>
-      calculateImportedPricing({
-        supplierPrice: supplierPriceLkr,
-        profitMode,
-        fixedProfit,
-        percentMargin,
-        manualSellingPrice,
-        discountPercent,
-      }),
-    [supplierPriceLkr, profitMode, fixedProfit, percentMargin, manualSellingPrice, discountPercent]
-  );
-
-  const paypalEstimate = useMemo(
-    () => estimatePayPalBreakdown(pricing.customerPayPrice, liveLkrPerUsd),
-    [pricing.customerPayPrice, liveLkrPerUsd]
-  );
-
-  const duplicateMatch = useMemo(() => {
-    if (!extracted && !reviewTitle) return { isDuplicate: false };
-    return findDuplicateProduct(
-      {
-        sourceUrl: extracted?.sourceUrl || urlInput,
-        sku: reviewSku,
-        slug: reviewSlug || reviewTitle,
-        title: reviewTitle,
-      },
-      existingProducts
-    );
-  }, [extracted, urlInput, reviewSku, reviewSlug, reviewTitle, existingProducts]);
-
-  const populatePreviewFromExtracted = (data: ExtractedProductData) => {
-    setExtracted(data);
-    setReviewTitle(data.title || '');
-    setReviewSlug(slugifyProductTitle(data.title || data.sku || 'imported-product'));
-    setReviewSku(data.sku || '');
-    setReviewBrand(data.brand || '');
-    setReviewCategory(mapToStoreCategory(data.category, categoryNames, data.title));
-    setReviewDescription(data.description || data.title || '');
-    setReviewStock(data.stock !== null ? data.stock : 10);
-    setReviewSizes(data.sizes.join(', '));
-    setReviewColors(data.colors.join(', '));
-    setReviewMaterials('');
-    setReviewSpecs(data.specs || []);
-    setIsEditingReview(true);
-
-    const rawOriginalLkr = convertSupplierCurrencyToLkr(data.originalPrice, data.currency, liveLkrPerUsd);
-    const rawSaleLkr = convertSupplierCurrencyToLkr(data.discountPrice, data.currency, liveLkrPerUsd);
-    const baseCost = rawSaleLkr > 0 && rawSaleLkr < rawOriginalLkr ? rawSaleLkr : rawOriginalLkr;
-    setSupplierPriceLkr(baseCost);
-    setManualSellingPrice(baseCost + (profitMode === 'fixed' ? fixedProfit : Math.round((baseCost * percentMargin) / 100)));
-    setDiscountPercent(
-      rawOriginalLkr > 0 && rawSaleLkr > 0 && rawSaleLkr < rawOriginalLkr
-        ? computeDiscountPercentFromSalePrice(rawOriginalLkr, rawSaleLkr)
-        : 0
-    );
-
-    const candidates: ImportedImageCandidate[] = data.imageCandidates.length > 0
-      ? data.imageCandidates
-      : data.images.map((url): ImportedImageCandidate => ({ url }));
-
-    setGalleryItems(
-      candidates.slice(0, 12).map((c) => ({
-        url: c.url,
-        selected: !c.suspiciousReason,
-        suspiciousReason: c.suspiciousReason,
-        hostedInStorage: c.url.includes('res.cloudinary.com/'),
-        importing: false,
-      }))
-    );
-  };
-
-  const callReadProductApi = async (targetUrl: string, rawHtml?: string): Promise<ExtractedProductData> => {
-    const headers = await getAdminAuthHeaders();
-    const res = await fetch('/api/importer/read', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify(rawHtml ? { url: targetUrl, html: rawHtml } : { url: targetUrl }),
-    });
-    const payload = (await res.json().catch(() => ({}))) as {
-      product?: ExtractedProductData;
-      error?: string;
-      blocked?: boolean;
-    };
-    if (!res.ok || !payload.product) {
-      const err = new Error(payload.error || `Failed to read product (HTTP ${res.status}).`) as Error & {
-        blocked?: boolean;
-      };
-      err.blocked = Boolean(payload.blocked || res.status === 422);
-      throw err;
-    }
-    return payload.product;
-  };
-
-  const handleOpenManualReview = () => {
-    const cleanUrl = urlInput.trim();
-    let domain = 'manual-entry';
-    try {
-      if (cleanUrl) domain = new URL(cleanUrl).hostname;
-    } catch {
-      domain = 'manual-entry';
-    }
-    setReadError('');
-    setShowHtmlPaste(false);
-    populatePreviewFromExtracted({
-      sourceUrl: cleanUrl || 'https://manual-import.local/product',
-      domain,
-      title: '',
-      description: '',
-      images: [],
-      imageCandidates: [],
-      originalPrice: null,
-      discountPrice: null,
-      currency: 'LKR',
-      sku: '',
-      brand: '',
-      category: categoryNames[0] || 'Electronics',
-      specs: [],
-      colors: [],
-      sizes: [],
-      variations: [],
-      stock: 10,
-      stockText: '',
-      rating: null,
-      reviewCount: null,
-      extractionMethod: 'html-selectors',
-      methodsAttempted: [],
-      warnings: ['Manual entry mode opened — fill details, upload/paste clean images, and set your selling price below.'],
-    });
-  };
-
-  const handleParsePastedHtml = async () => {
-    const html = pastedHtmlInput.trim();
-    const targetUrl = urlInput.trim() || 'https://supplier.example.com/product';
-    if (!html) return;
-
-    setReadingUrl(true);
-    setReadError('');
-    setActionBanner(null);
-
-    try {
-      const data = await callReadProductApi(targetUrl, html);
-      populatePreviewFromExtracted(data);
-      setShowHtmlPaste(false);
-      setPastedHtmlInput('');
-      await storeService.addImportLog({
-        url: data.sourceUrl,
-        domain: data.domain,
-        status: 'extracted',
-        extractionMethod: data.extractionMethod,
-        productTitle: data.title,
-        sku: data.sku || undefined,
-        supplierPrice: convertSupplierCurrencyToLkr(data.originalPrice, data.currency, liveLkrPerUsd) || undefined,
-        message: `Parsed from pasted browser HTML (${data.extractionMethod}).`,
-      });
-    } catch (err) {
-      setReadError(err instanceof Error ? err.message : 'Unable to parse pasted HTML.');
-    } finally {
-      setReadingUrl(false);
-    }
-  };
-
-  const handleReadSingleProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = urlInput.trim();
-    if (!trimmed) return;
-
-    setReadingUrl(true);
-    setReadError('');
-    setActionBanner(null);
-
-    try {
-      const data = await callReadProductApi(trimmed);
-      populatePreviewFromExtracted(data);
-      const dup = findDuplicateProduct(
-        { sourceUrl: data.sourceUrl, sku: data.sku, title: data.title },
-        existingProducts
-      );
-      await storeService.addImportLog({
-        url: data.sourceUrl,
-        domain: data.domain,
-        status: dup.isDuplicate ? 'duplicate' : 'extracted',
-        extractionMethod: data.extractionMethod,
-        productTitle: data.title,
-        sku: data.sku || undefined,
-        supplierPrice: convertSupplierCurrencyToLkr(data.originalPrice, data.currency, liveLkrPerUsd) || undefined,
-        message: dup.isDuplicate
-          ? `Extracted (${data.extractionMethod}), duplicate detected by ${dup.matchType}.`
-          : `Extracted via ${data.extractionMethod} (${data.images.length} images).`,
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to read product URL.';
-      const isBlocked = Boolean((err as { blocked?: boolean })?.blocked);
-      setReadError(msg);
-      let domain = '';
-      try {
-        domain = new URL(trimmed).hostname;
-      } catch {
-        domain = trimmed.slice(0, 60);
-      }
-      await storeService.addImportLog({
-        url: trimmed,
-        domain,
-        status: isBlocked ? 'blocked' : 'failed',
-        message: msg,
-      });
-    } finally {
-      setReadingUrl(false);
-    }
-  };
-
-  const uploadSingleImageToCloudinary = async (
-    idx: number,
-    options: { removeBackground?: boolean } = {}
-  ): Promise<string | null> => {
-    const item = galleryItems[idx];
-    if (!item) return null;
-
-    setGalleryItems((prev) =>
-      prev.map((g, i) => (i === idx ? { ...g, importing: true } : g))
-    );
-
-    try {
-      const headers = await getAdminAuthHeaders();
-      const res = await fetch('/api/importer/upload-image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify({
-          imageUrl: item.url,
-          removeBackground: Boolean(options.removeBackground),
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-      if (!res.ok || !data.url) {
-        throw new Error(data.error || 'Could not save image to storage.');
-      }
-
-      setGalleryItems((prev) =>
-        prev.map((g, i) =>
-          i === idx
-            ? {
-                ...g,
-                url: data.url!,
-                hostedInStorage: true,
-                suspiciousReason: undefined,
-                selected: true,
-                importing: false,
-              }
-            : g
-        )
-      );
-      return data.url;
-    } catch (err) {
-      setActionBanner({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Image storage import failed.',
-      });
-      setGalleryItems((prev) =>
-        prev.map((g, i) => (i === idx ? { ...g, importing: false } : g))
-      );
-      return null;
-    }
-  };
-
-  const handleImportAllSelectedImages = async (): Promise<string[]> => {
-    setImportingAllImages(true);
-    setActionBanner(null);
-    const updatedUrls: string[] = [];
-
-    try {
-      for (let i = 0; i < galleryItems.length; i++) {
-        const g = galleryItems[i];
-        if (!g.selected) continue;
-        if (g.hostedInStorage || g.url.includes('res.cloudinary.com/')) {
-          updatedUrls.push(g.url);
-          continue;
-        }
-        const uploaded = await uploadSingleImageToCloudinary(i);
-        if (uploaded) {
-          updatedUrls.push(uploaded);
-        }
-      }
-      if (updatedUrls.length > 0) {
-        setActionBanner({
-          type: 'success',
-          text: `Imported ${updatedUrls.length} safe image${updatedUrls.length === 1 ? '' : 's'} into Cloudinary CDN storage.`,
-        });
-      }
-      return updatedUrls;
-    } finally {
-      setImportingAllImages(false);
-    }
-  };
-
-  const handleManualFileReplace = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const file = files[0];
-    if (!file.type.startsWith('image/')) {
-      setActionBanner({ type: 'error', text: 'Please select a valid PNG, JPG, or WEBP image.' });
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl) return;
-      try {
-        const headers = await getAdminAuthHeaders();
-        const res = await fetch('/api/importer/upload-image', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...headers },
-          body: JSON.stringify({ dataUrl }),
-        });
-        const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-        if (!res.ok || !data.url) {
-          throw new Error(data.error || 'Replacement upload failed.');
-        }
-
-        const idx = replaceTargetIdx ?? 0;
-        setGalleryItems((prev) => {
-          if (prev.length === 0 || replaceTargetIdx === null) {
-            return [{ url: data.url!, selected: true, hostedInStorage: true, importing: false }, ...prev];
-          }
-          return prev.map((g, i) =>
-            i === idx
-              ? { url: data.url!, selected: true, hostedInStorage: true, suspiciousReason: undefined, importing: false }
-              : g
-          );
-        });
-        setActionBanner({ type: 'success', text: 'Replacement image uploaded to Cloudinary CDN.' });
-      } catch (err) {
-        setActionBanner({
-          type: 'error',
-          text: err instanceof Error ? err.message : 'Unable to upload replacement image.',
-        });
-      } finally {
-        setReplaceTargetIdx(null);
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleSaveSingleProduct = async (publishStatus: 'draft' | 'published') => {
-    if (!reviewTitle.trim()) {
-      setActionBanner({ type: 'error', text: 'Product name is required.' });
-      return;
-    }
-    if (pricing.sellingPrice <= 0) {
-      setActionBanner({ type: 'error', text: 'My selling price must be greater than LKR 0.' });
-      return;
-    }
-
-    const selectedGallery = galleryItems.filter((g) => g.selected);
-    if (selectedGallery.length === 0) {
-      setActionBanner({
-        type: 'error',
-        text: 'Select or upload at least 1 clean product image (images flagged for watermarks are unchecked by default).',
-      });
-      return;
-    }
-
-    setSavingProduct(true);
-    setActionBanner(null);
-
-    try {
-      // Download external images into Cloudinary storage before saving/publishing
-      const finalImages: string[] = [];
-      for (let i = 0; i < galleryItems.length; i++) {
-        const g = galleryItems[i];
-        if (!g.selected) continue;
-        if (g.hostedInStorage || g.url.includes('res.cloudinary.com/')) {
-          finalImages.push(optimizeCloudinaryUrl(g.url));
-        } else {
-          const uploaded = await uploadSingleImageToCloudinary(i);
-          finalImages.push(uploaded ? optimizeCloudinaryUrl(uploaded) : g.url);
-        }
-      }
-
-      const sizesArr = reviewSizes.split(',').map((s) => s.trim()).filter(Boolean);
-      const colorsArr = reviewColors.split(',').map((c) => c.trim()).filter(Boolean);
-      const materialsArr = reviewMaterials.split(',').map((m) => m.trim()).filter(Boolean);
-
-      // Build sizePrices if extracted variations carry variant-level pricing
-      const sizePrices: Record<string, number> = {};
-      if (extracted?.variations && extracted.variations.length > 0 && sizesArr.length > 0) {
-        for (const sz of sizesArr) {
-          const matchedVar = extracted.variations.find(
-            (v) => v.size && v.size.toLowerCase() === sz.toLowerCase() && v.price && v.price > 0
-          );
-          if (matchedVar?.price) {
-            const varCostLkr = convertSupplierCurrencyToLkr(matchedVar.price, extracted.currency, liveLkrPerUsd);
-            const varCalc = calculateImportedPricing({
-              supplierPrice: varCostLkr,
-              profitMode,
-              fixedProfit,
-              percentMargin,
-              manualSellingPrice: pricing.sellingPrice,
-              discountPercent: 0,
-            });
-            if (varCalc.sellingPrice > 0) {
-              sizePrices[sz] = varCalc.sellingPrice;
-            }
-          }
-        }
-      }
-
-      const uniqueSlugBase = slugifyProductTitle(reviewSlug || reviewTitle) || `imported-${Date.now()}`;
-      const slugTaken = existingProducts.some((p) => p.slug === uniqueSlugBase);
-      const finalSlug = slugTaken ? `${uniqueSlugBase}-${Date.now().toString().slice(-4)}` : uniqueSlugBase;
-
-      const created = await storeService.addProduct({
-        title: reviewTitle.trim().slice(0, 200),
-        slug: finalSlug.slice(0, 100),
-        description: (reviewDescription.trim() || reviewTitle.trim()).slice(0, 5000),
-        price_retail: pricing.sellingPrice,
-        discount: pricing.discountPercent,
-        stock: Math.max(0, Math.round(Number(reviewStock) || 0)),
-        category: reviewCategory || categoryNames[0] || 'Electronics',
-        images: finalImages.slice(0, 10),
-        featured: reviewFeatured,
-        status: publishStatus,
-        ...(reviewSku.trim() ? { sku: reviewSku.trim().slice(0, 120) } : {}),
-        ...(reviewBrand.trim() ? { brand: reviewBrand.trim().slice(0, 120) } : {}),
-        ...(extracted?.sourceUrl || urlInput.trim()
-          ? { sourceUrl: (extracted?.sourceUrl || urlInput.trim()).slice(0, 1000) }
-          : {}),
-        ...(supplierPriceLkr > 0 ? { supplierPrice: supplierPriceLkr } : {}),
-        ...(reviewSpecs.length > 0 ? { specs: reviewSpecs.filter((s) => s.label.trim() && s.value.trim()) } : {}),
-        ...(extracted?.rating ? { rating: extracted.rating } : {}),
-        ...(extracted?.reviewCount ? { reviewCount: extracted.reviewCount } : {}),
-        ...(sizesArr.length > 0 ? { sizes: sizesArr } : {}),
-        ...(Object.keys(sizePrices).length > 0 ? { sizePrices } : {}),
-        ...(colorsArr.length > 0 ? { colors: colorsArr } : {}),
-        ...(materialsArr.length > 0 ? { materials: materialsArr } : {}),
-      });
-
-      await storeService.addImportLog({
-        url: extracted?.sourceUrl || urlInput.trim(),
-        domain: extracted?.domain || 'manual-import',
-        status: publishStatus,
-        extractionMethod: extracted?.extractionMethod,
-        productTitle: created.title,
-        productId: created.id,
-        sku: created.sku,
-        supplierPrice: supplierPriceLkr || undefined,
-        sellingPrice: pricing.sellingPrice,
-        message:
-          publishStatus === 'published'
-            ? 'Published to WR Smile & Supplies storefront.'
-            : 'Saved as draft in Admin catalog.',
-      });
-
-      await onCatalogUpdated();
-      setActionBanner({
-        type: 'success',
-        text:
-          publishStatus === 'published'
-            ? `"${created.title}" published live to WR Smile & Supplies!`
-            : `"${created.title}" saved as Draft in Products.`,
-      });
-    } catch (err) {
-      setActionBanner({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Could not save imported product.',
-      });
-    } finally {
-      setSavingProduct(false);
-    }
-  };
-
-  const handleCancelReview = () => {
-    setExtracted(null);
-    setReviewTitle('');
-    setReviewSlug('');
-    setReviewSku('');
-    setReviewBrand('');
-    setReviewDescription('');
-    setReviewSpecs([]);
-    setGalleryItems([]);
-    setReadError('');
-    setActionBanner(null);
-  };
-
-  // Bulk Queue Handlers
-  const handleProcessBulkQueue = async () => {
-    const rawUrls = Array.from(
-      new Set(
-        bulkUrlsText
-          .split(/\r?\n/)
-          .map((u) => u.trim())
-          .filter(Boolean)
-      )
-    ).slice(0, 25);
-
-    if (rawUrls.length === 0) return;
-
-    const initialRows: BulkQueueRow[] = rawUrls.map((url, idx) => ({
-      id: `bulk_${Date.now()}_${idx}`,
-      url,
-      status: 'pending',
-      selectedForPublish: false,
-      title: url,
-      sku: '',
-      category: bulkCategory || categoryNames[0] || 'Electronics',
-      supplierPriceLkr: 0,
-      sellingPriceLkr: 0,
-      images: [],
-    }));
-
-    setBulkRows(initialRows);
-    setBulkProcessing(true);
-    setBulkProgress({ done: 0, total: initialRows.length });
-
-    for (let i = 0; i < initialRows.length; i++) {
-      const target = initialRows[i];
-      setBulkRows((prev) =>
-        prev.map((r) => (r.id === target.id ? { ...r, status: 'reading' } : r))
-      );
-
-      try {
-        const data = await callReadProductApi(target.url);
-        const dup = findDuplicateProduct(
-          { sourceUrl: data.sourceUrl, sku: data.sku, title: data.title },
-          existingProducts
-        );
-        const baseLkr = convertSupplierCurrencyToLkr(
-          data.discountPrice && data.discountPrice < (data.originalPrice || 0)
-            ? data.discountPrice
-            : data.originalPrice,
-          data.currency,
-          liveLkrPerUsd
-        );
-        const calc = calculateImportedPricing({
-          supplierPrice: baseLkr,
-          profitMode: bulkProfitMode,
-          fixedProfit: bulkProfitMode === 'fixed' ? bulkProfitValue : 0,
-          percentMargin: bulkProfitMode === 'percent' ? bulkProfitValue : 0,
-          manualSellingPrice: baseLkr,
-          discountPercent: 0,
-        });
-
-        const safeImages = data.imageCandidates
-          .filter((c) => !c.suspiciousReason)
-          .map((c) => c.url);
-
-        setBulkRows((prev) =>
-          prev.map((r) =>
-            r.id === target.id
-              ? {
-                  ...r,
-                  status: dup.isDuplicate ? 'duplicate' : 'ready',
-                  selectedForPublish: !dup.isDuplicate && calc.sellingPrice > 0 && safeImages.length > 0,
-                  extracted: data,
-                  title: data.title || target.url,
-                  sku: data.sku || '',
-                  category: bulkCategory || mapToStoreCategory(data.category, categoryNames, data.title),
-                  supplierPriceLkr: baseLkr,
-                  sellingPriceLkr: calc.sellingPrice,
-                  images: safeImages,
-                  duplicateInfo: dup.isDuplicate
-                    ? `Matches "${dup.existingProduct?.title}" (${dup.matchType})`
-                    : undefined,
-                }
-              : r
-          )
-        );
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Failed to extract URL';
-        const isBlocked = Boolean((err as { blocked?: boolean })?.blocked);
-        setBulkRows((prev) =>
-          prev.map((r) =>
-            r.id === target.id
-              ? {
-                  ...r,
-                  status: isBlocked ? 'blocked' : 'failed',
-                  selectedForPublish: false,
-                  error: msg,
-                }
-              : r
-          )
-        );
-        await storeService.addImportLog({
-          url: target.url,
-          domain: target.url,
-          status: isBlocked ? 'blocked' : 'failed',
-          message: msg,
-        });
-      }
-
-      setBulkProgress({ done: i + 1, total: initialRows.length });
-    }
-
-    setBulkProcessing(false);
-  };
-
-  const handleBulkSaveSelected = async (publishStatus: 'draft' | 'published') => {
-    const selected = bulkRows.filter(
-      (r) =>
-        r.selectedForPublish &&
-        (r.status === 'ready' || r.status === 'duplicate') &&
-        r.title.trim() &&
-        r.sellingPriceLkr > 0
-    );
-    if (selected.length === 0) return;
-
-    setBulkSaving(true);
-    const headers = await getAdminAuthHeaders();
-
-    for (const row of selected) {
-      try {
-        const hostedImages: string[] = [];
-        for (const extImg of row.images.slice(0, 5)) {
-          if (extImg.includes('res.cloudinary.com/')) {
-            hostedImages.push(extImg);
-            continue;
-          }
-          const upRes = await fetch('/api/importer/upload-image', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...headers },
-            body: JSON.stringify({ imageUrl: extImg }),
-          });
-          const upData = (await upRes.json().catch(() => ({}))) as { url?: string };
-          hostedImages.push(upRes.ok && upData.url ? upData.url : extImg);
-        }
-
-        const slugBase = slugifyProductTitle(row.title) || `import-${Date.now()}`;
-        const slugTaken = existingProducts.some((p) => p.slug === slugBase);
-        const finalSlug = slugTaken ? `${slugBase}-${Date.now().toString().slice(-4)}` : slugBase;
-
-        const saved = await storeService.addProduct({
-          title: row.title.trim().slice(0, 200),
-          slug: finalSlug.slice(0, 100),
-          description: (row.extracted?.description || row.title).slice(0, 5000),
-          price_retail: Math.max(1, Math.round(row.sellingPriceLkr)),
-          discount: 0,
-          stock: row.extracted?.stock !== null && row.extracted?.stock !== undefined ? row.extracted.stock : 10,
-          category: row.category || categoryNames[0] || 'Electronics',
-          images: hostedImages.length > 0 ? hostedImages : ['https://res.cloudinary.com/wrsmile/image/upload/f_auto,q_auto,w_800/v1775821064/WR_s_1_1_vvwqdl.png'],
+Images : ['https://res.cloudinary.com/wrsmile/image/upload/f_auto,q_auto,w_800/v1775821064/WR_s_1_1_vvwqdl.png'],
           featured: false,
           status: publishStatus,
           ...(row.sku ? { sku: row.sku } : {}),
@@ -866,18 +42,18 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
   };
 
   return (
-    <div className="p-6 sm:p-8 space-y-6 animate-fade-in-up">
+    <div className="p-3 sm:p-8 space-y-6 animate-fade-in-up">
       {/* Header Banner */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-gray-200/70 dark:border-white/10">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/15 border border-violet-500/25 text-violet-700 dark:text-violet-300 text-[11px] font-bold uppercase tracking-wider mb-2">
-            <Globe size={13} /> WR Smile &amp; Supplies · Simplifying life, one smile at a time.
+            <Globe size={13} /> WR Smile &amp; Supplies � Simplifying life, one smile at a time.
           </div>
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
             Universal Product Importer
           </h2>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Import external supplier products from any public product URL via JSON-LD, Open Graph, Schema.org &amp; HTML extraction — no API required.
+            Import product details from a supplier link, review them, and set your own selling price. Some websites may block automatic import.
           </p>
         </div>
 
@@ -903,6 +79,18 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
           ))}
         </div>
       </div>
+
+      {subMode === 'single' && (
+        <div className="rounded-2xl border border-violet-200/70 dark:border-violet-400/20 bg-violet-50/70 dark:bg-violet-500/10 p-4 text-sm text-slate-700 dark:text-slate-200">
+          <p className="font-bold text-slate-900 dark:text-white">Import in three steps</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            <li>Paste the product link and read the product details.</li>
+            <li>Review the details and images, then choose Manual Price to enter your selling price.</li>
+            <li>Save a draft or publish the product to your store.</li>
+          </ol>
+          <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">If the website blocks the link, use the HTML paste or manual entry option. Check duplicate warnings before publishing.</p>
+        </div>
+      )}
 
       {/* Global Action Banner */}
       {actionBanner && (
@@ -953,7 +141,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                Extraction order: JSON-LD → Open Graph → Schema.org → HTML Selectors → JS Hydration. SSRF-protected &amp; blocks private/internal IPs.
+                Extraction order: JSON-LD  Open Graph  Schema.org  HTML Selectors  JS Hydration. SSRF-protected &amp; blocks private/internal IPs.
               </p>
               <div className="flex items-center gap-3">
                 <button
@@ -976,7 +164,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
             {showHtmlPaste && (
               <div className="pt-3 border-t border-gray-200/70 dark:border-white/10 space-y-2.5">
                 <p className="text-xs text-gray-600 dark:text-gray-300">
-                  If a store rate-limits cloud servers (HTTP 429), open the product page in your browser, press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+U</kbd> → <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+A</kbd> → <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+C</kbd>, paste the HTML here, and extract instantly:
+                  If a store rate-limits cloud servers (HTTP 429), open the product page in your browser, press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+U</kbd>  <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+A</kbd>  <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+C</kbd>, paste the HTML here, and extract instantly:
                 </p>
                 <textarea
                   rows={4}
@@ -1040,7 +228,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                   </span>
                   {extracted.rating && (
                     <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
-                      ★ {extracted.rating} {extracted.reviewCount ? `(${extracted.reviewCount})` : ''}
+                      ? {extracted.rating} {extracted.reviewCount ? `(${extracted.reviewCount})` : ''}
                     </span>
                   )}
                 </div>
@@ -1362,7 +550,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         <span className="text-gray-500">My Selling Price:</span>
                         <span className="font-extrabold text-gray-900 dark:text-white">
                           {CURRENCY_SYMBOL} {pricing.sellingPrice.toLocaleString()}
-                          {pricing.discountPercent > 0 ? ` (${pricing.discountPercent}% OFF → ${CURRENCY_SYMBOL} ${pricing.customerPayPrice.toLocaleString()})` : ''}
+                          {pricing.discountPercent > 0 ? ` (${pricing.discountPercent}% OFF  ${CURRENCY_SYMBOL} ${pricing.customerPayPrice.toLocaleString()})` : ''}
                         </span>
                       </div>
                       <div className="flex justify-between">
@@ -1947,7 +1135,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         <p className="text-[10px] text-gray-400 truncate">{log.url}</p>
                       </td>
                       <td className="p-3 font-mono uppercase text-[10px] text-gray-600 dark:text-gray-300">
-                        {log.extractionMethod || '—'}
+                        {log.extractionMethod || '-'}
                       </td>
                       <td className="p-3">
                         <span
@@ -1963,10 +1151,10 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         </span>
                       </td>
                       <td className="p-3 font-semibold text-gray-900 dark:text-white">
-                        {log.sellingPrice ? `${CURRENCY_SYMBOL} ${log.sellingPrice.toLocaleString()}` : '—'}
+                        {log.sellingPrice ? `${CURRENCY_SYMBOL} ${log.sellingPrice.toLocaleString()}` : '-'}
                       </td>
                       <td className="p-3 text-gray-600 dark:text-gray-300 max-w-sm">
-                        {log.message || '—'}
+                        {log.message || '-'}
                       </td>
                     </tr>
                   ))}
@@ -2008,3 +1196,4 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
 };
 
 export default UniversalProductImporter;
+

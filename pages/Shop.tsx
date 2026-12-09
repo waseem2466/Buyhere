@@ -301,7 +301,7 @@ const Shop: React.FC = () => {
           )}
 
           {loading ? (
-             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
                {[1,2,3,4,5,6].map(n => (
                  <div key={n} className="h-80 glass-card rounded-2xl animate-pulse"></div>
                ))}
@@ -312,7 +312,7 @@ const Shop: React.FC = () => {
               <p className="mt-2 text-sm">Try adjusting your search or filters.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
               {filteredProducts.map(product => (
                 <ProductCard key={product.id} product={product} />
               ))}
@@ -325,3 +325,4 @@ const Shop: React.FC = () => {
 };
 
 export default Shop;
+
