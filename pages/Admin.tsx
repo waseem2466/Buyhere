@@ -32,6 +32,7 @@ import {
 } from '../utils/pricing';
 import { fetchLiveLkrPerUsd } from '../utils/fx';
 import { buildProductSocialCaption } from '../utils/share';
+import { computeProductStockDeductions } from '../utils/cartStock';
 
 const CATEGORY_GRADIENT_PRESETS = [
   { label: 'Amber / Orange', value: 'from-amber-500/25 to-orange-500/25' },
@@ -194,23 +195,61 @@ const Admin: React.FC = () => {
   const loadData = async () => {
     setRefreshingData(true);
     try {
-      await Promise.all([
-        storeService.getProducts()
-          .then(setProducts)
-          .catch(err => console.error("Admin: failed to load products:", err instanceof Error ? err.message : String(err))),
-        storeService.getOrders()
-          .then(setOrders)
-          .catch(err => console.error("Admin: failed to load orders:", err instanceof Error ? err.message : String(err))),
-        storeService.getSettings()
-          .then(setSettingsForm)
-          .catch(err => console.error("Admin: failed to load settings:", err instanceof Error ? err.message : String(err))),
-        storeService.getCoupons()
-          .then(setCoupons)
-          .catch(err => console.error("Admin: failed to load coupons:", err instanceof Error ? err.message : String(err))),
-        storeService.getCategories()
-          .then(setCategories)
-          .catch(err => console.error("Admin: failed to load categories:", err instanceof Error ? err.message : String(err))),
+      const [loadedProducts, loadedOrders, loadedSettings, loadedCoupons, loadedCategories] = await Promise.all([
+        storeService.getProducts().catch(err => {
+          console.error("Admin: failed to load products:", err instanceof Error ? err.message : String(err));
+          return [] as Product[];
+        }),
+        storeService.getOrders().catch(err => {
+          console.error("Admin: failed to load orders:", err instanceof Error ? err.message : String(err));
+          return [] as Order[];
+        }),
+        storeService.getSettings().catch(err => {
+          console.error("Admin: failed to load settings:", err instanceof Error ? err.message : String(err));
+          return null;
+        }),
+        storeService.getCoupons().catch(err => {
+          console.error("Admin: failed to load coupons:", err instanceof Error ? err.message : String(err));
+          return [] as Coupon[];
+        }),
+        storeService.getCategories().catch(err => {
+          console.error("Admin: failed to load categories:", err instanceof Error ? err.message : String(err));
+          return [] as CategoryItem[];
+        }),
       ]);
+
+      // Auto-reconcile stock for paid/confirmed orders not yet deducted (e.g. instant PayPal orders)
+      let reconciledProducts = loadedProducts;
+      let reconciledOrders = loadedOrders;
+      const pendingDeductionOrders = loadedOrders.filter(
+        (o) =>
+          !o.stockDeducted &&
+          (o.paymentStatus === 'paid' || o.status === 'confirmed' || o.status === 'shipped' || o.status === 'delivered')
+      );
+
+      if (pendingDeductionOrders.length > 0 && loadedProducts.length > 0) {
+        let workingProducts = [...loadedProducts];
+        for (const order of pendingDeductionOrders) {
+          const updates = computeProductStockDeductions(order.items, workingProducts);
+          if (updates.length > 0) {
+            await Promise.all(updates.map((p) => storeService.updateProduct(p)));
+            const updateMap = new Map(updates.map((u) => [u.id, u]));
+            workingProducts = workingProducts.map((p) => updateMap.get(p.id) || p);
+          }
+          await storeService.updateOrderStatus(order.id, order.status, { stockDeducted: true }, order);
+        }
+        reconciledProducts = workingProducts;
+        const deductedIds = new Set(pendingDeductionOrders.map((o) => o.id));
+        reconciledOrders = loadedOrders.map((o) =>
+          deductedIds.has(o.id) ? { ...o, stockDeducted: true } : o
+        );
+      }
+
+      setProducts(reconciledProducts);
+      setOrders(reconciledOrders);
+      if (loadedSettings) setSettingsForm(loadedSettings);
+      setCoupons(loadedCoupons);
+      setCategories(loadedCategories);
     } finally {
       setRefreshingData(false);
     }
@@ -541,22 +580,15 @@ const Admin: React.FC = () => {
       (newStatus === 'confirmed' || newStatus === 'shipped' || newStatus === 'delivered');
 
     if (shouldDeductStock && targetOrder) {
-      await Promise.all(
-        targetOrder.items.map(async (item) => {
-          const matchedProduct = products.find((p) => p.id === item.id || p.slug === item.slug);
-          if (!matchedProduct) return;
-          const nextStock = Math.max(0, matchedProduct.stock - item.qty);
-          if (nextStock !== matchedProduct.stock) {
-            await storeService.updateProduct({ ...matchedProduct, stock: nextStock });
-          }
-        })
-      );
+      const updates = computeProductStockDeductions(targetOrder.items, products);
+      await Promise.all(updates.map((p) => storeService.updateProduct(p)));
     }
 
     await storeService.updateOrderStatus(
       orderId,
       newStatus,
-      shouldDeductStock ? { stockDeducted: true } : undefined
+      shouldDeductStock ? { stockDeducted: true } : undefined,
+      targetOrder
     );
     loadData();
   };
@@ -1108,6 +1140,11 @@ const Admin: React.FC = () => {
                               }`}>
                                 {order.paymentMethod === 'paypal' ? `PayPal ${order.paymentStatus === 'paid' ? 'PAID' : 'PENDING'}` : 'COD'}
                               </span>
+                              {order.stockDeducted && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-violet-500/15 text-violet-600 dark:text-violet-300">
+                                  Stock Deducted
+                                </span>
+                              )}
                            </div>
                            <p className="text-sm text-gray-600 dark:text-gray-400">{order.customerName}</p>
                          </div>

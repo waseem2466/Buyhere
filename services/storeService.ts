@@ -16,6 +16,7 @@ import { auth, db } from '../firebase';
 import { Product, Order, StoreSettings, Coupon, CategoryItem, ProductReview } from '../types';
 import { MOCK_PRODUCTS, WHATSAPP_NUMBER, DEFAULT_CATEGORIES } from '../constants';
 import { getCandidateProductSlugs, getCanonicalProductSlug } from '../utils/slug';
+import { buildOrderTrackingRecord, computeTrackingPhoneHash } from '../utils/orderTracking';
 
 enum OperationType {
   CREATE = 'create',
@@ -268,6 +269,24 @@ class StoreService {
     }
   }
 
+  async syncOrderTrackingRecord(order: Order): Promise<void> {
+    if (!order.id || !order.customerPhone) return;
+    try {
+      const phoneHash = await computeTrackingPhoneHash(order.id, order.customerPhone);
+      if (!phoneHash) return;
+      const trackingPayload = buildOrderTrackingRecord(order, phoneHash);
+      await runWithTimeout(
+        setDoc(doc(db, 'orderTracking', order.id), trackingPayload),
+        2000
+      );
+    } catch (error) {
+      console.warn(
+        `Firestore: syncOrderTrackingRecord skipped for ${order.id}:`,
+        error instanceof Error ? error.message : String(error)
+      );
+    }
+  }
+
   async createOrder(order: Omit<Order, 'id' | 'createdAt'>): Promise<Order> {
     const cleanOrder: Omit<Order, 'id' | 'createdAt'> = {
       items: order.items,
@@ -301,10 +320,12 @@ class StoreService {
           createdAt: new Date().toISOString()
         };
         const docRef = await addDoc(collection(db, 'orders'), newOrderData);
-        return { id: docRef.id, ...newOrderData } as Order;
+        const createdOrder = { id: docRef.id, ...newOrderData } as Order;
+        await this.syncOrderTrackingRecord(createdOrder);
+        return createdOrder;
       })();
 
-      const created = await runWithTimeout(addPromise, 1500);
+      const created = await runWithTimeout(addPromise, 2500);
       this.saveLocalOrders([created]);
       return created;
     } catch (error) {
@@ -359,7 +380,8 @@ class StoreService {
   async updateOrderStatus(
     orderId: string,
     status: Order['status'],
-    extraFields?: Partial<Pick<Order, 'stockDeducted'>>
+    extraFields?: Partial<Pick<Order, 'stockDeducted'>>,
+    orderSnapshot?: Order
   ): Promise<void> {
     const patch = { status, ...(extraFields || {}) };
     const allLocal = this.getLocalOrders();
@@ -370,8 +392,18 @@ class StoreService {
       const updatePromise = (async () => {
         const orderRef = doc(db, 'orders', orderId);
         await updateDoc(orderRef, patch);
+        if (orderSnapshot) {
+          await this.syncOrderTrackingRecord({ ...orderSnapshot, ...patch });
+        } else {
+          await updateDoc(doc(db, 'orderTracking', orderId), {
+            status,
+            updatedAt: new Date().toISOString(),
+          }).catch(() => {
+            // Tracking doc may not exist for legacy orders updated without snapshot
+          });
+        }
       })();
-      await runWithTimeout(updatePromise, 1500);
+      await runWithTimeout(updatePromise, 2500);
     } catch (error) {
       console.warn(`Firestore: updateOrderStatus failed or timed out for order ${orderId}. Changes persistent in local cache.`, error instanceof Error ? error.message : String(error));
     }

@@ -271,33 +271,43 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
 
             <div className="pt-6 mt-6 border-t border-slate-200/80 dark:border-white/10 space-y-3">
               {!isOutOfStock && (
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-gray-400">
+                    <span>Available stock</span>
+                    <span className={`font-bold ${product.stock <= 5 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                      {product.stock} left in stock
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => setQty((q) => Math.max(1, q - 1))}
+                        disabled={qty <= 1}
+                        className="p-1 hover:text-violet-600 dark:hover:text-cyan-400 disabled:opacity-40"
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <span className="w-6 text-center text-sm font-bold">{qty}</span>
+                      <button
+                        type="button"
+                        onClick={() => setQty((q) => Math.min(Math.max(1, product.stock), q + 1))}
+                        disabled={product.stock <= 0 || qty >= product.stock}
+                        className="p-1 hover:text-violet-600 dark:hover:text-cyan-400 disabled:opacity-40"
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </div>
+
                     <button
                       type="button"
-                      onClick={() => setQty((q) => Math.max(1, q - 1))}
-                      className="p-1 hover:text-violet-600 dark:hover:text-cyan-400"
+                      disabled={Boolean(isSizeOut)}
+                      onClick={handleAdd}
+                      className="flex-1 py-3 px-4 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-sm hover:opacity-90 transition-all inline-flex items-center justify-center gap-2 disabled:opacity-50"
                     >
-                      <Minus size={14} />
-                    </button>
-                    <span className="w-6 text-center text-sm font-bold">{qty}</span>
-                    <button
-                      type="button"
-                      onClick={() => setQty((q) => q + 1)}
-                      className="p-1 hover:text-violet-600 dark:hover:text-cyan-400"
-                    >
-                      <Plus size={14} />
+                      <ShoppingBag size={16} /> Add to Bag
                     </button>
                   </div>
-
-                  <button
-                    type="button"
-                    disabled={Boolean(isSizeOut)}
-                    onClick={handleAdd}
-                    className="flex-1 py-3 px-4 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-sm hover:opacity-90 transition-all inline-flex items-center justify-center gap-2 disabled:opacity-50"
-                  >
-                    <ShoppingBag size={16} /> Add to Bag
-                  </button>
                 </div>
               )}
 

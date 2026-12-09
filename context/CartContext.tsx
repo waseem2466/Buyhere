@@ -1,6 +1,11 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { CartItem, Product } from '../types';
 import { calculateCartTotal, getVariantBasePrice } from '../utils/pricing';
+import {
+  clampCartItemsToLiveStock,
+  getCartLineKey,
+  getMaxAllowedQtyForLine,
+} from '../utils/cartStock';
 
 interface CartContextType {
   cart: CartItem[];
@@ -13,11 +18,14 @@ interface CartContextType {
   ) => void;
   removeFromCart: (productId: string, selectedSize?: string, selectedColor?: string, selectedMaterial?: string) => void;
   updateQty: (productId: string, qty: number, selectedSize?: string, selectedColor?: string, selectedMaterial?: string) => void;
+  syncCartStock: (liveProducts: Product[]) => boolean;
   clearCart: () => void;
   cartTotal: number;
   cartCount: number;
   isCartOpen: boolean;
   toggleCart: (isOpen?: boolean) => void;
+  stockNotice: string | null;
+  clearStockNotice: () => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -29,6 +37,7 @@ interface CartProviderProps {
 export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [stockNotice, setStockNotice] = useState<string | null>(null);
 
   // Load cart from local storage on mount
   useEffect(() => {
@@ -47,6 +56,14 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
     localStorage.setItem('wr_cart', JSON.stringify(cart));
   }, [cart]);
 
+  useEffect(() => {
+    if (!stockNotice) return;
+    const timer = setTimeout(() => setStockNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [stockNotice]);
+
+  const clearStockNotice = useCallback(() => setStockNotice(null), []);
+
   const addToCart = (
     product: Product, 
     qty: number, 
@@ -54,27 +71,72 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
     selectedColor?: string, 
     selectedMaterial?: string
   ) => {
+    const safeAddQty = Math.max(1, Math.floor(qty || 1));
     const variantPrice = getVariantBasePrice(product, selectedSize);
+    const targetKey = getCartLineKey({
+      id: product.id,
+      selectedSize,
+      selectedColor,
+      selectedMaterial,
+    });
+
+    let noticeToShow: string | null = null;
     setCart(prev => {
-      const existingIndex = prev.findIndex(item => 
-        item.id === product.id && 
-        item.selectedSize === selectedSize && 
-        item.selectedColor === selectedColor && 
-        item.selectedMaterial === selectedMaterial
+      const maxAllowed = getMaxAllowedQtyForLine(
+        prev,
+        product,
+        selectedSize,
+        selectedColor,
+        selectedMaterial
       );
+      if (maxAllowed <= 0) {
+        noticeToShow =
+          product.stock <= 0 || (selectedSize && product.outOfStockSizes?.includes(selectedSize))
+            ? `${product.title} is currently out of stock.`
+            : `All ${product.stock} available unit${product.stock === 1 ? '' : 's'} of ${product.title} are already in your bag.`;
+        return prev;
+      }
+
+      const existingIndex = prev.findIndex(item => getCartLineKey(item) === targetKey);
       if (existingIndex > -1) {
+        const currentQty = prev[existingIndex].qty;
+        const clampedQty = Math.min(maxAllowed, currentQty + safeAddQty);
+        if (clampedQty === currentQty) {
+          noticeToShow = `Maximum stock reached (${maxAllowed}) for ${product.title}.`;
+          return prev;
+        }
+        if (clampedQty < currentQty + safeAddQty) {
+          noticeToShow = `Adjusted ${product.title} to maximum available stock (${maxAllowed}).`;
+        }
         return prev.map((item, idx) => 
-          idx === existingIndex ? { ...item, price_retail: variantPrice, qty: item.qty + qty } : item
+          idx === existingIndex
+            ? {
+                ...item,
+                stock: product.stock,
+                outOfStockSizes: product.outOfStockSizes,
+                price_retail: variantPrice,
+                qty: clampedQty,
+              }
+            : item
         );
+      }
+
+      const initialQty = Math.min(maxAllowed, safeAddQty);
+      if (initialQty < safeAddQty) {
+        noticeToShow = `Only ${maxAllowed} unit${maxAllowed === 1 ? '' : 's'} of ${product.title} available — added ${initialQty}.`;
       }
       return [...prev, { 
         ...product,
         price_retail: variantPrice,
-        qty, 
+        qty: initialQty, 
         selectedSize, 
         selectedColor, 
         selectedMaterial 
       }];
+    });
+
+    queueMicrotask(() => {
+      if (noticeToShow) setStockNotice(noticeToShow);
     });
     setIsCartOpen(true);
   };
@@ -85,12 +147,8 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
     selectedColor?: string, 
     selectedMaterial?: string
   ) => {
-    setCart(prev => prev.filter(item => !(
-      item.id === productId && 
-      item.selectedSize === selectedSize && 
-      item.selectedColor === selectedColor && 
-      item.selectedMaterial === selectedMaterial
-    )));
+    const targetKey = getCartLineKey({ id: productId, selectedSize, selectedColor, selectedMaterial });
+    setCart(prev => prev.filter(item => getCartLineKey(item) !== targetKey));
   };
 
   const updateQty = (
@@ -104,15 +162,46 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
       removeFromCart(productId, selectedSize, selectedColor, selectedMaterial);
       return;
     }
-    setCart(prev => prev.map(item => 
-      (item.id === productId && 
-       item.selectedSize === selectedSize && 
-       item.selectedColor === selectedColor && 
-       item.selectedMaterial === selectedMaterial) ? { ...item, qty } : item
-    ));
+    const targetKey = getCartLineKey({ id: productId, selectedSize, selectedColor, selectedMaterial });
+    let noticeToShow: string | null = null;
+    setCart(prev => prev.map(item => {
+      if (getCartLineKey(item) !== targetKey) return item;
+      const maxAllowed = getMaxAllowedQtyForLine(
+        prev,
+        item,
+        selectedSize,
+        selectedColor,
+        selectedMaterial
+      );
+      if (maxAllowed <= 0) {
+        noticeToShow = `${item.title} is out of stock.`;
+        return item;
+      }
+      const nextQty = Math.min(maxAllowed, Math.floor(qty));
+      if (qty > maxAllowed) {
+        noticeToShow = `Only ${maxAllowed} unit${maxAllowed === 1 ? '' : 's'} left in stock for ${item.title}.`;
+      }
+      return { ...item, qty: nextQty };
+    }));
+    queueMicrotask(() => {
+      if (noticeToShow) setStockNotice(noticeToShow);
+    });
   };
 
-  const clearCart = () => setCart([]);
+  const syncCartStock = useCallback((liveProducts: Product[]): boolean => {
+    let didAdjust = false;
+    setCart(prev => {
+      const { items, adjusted } = clampCartItemsToLiveStock(prev, liveProducts);
+      didAdjust = adjusted;
+      return items;
+    });
+    return didAdjust;
+  }, []);
+
+  const clearCart = () => {
+    setCart([]);
+    setStockNotice(null);
+  };
 
   const toggleCart = (isOpen?: boolean) => {
     setIsCartOpen(prev => isOpen ?? !prev);
@@ -124,8 +213,8 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 
   return (
     <CartContext.Provider value={{ 
-      cart, addToCart, removeFromCart, updateQty, clearCart, 
-      cartTotal, cartCount, isCartOpen, toggleCart 
+      cart, addToCart, removeFromCart, updateQty, syncCartStock, clearCart, 
+      cartTotal, cartCount, isCartOpen, toggleCart, stockNotice, clearStockNotice
     }}>
       {children}
     </CartContext.Provider>

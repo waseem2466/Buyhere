@@ -10,6 +10,7 @@ import { StoreSettings, Coupon } from '../types';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import LuxuryPaymentCardPanel from '../components/LuxuryPaymentCardPanel';
 import { fetchLiveLkrPerUsd } from '../utils/fx';
+import { getCartLineKey, StockValidationIssue, validateCartStock } from '../utils/cartStock';
 import {
   calculateCouponDiscount,
   calculateFinalTotalLkr,
@@ -18,11 +19,14 @@ import {
 } from '../utils/pricing';
 
 const Checkout: React.FC = () => {
-  const { cart, cartTotal, clearCart } = useCart();
+  const { cart, cartTotal, clearCart, syncCartStock } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState<StoreSettings | null>(null);
+  const [liveProducts, setLiveProducts] = useState<import('../types').Product[]>([]);
+  const [stockIssues, setStockIssues] = useState<StockValidationIssue[]>([]);
+  const [stockError, setStockError] = useState('');
   const [paymentMode, setPaymentMode] = useState<'cod' | 'lanka_qr' | 'paypal'>('cod');
   const [paypalError, setPaypalError] = useState('');
   const [liveLkrPerUsd, setLiveLkrPerUsd] = useState<number>(DEFAULT_LKR_PER_USD);
@@ -59,6 +63,16 @@ const Checkout: React.FC = () => {
     storeService.getSettings()
       .then(setSettings)
       .catch(err => console.error("Checkout: failed to fetch settings:", err instanceof Error ? err.message : String(err)));
+
+    storeService.getProducts()
+      .then((products) => {
+        setLiveProducts(products);
+        const check = validateCartStock(latestStateRef.current.cart, products);
+        setStockIssues(check.issues);
+      })
+      .catch(() => {
+        // Non-blocking fallback
+      });
 
     fetchLiveLkrPerUsd(DEFAULT_LKR_PER_USD)
       .then((fx) => {
@@ -383,9 +397,44 @@ const Checkout: React.FC = () => {
     }
   };
 
+  const verifyLiveStockBeforeCheckout = async (): Promise<boolean> => {
+    setStockError('');
+    try {
+      const freshProducts = await storeService.getProducts();
+      setLiveProducts(freshProducts);
+      const check = validateCartStock(latestStateRef.current.cart, freshProducts);
+      setStockIssues(check.issues);
+      if (!check.valid) {
+        const summary = check.issues
+          .map((i) =>
+            i.availableStock <= 0
+              ? `${i.title} (out of stock)`
+              : `${i.title} (only ${i.availableStock} available)`
+          )
+          .join(', ');
+        setStockError(`Stock changed for: ${summary}. Please adjust your bag before placing the order.`);
+        return false;
+      }
+      return true;
+    } catch {
+      const fallbackCheck = validateCartStock(latestStateRef.current.cart, liveProducts);
+      setStockIssues(fallbackCheck.issues);
+      if (!fallbackCheck.valid) {
+        setStockError('One or more items in your bag exceed available stock. Please adjust quantities.');
+        return false;
+      }
+      return true;
+    }
+  };
+
   const handleWhatsAppCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    const stockOk = await verifyLiveStockBeforeCheckout();
+    if (!stockOk) {
+      setLoading(false);
+      return;
+    }
     await finalizeOrder({ paymentMethod: 'cod', paymentStatus: 'unpaid' });
   };
 
@@ -404,7 +453,7 @@ const Checkout: React.FC = () => {
           <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-6">Order Summary</h2>
           <div className="space-y-4 max-h-96 overflow-y-auto pr-2 custom-scrollbar">
             {cart.map(item => {
-              const uniqueKey = `${item.id}-${item.selectedSize || ''}-${item.selectedColor || ''}-${item.selectedMaterial || ''}`;
+              const uniqueKey = getCartLineKey(item);
               const unitPrice = getDiscountedUnitPrice(item.price_retail, item.discount);
               return (
                 <div key={uniqueKey} className="flex gap-4 py-4 border-b border-gray-200/30 dark:border-gray-700/30 last:border-0">
@@ -510,6 +559,31 @@ const Checkout: React.FC = () => {
           <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-6 flex items-center gap-2">
             <MapPin className="text-purple-600 dark:text-purple-400" /> Delivery Details
           </h2>
+
+          {(stockError || stockIssues.length > 0) && (
+            <div className="mb-6 p-4 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-800 dark:text-amber-200 space-y-2.5">
+              <div className="flex items-start gap-2 font-semibold">
+                <AlertCircle size={16} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <span>
+                  {stockError ||
+                    `Stock updated for ${stockIssues.map((i) => `${i.title} (${i.availableStock} left)`).join(', ')}.`}
+                </span>
+              </div>
+              {liveProducts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    syncCartStock(liveProducts);
+                    setStockIssues([]);
+                    setStockError('');
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-600 text-white font-bold text-xs hover:bg-amber-700 transition-colors"
+                >
+                  Adjust Bag to Available Stock
+                </button>
+              )}
+            </div>
+          )}
           
           <form onSubmit={handleWhatsAppCheckout} className="space-y-6">
             <div>
@@ -713,6 +787,12 @@ const Checkout: React.FC = () => {
                       processing={loading}
                       onCreatePayPalOrder={async () => {
                         setPaypalError('');
+                        const stockOk = await verifyLiveStockBeforeCheckout();
+                        if (!stockOk) {
+                          const msg = 'Some items in your bag are out of stock or exceed remaining stock. Please adjust your bag first.';
+                          setPaypalError(msg);
+                          throw new Error(msg);
+                        }
                         const snap = latestStateRef.current;
                         const res = await fetch('/api/paypal/create-order', {
                           method: 'POST',

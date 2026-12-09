@@ -1,20 +1,43 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Package, Search, Truck, CheckCircle2, Clock, MessageCircle } from 'lucide-react';
+import { Package, Search, Truck, CheckCircle2, Clock, MessageCircle, Phone, ShieldCheck, Loader2, AlertCircle } from 'lucide-react';
 import { Order } from '../types';
 import { CURRENCY_SYMBOL, WHATSAPP_NUMBER, APP_NAME } from '../constants';
 import { useAuth } from '../context/AuthContext';
 import { storeService } from '../services/storeService';
+import { sanitizeOrderId } from '../utils/orderTracking';
 
 const statusSteps: Order['status'][] = ['pending', 'confirmed', 'shipped', 'delivered'];
+
+interface TrackedOrderView {
+  id: string;
+  status: Order['status'];
+  total: number;
+  paymentMethod?: 'cod' | 'paypal';
+  paymentStatus?: 'unpaid' | 'paid';
+  createdAt: string;
+  updatedAt?: string;
+  items: Array<{
+    title: string;
+    qty: number;
+    price_retail: number;
+    selectedSize?: string;
+    selectedColor?: string;
+    selectedMaterial?: string;
+  }>;
+  source: 'live' | 'local';
+}
 
 const TrackOrder: React.FC = () => {
   const location = useLocation();
   const { user } = useAuth();
   const [orderQuery, setOrderQuery] = useState('');
+  const [phoneQuery, setPhoneQuery] = useState('');
   const [allKnownOrders, setAllKnownOrders] = useState<Order[]>([]);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
-  const [matchedOrder, setMatchedOrder] = useState<Order | null>(null);
+  const [matchedOrder, setMatchedOrder] = useState<TrackedOrderView | null>(null);
+  const [loadingLive, setLoadingLive] = useState(false);
+  const [trackError, setTrackError] = useState('');
   const [searched, setSearched] = useState(false);
 
   const readLocalOrders = (): Order[] => {
@@ -26,18 +49,105 @@ const TrackOrder: React.FC = () => {
     }
   };
 
-  const lookupOrder = (rawQuery: string, sourceOrders?: Order[]) => {
-    const q = rawQuery.trim().toLowerCase();
-    if (!q) return;
-    setSearched(true);
-    const pool = sourceOrders || (allKnownOrders.length > 0 ? allKnownOrders : readLocalOrders());
-    const found = pool.find(
-      (o) =>
-        o.id.toLowerCase() === q ||
-        o.customerPhone.replace(/\s+/g, '').toLowerCase().includes(q.replace(/\s+/g, ''))
-    );
-    setMatchedOrder(found || null);
-  };
+  const toViewModel = (order: Order, source: 'live' | 'local'): TrackedOrderView => ({
+    id: order.id,
+    status: order.status,
+    total: order.total,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    createdAt: order.createdAt,
+    items: order.items.map((item) => ({
+      title: item.title,
+      qty: item.qty,
+      price_retail: item.price_retail,
+      selectedSize: item.selectedSize,
+      selectedColor: item.selectedColor,
+      selectedMaterial: item.selectedMaterial,
+    })),
+    source,
+  });
+
+  const fetchLiveTracking = useCallback(async (orderId: string, phone: string, silent = false) => {
+    const cleanId = sanitizeOrderId(orderId);
+    const digits = phone.replace(/\D/g, '');
+    if (!cleanId || digits.length < 7) return null;
+
+    if (!silent) {
+      setLoadingLive(true);
+      setTrackError('');
+    }
+    try {
+      const res = await fetch('/api/track-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: cleanId, phone }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        order?: Omit<TrackedOrderView, 'source'>;
+        error?: string;
+      };
+      if (!res.ok || !data.order) {
+        if (!silent && data.error) {
+          setTrackError(data.error);
+        }
+        return null;
+      }
+      const liveView: TrackedOrderView = { ...data.order, source: 'live' };
+      setMatchedOrder(liveView);
+      setTrackError('');
+      return liveView;
+    } catch {
+      if (!silent) {
+        setTrackError('Could not connect to live tracking server right now.');
+      }
+      return null;
+    } finally {
+      if (!silent) {
+        setLoadingLive(false);
+      }
+    }
+  }, []);
+
+  const lookupOrder = useCallback(
+    async (rawOrderQuery: string, rawPhoneQuery: string, sourceOrders?: Order[]) => {
+      const cleanId = sanitizeOrderId(rawOrderQuery);
+      const q = cleanId.toLowerCase();
+      const phoneClean = rawPhoneQuery.trim();
+      if (!q && !phoneClean) return;
+
+      setSearched(true);
+      setTrackError('');
+
+      const pool = sourceOrders || (allKnownOrders.length > 0 ? allKnownOrders : readLocalOrders());
+      const phoneDigits = phoneClean.replace(/\D/g, '');
+      const foundLocal = pool.find((o) => {
+        if (q && o.id.toLowerCase() === q) return true;
+        if (!q && phoneDigits.length >= 6) {
+          return o.customerPhone.replace(/\D/g, '').endsWith(phoneDigits.slice(-9));
+        }
+        return false;
+      });
+
+      if (foundLocal) {
+        setMatchedOrder(toViewModel(foundLocal, 'local'));
+        const verifyPhone = phoneDigits.length >= 7 ? phoneClean : foundLocal.customerPhone;
+        if (verifyPhone) {
+          await fetchLiveTracking(foundLocal.id, verifyPhone, true);
+        }
+        return;
+      }
+
+      setMatchedOrder(null);
+      if (cleanId && phoneDigits.length >= 7) {
+        await fetchLiveTracking(cleanId, phoneClean, false);
+      } else if (cleanId && phoneDigits.length < 7) {
+        setTrackError('Enter the phone number used at checkout to verify and load live tracking from any device.');
+      } else if (!cleanId && phoneDigits.length >= 7) {
+        setTrackError('Enter your Order Reference ID alongside your phone number to look up remote orders.');
+      }
+    },
+    [allKnownOrders, fetchLiveTracking]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -48,7 +158,7 @@ const TrackOrder: React.FC = () => {
     const idParam = new URLSearchParams(location.search).get('id');
     if (idParam) {
       setOrderQuery(idParam);
-      lookupOrder(idParam, localList);
+      void lookupOrder(idParam, '', localList);
     }
 
     if (user?.email) {
@@ -65,7 +175,7 @@ const TrackOrder: React.FC = () => {
           setAllKnownOrders(merged);
           setRecentOrders(merged.slice(0, 5));
           if (idParam) {
-            lookupOrder(idParam, merged);
+            void lookupOrder(idParam, '', merged);
           }
         })
         .catch(() => {
@@ -76,15 +186,15 @@ const TrackOrder: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [location.search, user?.email]);
+  }, [location.search, user?.email, lookupOrder]);
 
   const handleTrack = (e: React.FormEvent) => {
     e.preventDefault();
-    lookupOrder(orderQuery);
+    void lookupOrder(orderQuery, phoneQuery);
   };
 
   const whatsappStatusUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    `Hello ${APP_NAME}, please check the status of my order${orderQuery.trim() ? `: #${orderQuery.trim()}` : '.'}`
+    `Hello ${APP_NAME}, please check the status of my order${orderQuery.trim() ? `: #${sanitizeOrderId(orderQuery)}` : '.'}`
   )}`;
 
   const currentStepIndex = matchedOrder ? statusSteps.indexOf(matchedOrder.status) : -1;
@@ -97,26 +207,38 @@ const TrackOrder: React.FC = () => {
         </div>
         <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">Track Your Order</h1>
         <p className="text-gray-600 dark:text-gray-300 max-w-xl mx-auto">
-          Enter your Order Reference ID or phone number used at checkout, or message our WhatsApp team directly for live courier updates.
+          Enter your Order ID and checkout phone number to check live delivery status from any phone or computer.
         </p>
       </div>
 
-      <form onSubmit={handleTrack} className="glass-panel p-4 sm:p-6 rounded-3xl flex flex-col sm:flex-row gap-3 mb-8">
+      <form onSubmit={handleTrack} className="glass-panel p-4 sm:p-6 rounded-3xl flex flex-col md:flex-row gap-3 mb-8">
         <div className="relative flex-1">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
           <input
             type="text"
             value={orderQuery}
             onChange={(e) => setOrderQuery(e.target.value)}
-            placeholder="Order ID (e.g. order_ABC123) or Phone Number"
-            className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/60 dark:bg-white/10 text-gray-900 dark:text-white border border-gray-200 dark:border-white/10 focus:ring-2 focus:ring-purple-500 outline-none text-sm"
+            placeholder="Order Reference ID (e.g. X7kP9m...)"
+            className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/60 dark:bg-white/10 text-gray-900 dark:text-white border border-gray-200 dark:border-white/10 focus:ring-2 focus:ring-purple-500 outline-none text-sm font-mono"
+          />
+        </div>
+        <div className="relative md:w-56">
+          <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+          <input
+            type="tel"
+            value={phoneQuery}
+            onChange={(e) => setPhoneQuery(e.target.value)}
+            placeholder="Phone (077 123 4567)"
+            className="w-full pl-10 pr-4 py-3.5 rounded-2xl bg-white/60 dark:bg-white/10 text-gray-900 dark:text-white border border-gray-200 dark:border-white/10 focus:ring-2 focus:ring-purple-500 outline-none text-sm"
           />
         </div>
         <button
           type="submit"
-          className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 text-white font-bold text-sm hover:opacity-95 transition-opacity"
+          disabled={loadingLive}
+          className="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 text-white font-bold text-sm hover:opacity-95 transition-opacity inline-flex items-center justify-center gap-2 disabled:opacity-70"
         >
-          Check Status
+          {loadingLive ? <Loader2 size={16} className="animate-spin" /> : null}
+          {loadingLive ? 'Checking...' : 'Check Status'}
         </button>
       </form>
 
@@ -124,10 +246,25 @@ const TrackOrder: React.FC = () => {
         <div className="glass-panel p-8 rounded-3xl space-y-6 mb-8 animate-fade-in-up">
           <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-gray-200/50 dark:border-white/10">
             <div>
-              <p className="text-xs uppercase font-bold text-gray-400 tracking-wider">Order Reference</p>
+              <div className="flex flex-wrap items-center gap-2 mb-1">
+                <p className="text-xs uppercase font-bold text-gray-400 tracking-wider">Order Reference</p>
+                {matchedOrder.source === 'live' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                    <ShieldCheck size={11} /> Live Verified
+                  </span>
+                )}
+                {matchedOrder.paymentMethod === 'paypal' && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-600 dark:text-violet-300 text-[10px] font-bold uppercase">
+                    PayPal {matchedOrder.paymentStatus === 'paid' ? 'Paid' : 'Pending'}
+                  </span>
+                )}
+              </div>
               <h2 className="text-xl font-bold font-mono text-gray-900 dark:text-white">#{matchedOrder.id}</h2>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 Placed on {new Date(matchedOrder.createdAt).toLocaleString()}
+                {matchedOrder.updatedAt && matchedOrder.updatedAt !== matchedOrder.createdAt
+                  ? ` · Updated ${new Date(matchedOrder.updatedAt).toLocaleString()}`
+                  : ''}
               </p>
             </div>
             <div className="text-right">
@@ -162,9 +299,18 @@ const TrackOrder: React.FC = () => {
           <div className="space-y-3 pt-2">
             {matchedOrder.items.map((item, i) => (
               <div key={i} className="flex items-center justify-between text-sm py-2 border-b border-gray-200/30 dark:border-white/5 last:border-0">
-                <span className="text-gray-800 dark:text-gray-200 font-medium">
-                  {item.title} <span className="text-gray-400">x{item.qty}</span>
-                </span>
+                <div>
+                  <span className="text-gray-800 dark:text-gray-200 font-medium">
+                    {item.title} <span className="text-gray-400">x{item.qty}</span>
+                  </span>
+                  {(item.selectedSize || item.selectedColor || item.selectedMaterial) && (
+                    <div className="flex flex-wrap gap-1.5 mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+                      {item.selectedSize && <span>Size: {item.selectedSize}</span>}
+                      {item.selectedColor && <span>Color: {item.selectedColor}</span>}
+                      {item.selectedMaterial && <span>Mat: {item.selectedMaterial}</span>}
+                    </div>
+                  )}
+                </div>
                 <span className="font-semibold text-gray-900 dark:text-white">
                   {CURRENCY_SYMBOL} {(item.price_retail * item.qty).toLocaleString()}
                 </span>
@@ -174,12 +320,16 @@ const TrackOrder: React.FC = () => {
         </div>
       ) : searched ? (
         <div className="glass-panel p-8 rounded-3xl text-center space-y-4 mb-8">
-          <Package size={36} className="mx-auto text-gray-400" />
+          {trackError ? (
+            <AlertCircle size={36} className="mx-auto text-amber-500" />
+          ) : (
+            <Package size={36} className="mx-auto text-gray-400" />
+          )}
           <p className="text-gray-700 dark:text-gray-200 font-semibold">
-            No local order record found on this device for "{orderQuery}".
+            {trackError || `No order record found for "${orderQuery}".`}
           </p>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            If you ordered from another browser or want live courier tracking, ask our WhatsApp support team directly.
+            Double-check both your Order ID and checkout phone number, or ask our WhatsApp support team for instant courier updates.
           </p>
           <a
             href={whatsappStatusUrl}
@@ -204,8 +354,10 @@ const TrackOrder: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setOrderQuery(o.id);
-                  setMatchedOrder(o);
+                  setPhoneQuery(o.customerPhone);
+                  setMatchedOrder(toViewModel(o, 'local'));
                   setSearched(true);
+                  void fetchLiveTracking(o.id, o.customerPhone, true);
                 }}
                 className="w-full flex items-center justify-between p-4 rounded-2xl bg-white/50 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border border-gray-200/70 dark:border-white/10 transition-colors text-left"
               >

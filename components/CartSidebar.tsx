@@ -1,12 +1,13 @@
 import React from 'react';
-import { X, Plus, Minus, Trash2, Truck, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
+import { X, Plus, Minus, Trash2, Truck, ShieldCheck, ArrowRight, Sparkles, AlertTriangle } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { Link } from 'react-router-dom';
 import { CURRENCY_SYMBOL } from '../constants';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
+import { getCartLineKey, getMaxAllowedQtyForLine } from '../utils/cartStock';
 
 const CartSidebar: React.FC = () => {
-  const { cart, isCartOpen, toggleCart, updateQty, removeFromCart, cartTotal, cartCount } = useCart();
+  const { cart, isCartOpen, toggleCart, updateQty, removeFromCart, cartTotal, cartCount, stockNotice, clearStockNotice } = useCart();
 
   if (!isCartOpen) return null;
 
@@ -48,6 +49,23 @@ const CartSidebar: React.FC = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          {stockNotice && (
+            <div className="flex items-start justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs font-semibold text-amber-700 dark:text-amber-300">
+              <span className="inline-flex items-start gap-2">
+                <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                <span>{stockNotice}</span>
+              </span>
+              <button
+                type="button"
+                onClick={clearStockNotice}
+                aria-label="Dismiss notice"
+                className="p-0.5 opacity-70 hover:opacity-100"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
+
           {cart.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-gray-500 dark:text-gray-400 gap-4">
               <ShoppingBagIcon className="w-16 h-16 opacity-30" />
@@ -61,7 +79,16 @@ const CartSidebar: React.FC = () => {
             </div>
           ) : (
             cart.map((item) => {
-              const uniqueKey = `${item.id}-${item.selectedSize || ''}-${item.selectedColor || ''}-${item.selectedMaterial || ''}`;
+              const uniqueKey = getCartLineKey(item);
+              const maxAllowed = getMaxAllowedQtyForLine(
+                cart,
+                item,
+                item.selectedSize,
+                item.selectedColor,
+                item.selectedMaterial
+              );
+              const atStockCap = maxAllowed <= 0 || item.qty >= maxAllowed;
+              const exceedsStock = item.qty > maxAllowed || maxAllowed <= 0;
               return (
                 <div key={uniqueKey} className="flex gap-4 p-4 glass-card rounded-xl">
                   <img 
@@ -95,6 +122,22 @@ const CartSidebar: React.FC = () => {
                         )}
                       </div>
                     )}
+
+                    {(exceedsStock || (item.stock > 0 && item.stock <= 5) || atStockCap) && (
+                      <p className={`text-[10px] font-bold mt-1 ${
+                        exceedsStock
+                          ? 'text-red-500'
+                          : 'text-amber-600 dark:text-amber-400'
+                      }`}>
+                        {maxAllowed <= 0
+                          ? 'Currently out of stock'
+                          : exceedsStock
+                            ? `Only ${maxAllowed} available — please reduce qty`
+                            : atStockCap
+                              ? `Max available stock (${maxAllowed})`
+                              : `Only ${item.stock} left in stock`}
+                      </p>
+                    )}
                     
                     <div className="flex items-center justify-between mt-2.5">
                       <div className="flex items-center gap-3 bg-white/40 dark:bg-white/10 rounded-lg px-2 py-1">
@@ -107,7 +150,9 @@ const CartSidebar: React.FC = () => {
                         <span className="text-sm font-medium w-4 text-center text-gray-800 dark:text-gray-200">{item.qty}</span>
                         <button 
                           onClick={() => updateQty(item.id, item.qty + 1, item.selectedSize, item.selectedColor, item.selectedMaterial)}
-                          className="p-1 hover:text-purple-600 dark:hover:text-purple-400 dark:text-gray-200"
+                          disabled={atStockCap}
+                          title={atStockCap ? `Maximum available stock (${maxAllowed}) reached` : 'Increase quantity'}
+                          className="p-1 hover:text-purple-600 dark:hover:text-purple-400 dark:text-gray-200 disabled:opacity-35 disabled:cursor-not-allowed"
                         >
                           <Plus size={12} />
                         </button>
