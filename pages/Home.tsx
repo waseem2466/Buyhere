@@ -126,6 +126,18 @@ const Home: React.FC = () => {
     return counts;
   }, [allProducts]);
 
+  // Keep Home Categories grid balanced (max 8 active departments, no orphan 1-card rows or empty clutter)
+  const featuredHomeCategories = useMemo(() => {
+    const populated = categories.filter((c) => (categoryCounts[c.name] || 0) > 0);
+    const ordered = populated.length >= 8 ? populated : categories;
+    return ordered.slice(0, 8);
+  }, [categories, categoryCounts]);
+
+  const homeFilterTabs = useMemo(() => {
+    const populated = categories.filter((c) => (categoryCounts[c.name] || 0) > 0);
+    return [{ name: 'All', icon: 'sparkles' }, ...(populated.length > 0 ? populated : categories)];
+  }, [categories, categoryCounts]);
+
   const recentlyViewedProducts = useMemo(() => {
     if (recentlyViewedIds.length === 0 || allProducts.length === 0) return [];
     const byId = new Map(allProducts.map((p) => [p.id, p]));
@@ -430,15 +442,15 @@ const Home: React.FC = () => {
         </section>
 
         {/* LUXURY TRUST & PERKS TICKER STRIP */}
-        <section className="border-y border-slate-200/80 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl overflow-hidden py-3.5">
-          <div className="animate-marquee flex items-center gap-10">
+        <section className="border-y border-slate-200/70 dark:border-white/[0.08] bg-white/50 dark:bg-white/[0.02] backdrop-blur-xl overflow-hidden py-3.5 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+          <div className="animate-marquee flex items-center gap-12">
             {[...TRUST_TICKER_ITEMS, ...TRUST_TICKER_ITEMS].map(({ Icon, label }, idx) => (
               <div
                 key={idx}
-                className="inline-flex items-center gap-2.5 text-xs font-bold tracking-wider uppercase text-slate-600 dark:text-gray-300 shrink-0"
+                className="inline-flex items-center gap-2.5 text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-600 dark:text-slate-300/85 shrink-0"
               >
-                <span className="w-6 h-6 rounded-lg bg-violet-500/10 dark:bg-cyan-500/15 text-violet-600 dark:text-cyan-400 flex items-center justify-center">
-                  <Icon size={13} />
+                <span className="w-6 h-6 rounded-full bg-slate-900/5 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-violet-600 dark:text-cyan-300 flex items-center justify-center">
+                  <Icon size={12} />
                 </span>
                 <span>{label}</span>
               </div>
@@ -448,43 +460,44 @@ const Home: React.FC = () => {
 
 
         {/* TOP CATEGORIES SECTION */}
-        <section id="categories" className="max-w-7xl mx-auto px-6 py-20 scroll-mt-24">
-          <div className="flex flex-col md:flex-row items-center justify-between mb-12 gap-4">
+        <section id="categories" className="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20 scroll-mt-24">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
             <div>
-              <div className="text-sm font-bold tracking-widest text-violet-600 dark:text-violet-400 uppercase mb-2 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-violet-600 dark:bg-violet-400" /> Catalog Highlights
+              <div className="text-xs font-bold tracking-[0.16em] text-violet-600 dark:text-cyan-300 uppercase mb-2 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-violet-600 dark:bg-cyan-300" /> Curated Departments
               </div>
-              <h2 className="text-4xl font-extrabold text-slate-900 dark:text-white">Top Categories</h2>
-              <p className="text-slate-600 dark:text-gray-400 mt-2 text-sm">
-                Explore our handpicked luxury collection tailored for premium tastes
+              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">Shop by Category</h2>
+              <p className="text-slate-600 dark:text-gray-400 mt-1.5 text-sm">
+                Explore our signature collections across hardware, tech, fashion, and home essentials.
               </p>
             </div>
 
             <Link 
               to="/shop" 
-              className="px-6 py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 transition-colors text-sm font-semibold text-slate-700 dark:text-gray-200"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-slate-200 dark:border-white/15 bg-white/75 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/10 transition-colors text-xs sm:text-sm font-semibold text-slate-800 dark:text-gray-200 w-fit shrink-0"
             >
-              View Shop
+              <span>All {categories.length} Departments</span>
+              <ArrowRight size={14} />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {categories.map((category) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            {featuredHomeCategories.map((category) => {
               const count = categoryCounts[category.name] || 0;
               return (
                 <div
                   key={category.id}
                   onClick={() => handleCategoryClick(category.name)}
-                  className="group relative p-6 rounded-3xl bg-white/80 dark:bg-neutral-900/60 border border-slate-200 dark:border-white/10 hover:border-violet-400 dark:hover:border-cyan-400/40 backdrop-blur-xl hover:-translate-y-2 hover:bg-white dark:hover:bg-neutral-900 transition-all duration-300 cursor-pointer overflow-hidden shadow-sm hover:shadow-2xl"
+                  className="group relative p-6 rounded-3xl bg-white/80 dark:bg-white/[0.035] border border-slate-200/90 dark:border-white/10 hover:border-violet-400/70 dark:hover:border-white/25 backdrop-blur-xl hover:-translate-y-1.5 hover:bg-white dark:hover:bg-white/[0.06] transition-all duration-300 cursor-pointer overflow-hidden shadow-sm hover:shadow-2xl"
                 >
-                  {/* Subtle Gradient Glow in Corner */}
-                  <div className={`absolute -top-4 -right-4 w-28 h-28 bg-gradient-to-br ${category.gradient || 'from-violet-500/25 to-cyan-500/25'} blur-xl rounded-full opacity-60 group-hover:opacity-100 transition-opacity`} />
+                  {/* Subtle Ambient Corner Sheen */}
+                  <div className={`absolute -top-8 -right-8 w-32 h-32 bg-gradient-to-br ${category.gradient || 'from-violet-500/20 to-cyan-500/20'} blur-2xl rounded-full opacity-50 group-hover:opacity-95 transition-opacity`} />
                   
-                  <div className="relative flex items-start justify-between mb-5">
-                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
-                      <CategoryIcon icon={category.icon} name={category.name} size={24} className="text-white" />
+                  <div className="relative flex items-center justify-between mb-6">
+                    <div className="w-12 h-12 rounded-2xl bg-slate-900/5 dark:bg-white/[0.07] border border-slate-200/80 dark:border-white/15 flex items-center justify-center text-slate-900 dark:text-white group-hover:bg-slate-950 group-hover:text-white dark:group-hover:bg-white dark:group-hover:text-slate-950 transition-colors duration-300">
+                      <CategoryIcon icon={category.icon} name={category.name} size={21} />
                     </div>
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-gray-300 border border-slate-200/70 dark:border-white/10">
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-slate-100/90 dark:bg-white/[0.06] text-slate-600 dark:text-gray-300 border border-slate-200/60 dark:border-white/10">
                       {count} {count === 1 ? 'item' : 'items'}
                     </span>
                   </div>
@@ -495,9 +508,9 @@ const Home: React.FC = () => {
                   <p className="relative text-slate-600 dark:text-gray-400 text-xs mt-1.5 leading-relaxed line-clamp-2">
                     {category.description || 'Premium quality selection'}
                   </p>
-                  <div className="relative mt-4 flex items-center gap-1 text-xs font-bold text-violet-600 dark:text-cyan-400 opacity-75 group-hover:opacity-100 group-hover:translate-x-1 transition-all">
-                    <span>Explore</span>
-                    <ArrowRight size={13} />
+                  <div className="relative mt-5 pt-3.5 border-t border-slate-200/60 dark:border-white/[0.07] flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-gray-300 group-hover:text-violet-600 dark:group-hover:text-cyan-300 transition-colors">
+                    <span>Explore Collection</span>
+                    <ArrowRight size={13} className="group-hover:translate-x-1 transition-transform" />
                   </div>
                 </div>
               );
@@ -507,52 +520,51 @@ const Home: React.FC = () => {
 
 
         {/* TRENDING PRODUCTS (INTERACTIVE TAB FILTERS) */}
-        <section className="max-w-7xl mx-auto px-6 py-20">
-          <div className="flex flex-col md:flex-row items-center justify-between mb-12 gap-4">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-18">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
             <div>
-              <div className="text-sm font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase mb-2 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-600 dark:bg-cyan-400" /> Hot Right Now
+              <div className="text-xs font-bold tracking-[0.16em] text-cyan-600 dark:text-cyan-300 uppercase mb-2 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-cyan-600 dark:bg-cyan-300" /> Curated Selection
               </div>
-              <h2 className="text-4xl font-extrabold text-slate-900 dark:text-white">Trending Products</h2>
-              <p className="text-slate-600 dark:text-gray-400 mt-2 text-sm font-medium">
-                Most popular products at WR Smile &amp; Supplies updated live. Tap any collection tab below to explore.
+              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">Trending Now</h2>
+              <p className="text-slate-600 dark:text-gray-400 mt-1.5 text-sm">
+                Handpicked customer favorites updated live from our Sri Lanka catalog.
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
-              <Link
-                to="/shop"
-                className="px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 text-white font-bold hover:scale-105 active:scale-95 transition-transform text-sm"
-              >
-                Flash Sale Live
-              </Link>
-            </div>
+            <Link
+              to="/shop"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-bold hover:scale-[1.02] active:scale-[0.98] transition-all text-xs sm:text-sm w-fit shrink-0 shadow-lg"
+            >
+              <span>Shop All Products</span>
+              <ArrowRight size={14} />
+            </Link>
           </div>
 
           {/* INTERACTIVE CATEGORY TAPS */}
-          <div className="mb-12 overflow-x-auto pb-2 no-scrollbar">
-            <div className="flex gap-2 min-w-max p-2 bg-white/75 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-[2rem] backdrop-blur-3xl shadow-xl dark:shadow-2xl">
-              {[{ name: 'All', icon: 'sparkles' }, ...categories].map((tab) => {
+          <div className="mb-10 overflow-x-auto pb-2 no-scrollbar">
+            <div className="inline-flex gap-1.5 min-w-max p-1.5 bg-white/80 dark:bg-white/[0.04] border border-slate-200/90 dark:border-white/10 rounded-full backdrop-blur-2xl shadow-lg">
+              {homeFilterTabs.map((tab) => {
                 const isActive = selectedHomeCategory === tab.name;
                 return (
                   <button
                     key={tab.name}
                     onClick={() => setSelectedHomeCategory(tab.name)}
-                    className={`relative px-5 py-3 rounded-2xl text-xs md:text-sm font-extrabold tracking-wider uppercase flex items-center gap-2 transition-colors duration-200 outline-none cursor-pointer ${
+                    className={`relative px-4 py-2 rounded-full text-xs font-semibold tracking-wide flex items-center gap-1.5 transition-colors duration-200 outline-none cursor-pointer ${
                       isActive
-                        ? 'text-white'
-                        : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-white/5'
+                        ? 'text-white dark:text-slate-950'
+                        : 'text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-white/[0.06]'
                     }`}
                   >
                     {isActive && (
                       <motion.span
                         layoutId="home-cat-pill"
-                        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                        className="absolute inset-0 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 shadow-lg shadow-violet-500/25"
+                        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                        className="absolute inset-0 rounded-full bg-slate-950 dark:bg-white shadow-md"
                       />
                     )}
-                    <span className="relative z-10 inline-flex items-center gap-2">
-                      <CategoryIcon icon={tab.icon} name={tab.name} size={15} />
+                    <span className="relative z-10 inline-flex items-center gap-1.5">
+                      <CategoryIcon icon={tab.icon} name={tab.name} size={13} />
                       <span>{tab.name}</span>
                     </span>
                   </button>
@@ -625,26 +637,26 @@ const Home: React.FC = () => {
 
 
         {/* ISLANDWIDE DELIVERY & LANKA QR PAYMENT ASSURANCE */}
-        <section className="max-w-7xl mx-auto px-6 pb-24">
-          <div className="relative overflow-hidden rounded-[40px] border border-slate-200 dark:border-white/10 bg-gradient-to-r from-violet-100/80 via-indigo-50/70 to-white dark:from-violet-950/30 dark:via-indigo-950/20 dark:to-neutral-900 backdrop-blur-3xl p-8 md:p-12 lg:p-16">
-            <div className="absolute top-0 right-0 w-[30%] h-[30%] bg-violet-600/10 blur-[90px] rounded-full" />
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-20">
+          <div className="relative overflow-hidden luxury-ring rounded-[36px] border border-slate-200/90 dark:border-white/10 bg-gradient-to-br from-white/90 via-violet-50/50 to-slate-100/80 dark:from-white/[0.04] dark:via-slate-900/75 dark:to-slate-950/90 backdrop-blur-3xl p-7 sm:p-10 lg:p-14 shadow-2xl">
+            <div className="absolute top-0 right-0 w-[35%] h-[35%] bg-violet-600/12 blur-[100px] rounded-full pointer-events-none" />
             
-            <div className="relative grid lg:grid-cols-2 gap-12 items-center">
+            <div className="relative grid lg:grid-cols-2 gap-10 lg:gap-12 items-center">
               <div className="space-y-6">
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-cyan-300">
-                  <Truck size={14} /> Island-Wide Fast Delivery
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 text-[11px] font-bold uppercase tracking-[0.14em] text-violet-700 dark:text-cyan-300">
+                  <Truck size={13} /> Island-Wide Delivery Assurance
                 </div>
 
-                <h2 className="text-4xl lg:text-5xl font-black leading-tight text-slate-900 dark:text-white">
-                  Upgrade Your Sri Lankan Shopping Experience
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.08] text-slate-900 dark:text-white">
+                  Built for Effortless Sri Lankan Delivery
                 </h2>
 
-                <p className="text-slate-600 dark:text-gray-300 text-base leading-relaxed max-w-xl">
-                  WR Smile &amp; Supplies ensures premium buyer protection. Shop secure orders using PayPal, Lanka QR local deposits, or standard Cash on Delivery (COD) service directly via WhatsApp.
+                <p className="text-slate-600 dark:text-gray-300 text-sm sm:text-base leading-relaxed max-w-xl">
+                  Every order is quality-checked before dispatch. Choose Cash on Delivery, Lanka QR local transfers, or international Card &amp; PayPal checkout with live WhatsApp concierge support.
                 </p>
 
                 {/* Interactive Sri Lanka Delivery Speed Estimator */}
-                <div className="p-4 sm:p-5 rounded-3xl bg-white/75 dark:bg-black/30 border border-slate-200/80 dark:border-white/10 space-y-3">
+                <div className="p-4 sm:p-5 rounded-3xl bg-white/80 dark:bg-black/35 border border-slate-200/80 dark:border-white/10 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-gray-400 inline-flex items-center gap-1.5">
                       <MapPin size={12} className="text-cyan-500" /> Check Delivery Window
@@ -659,10 +671,10 @@ const Home: React.FC = () => {
                         key={zone.id}
                         type="button"
                         onClick={() => setSelectedZone(zone.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                           selectedZone === zone.id
-                            ? 'bg-gradient-to-r from-violet-600 to-cyan-500 text-white shadow-md'
-                            : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-white/10'
+                            ? 'bg-slate-950 dark:bg-white text-white dark:text-slate-950 shadow-md'
+                            : 'bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-white/10'
                         }`}
                       >
                         {zone.label}
@@ -674,10 +686,10 @@ const Home: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-4 pt-2">
+                <div className="flex flex-wrap gap-3 pt-1">
                   <Link 
                     to="/shop" 
-                    className="px-7 py-3.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-black font-semibold hover:bg-slate-800 dark:hover:bg-neutral-200 hover:scale-105 transition-all outline-none"
+                    className="px-7 py-3.5 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-bold hover:scale-[1.02] transition-all outline-none text-sm"
                   >
                     Start Shopping
                   </Link>
@@ -686,52 +698,52 @@ const Home: React.FC = () => {
                     href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hi WR Smile & Supplies, I would like assistance picking a product!')}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-7 py-3.5 rounded-2xl border border-slate-300 dark:border-white/15 bg-white/70 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 transition-colors font-medium text-slate-900 dark:text-white inline-flex items-center gap-2"
+                    className="px-6 py-3.5 rounded-2xl border border-slate-300 dark:border-white/15 bg-white/75 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/10 transition-colors font-semibold text-sm text-slate-900 dark:text-white inline-flex items-center gap-2"
                   >
                     <MessageCircle size={16} className="text-[#25D366]" /> WhatsApp Concierge
                   </a>
                 </div>
               </div>
 
-              {/* Bento Grid Features Layout */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-6 rounded-3xl bg-white/80 dark:bg-neutral-900 border border-slate-200 dark:border-white/5 hover:border-violet-300 dark:hover:border-white/10 transition-colors">
-                  <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center text-orange-500 dark:text-orange-400 mb-4">
-                    <QrCode size={20} />
+              {/* Unified Glass Bento Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-6 rounded-3xl bg-white/85 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 hover:border-violet-300 dark:hover:border-white/25 transition-colors">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/12 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-300 mb-4">
+                    <QrCode size={19} />
                   </div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">Lanka QR</h3>
-                  <p className="text-slate-600 dark:text-gray-400 text-xs mt-2 leading-relaxed">
-                    Scan to pay locally via central bank supported QR codes.
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Lanka QR</h3>
+                  <p className="text-slate-600 dark:text-gray-400 text-xs mt-1.5 leading-relaxed">
+                    Instant local transfers with zero extra card surcharges.
                   </p>
                 </div>
 
-                <div className="p-6 rounded-3xl bg-white/80 dark:bg-neutral-900 border border-slate-200 dark:border-white/5 hover:border-violet-300 dark:hover:border-white/10 transition-colors">
-                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-500 dark:text-blue-400 mb-4">
-                    <CreditCard size={20} />
+                <div className="p-6 rounded-3xl bg-white/85 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 hover:border-violet-300 dark:hover:border-white/25 transition-colors">
+                  <div className="w-10 h-10 rounded-xl bg-blue-500/12 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-300 mb-4">
+                    <CreditCard size={19} />
                   </div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">PayPal</h3>
-                  <p className="text-slate-600 dark:text-gray-400 text-xs mt-2 leading-relaxed">
-                    Worry-free international online checkout gateway.
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Card &amp; PayPal</h3>
+                  <p className="text-slate-600 dark:text-gray-400 text-xs mt-1.5 leading-relaxed">
+                    Encrypted Visa, Mastercard, Amex &amp; PayPal express checkout.
                   </p>
                 </div>
 
-                <div className="p-6 rounded-3xl bg-white/80 dark:bg-neutral-950/50 border border-slate-200 dark:border-white/5 hover:border-violet-300 dark:hover:border-white/10 transition-colors">
-                  <div className="w-10 h-10 rounded-xl bg-cyan-500/10 flex items-center justify-center text-cyan-600 dark:text-cyan-400 mb-4">
-                    <Banknote size={20} />
+                <div className="p-6 rounded-3xl bg-white/85 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 hover:border-violet-300 dark:hover:border-white/25 transition-colors">
+                  <div className="w-10 h-10 rounded-xl bg-cyan-500/12 border border-cyan-500/20 flex items-center justify-center text-cyan-600 dark:text-cyan-300 mb-4">
+                    <Banknote size={19} />
                   </div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">Cash on Delivery</h3>
-                  <p className="text-slate-600 dark:text-gray-400 text-xs mt-2 leading-relaxed">
-                    Verify goods and pay on doorstep arrival island-wide.
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Cash on Delivery</h3>
+                  <p className="text-slate-600 dark:text-gray-400 text-xs mt-1.5 leading-relaxed">
+                    Inspect on doorstep arrival and pay cash anywhere in Sri Lanka.
                   </p>
                 </div>
 
-                <div className="p-6 rounded-3xl bg-white/80 dark:bg-neutral-950/50 border border-slate-200 dark:border-white/5 hover:border-violet-300 dark:hover:border-white/10 transition-colors">
-                  <div className="w-10 h-10 rounded-xl bg-violet-500/10 flex items-center justify-center text-violet-600 dark:text-violet-400 mb-4">
-                    <Clock size={20} />
+                <div className="p-6 rounded-3xl bg-white/85 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 hover:border-violet-300 dark:hover:border-white/25 transition-colors">
+                  <div className="w-10 h-10 rounded-xl bg-violet-500/12 border border-violet-500/20 flex items-center justify-center text-violet-600 dark:text-violet-300 mb-4">
+                    <ShieldCheck size={19} />
                   </div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">Active Support</h3>
-                  <p className="text-slate-600 dark:text-gray-400 text-xs mt-2 leading-relaxed">
-                    Responsive agent chats on WhatsApp for any order inquiries.
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Quality Inspected</h3>
+                  <p className="text-slate-600 dark:text-gray-400 text-xs mt-1.5 leading-relaxed">
+                    Dedicated Kanthale dispatch hub with direct WhatsApp care.
                   </p>
                 </div>
               </div>
