@@ -6,12 +6,13 @@ import { Product, CategoryItem } from '../types';
 import { DEFAULT_CATEGORIES } from '../constants';
 import ProductCard from '../components/ProductCard';
 import CategoryIcon from '../components/CategoryIcon';
+import { categoryKey, uniqueCategories } from '../utils/categories';
 
 const Shop: React.FC = () => {
   const location = useLocation();
   const initialProducts = storeService.getCachedProductsSync();
   const [products, setProducts] = useState<Product[]>(initialProducts);
-  const [categories, setCategories] = useState<CategoryItem[]>(() => storeService.getCachedCategoriesSync());
+  const [categories, setCategories] = useState<CategoryItem[]>(() => uniqueCategories(storeService.getCachedCategoriesSync()));
   const [loading, setLoading] = useState(initialProducts.length === 0);
 
   const { queryCategory, querySearch } = useMemo(() => {
@@ -50,7 +51,7 @@ const Shop: React.FC = () => {
     Promise.all([storeService.getProducts(), storeService.getCategories()])
       .then(([data, cats]) => {
         setProducts(data);
-        setCategories(cats);
+        setCategories(uniqueCategories(cats));
         const highest = data.length > 0 ? Math.max(...data.map(p => p.price_retail)) : 50000;
         setPriceRange(Math.max(10000, Math.ceil(highest / 5000) * 5000));
         setLoading(false);
@@ -64,7 +65,8 @@ const Shop: React.FC = () => {
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     products.forEach((p) => {
-      counts[p.category] = (counts[p.category] || 0) + 1;
+      const key = categoryKey(p.category);
+      counts[key] = (counts[key] || 0) + 1;
     });
     return counts;
   }, [products]);
@@ -76,7 +78,7 @@ const Shop: React.FC = () => {
         product.title.toLowerCase().includes(q) ||
         product.category.toLowerCase().includes(q) ||
         product.description.toLowerCase().includes(q);
-      const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
+      const matchesCategory = selectedCategory === 'All' || categoryKey(product.category) === categoryKey(selectedCategory);
       const matchesPrice = product.price_retail <= priceRange;
       const matchesOffers = !showOnlyOffers || (product.discount && product.discount > 0);
       const validSizes = product.sizes?.filter((s) => s.trim() !== '') || [];
@@ -109,10 +111,15 @@ const Shop: React.FC = () => {
               <input 
                 type="text" 
                 placeholder="Search products..." 
+                aria-label="Search products"
+                list="shop-product-suggestions"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white dark:border-gray-600 border border-white/60 focus:outline-none focus:ring-2 focus:ring-purple-500 shadow-sm transition-all"
               />
+              <datalist id="shop-product-suggestions">
+                {Array.from(new Set(products.map(product => product.title))).slice(0, 100).map(title => <option key={title} value={title} />)}
+              </datalist>
             </div>
             <button
               type="button"
@@ -153,7 +160,7 @@ const Shop: React.FC = () => {
                     <CategoryIcon icon={cat.icon} name={cat.name} size={15} className="shrink-0" />
                     <span className="truncate">{cat.name}</span>
                   </span>
-                  <span className="text-[11px] opacity-70 ml-2">{categoryCounts[cat.name] || 0}</span>
+                  <span className="text-[11px] opacity-70 ml-2">{categoryCounts[categoryKey(cat.name)] || 0}</span>
                 </button>
               ))}
             </div>

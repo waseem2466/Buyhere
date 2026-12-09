@@ -34,6 +34,7 @@ import { fetchLiveLkrPerUsd } from '../utils/fx';
 import { buildProductSocialCaption } from '../utils/share';
 import { computeProductStockDeductions } from '../utils/cartStock';
 import UniversalProductImporter from '../components/UniversalProductImporter';
+import { categoryKey } from '../utils/categories';
 
 const CATEGORY_GRADIENT_PRESETS = [
   { label: 'Amber / Orange', value: 'from-amber-500/25 to-orange-500/25' },
@@ -281,6 +282,10 @@ const Admin: React.FC = () => {
   const handleCategorySave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!categoryForm.name.trim()) return;
+    if (categories.some(category => category.id !== editingCategory?.id && categoryKey(category.name) === categoryKey(categoryForm.name))) {
+      window.alert('A category with this name already exists. Please use the existing category or choose a different name.');
+      return;
+    }
     try {
       if (editingCategory) {
         const updated: CategoryItem = {
@@ -1801,6 +1806,8 @@ const Admin: React.FC = () => {
                     <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-2 tracking-wide">Product Title</label>
                     <input 
                       name="title"
+                      spellCheck
+                      autoCapitalize="sentences"
                       value={productForm.title}
                       onChange={handleInputChange}
                       className="w-full px-4 py-2.5 rounded-lg bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-purple-500 outline-none text-gray-900 dark:text-white transition-all"
@@ -2265,6 +2272,8 @@ const Admin: React.FC = () => {
                   <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-2 tracking-wide">Description</label>
                   <textarea 
                     name="description"
+                    spellCheck
+                    autoCapitalize="sentences"
                     value={productForm.description}
                     onChange={handleInputChange}
                     rows={4}

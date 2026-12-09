@@ -15,6 +15,7 @@ import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES, WHATSAPP_NUMBER } from '../constan
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
+import { categoryKey, uniqueCategories } from '../utils/categories';
 
 const DELIVERY_ZONES = [
   {
@@ -55,7 +56,7 @@ const Home: React.FC = () => {
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>(
     initialFeatured.length > 0 ? initialFeatured.slice(0, 6) : initialProducts.slice(0, 6)
   );
-  const [categories, setCategories] = useState<CategoryItem[]>(() => storeService.getCachedCategoriesSync());
+  const [categories, setCategories] = useState<CategoryItem[]>(() => uniqueCategories(storeService.getCachedCategoriesSync()));
   const [selectedHomeCategory, setSelectedHomeCategory] = useState<string>('All');
   const [loading, setLoading] = useState(initialProducts.length === 0);
   const [spotlightIndex, setSpotlightIndex] = useState(0);
@@ -74,7 +75,7 @@ const Home: React.FC = () => {
           storeService.getCategories(),
         ]);
         setAllProducts(products);
-        setCategories(cats);
+        setCategories(uniqueCategories(cats));
         // Filter featured products or get the first 6
         const featured = products.filter(p => p.featured);
         setFeaturedProducts(featured.length > 0 ? featured.slice(0, 6) : products.slice(0, 6));
@@ -115,26 +116,27 @@ const Home: React.FC = () => {
     if (selectedHomeCategory === 'All') {
       return featuredProducts;
     }
-    return allProducts.filter(p => p.category === selectedHomeCategory);
+    return allProducts.filter(p => categoryKey(p.category) === categoryKey(selectedHomeCategory));
   }, [selectedHomeCategory, featuredProducts, allProducts]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     allProducts.forEach((p) => {
-      counts[p.category] = (counts[p.category] || 0) + 1;
+      const key = categoryKey(p.category);
+      counts[key] = (counts[key] || 0) + 1;
     });
     return counts;
   }, [allProducts]);
 
   // Keep Home Categories grid balanced (max 8 active departments, no orphan 1-card rows or empty clutter)
   const featuredHomeCategories = useMemo(() => {
-    const populated = categories.filter((c) => (categoryCounts[c.name] || 0) > 0);
+    const populated = categories.filter((c) => (categoryCounts[categoryKey(c.name)] || 0) > 0);
     const ordered = populated.length >= 8 ? populated : categories;
     return ordered.slice(0, 8);
   }, [categories, categoryCounts]);
 
   const homeFilterTabs = useMemo(() => {
-    const populated = categories.filter((c) => (categoryCounts[c.name] || 0) > 0);
+    const populated = categories.filter((c) => (categoryCounts[categoryKey(c.name)] || 0) > 0);
     return [{ name: 'All', icon: 'sparkles' }, ...(populated.length > 0 ? populated : categories)];
   }, [categories, categoryCounts]);
 
@@ -483,7 +485,7 @@ const Home: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {featuredHomeCategories.map((category) => {
-              const count = categoryCounts[category.name] || 0;
+              const count = categoryCounts[categoryKey(category.name)] || 0;
               return (
                 <div
                   key={category.id}

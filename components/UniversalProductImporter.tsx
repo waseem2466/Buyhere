@@ -115,6 +115,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
   const [reviewBrand, setReviewBrand] = useState('');
   const [reviewCategory, setReviewCategory] = useState('');
   const [reviewDescription, setReviewDescription] = useState('');
+  const [draftCaption, setDraftCaption] = useState('');
   const [reviewStock, setReviewStock] = useState<number>(10);
   const [reviewSizes, setReviewSizes] = useState('');
   const [reviewColors, setReviewColors] = useState('');
@@ -656,6 +657,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
   };
 
   const handleCancelReview = () => {
+    setDraftCaption('');
     setExtracted(null);
     setReviewTitle('');
     setReviewSlug('');
@@ -1414,6 +1416,8 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         disabled={!isEditingReview}
                         type="text"
                         value={reviewTitle}
+                        spellCheck
+                        autoCapitalize="sentences"
                         onChange={(e) => {
                           setReviewTitle(e.target.value);
                           setReviewSlug(slugifyProductTitle(e.target.value));
@@ -1503,9 +1507,17 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         disabled={!isEditingReview}
                         rows={4}
                         value={reviewDescription}
+                        spellCheck
+                        autoCapitalize="sentences"
                         onChange={(e) => setReviewDescription(e.target.value)}
                         className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-sm text-gray-900 dark:text-white outline-none disabled:opacity-70"
                       />
+                    </div>
+
+                    <div className="sm:col-span-2 space-y-2">
+                      <button type="button" disabled={!reviewTitle.trim()} onClick={() => setDraftCaption(`${reviewTitle.trim()}\n${reviewCategory ? `Category: ${reviewCategory}\n` : ''}${pricing.customerPayPrice > 0 ? `Price: ${CURRENCY_SYMBOL} ${pricing.customerPayPrice.toLocaleString()}\n` : ''}Available at WR Smile & Supplies.`)} className="px-3 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold disabled:opacity-50">Create editable caption</button>
+                      {draftCaption && <textarea aria-label="Editable product caption" rows={4} spellCheck value={draftCaption} onChange={e => setDraftCaption(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-sm text-gray-900 dark:text-white" />}
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Caption uses the details above; review and copy it before sharing.</p>
                     </div>
 
                     <div>
