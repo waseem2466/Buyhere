@@ -101,6 +101,8 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
 
   // Single URL Importer state
   const [urlInput, setUrlInput] = useState('');
+  const [showHtmlPaste, setShowHtmlPaste] = useState(false);
+  const [pastedHtmlInput, setPastedHtmlInput] = useState('');
   const [readingUrl, setReadingUrl] = useState(false);
   const [readError, setReadError] = useState('');
   const [extracted, setExtracted] = useState<ExtractedProductData | null>(null);
@@ -255,12 +257,12 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
     );
   };
 
-  const callReadProductApi = async (targetUrl: string): Promise<ExtractedProductData> => {
+  const callReadProductApi = async (targetUrl: string, rawHtml?: string): Promise<ExtractedProductData> => {
     const headers = await getAdminAuthHeaders();
     const res = await fetch('/api/importer/read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify({ url: targetUrl }),
+      body: JSON.stringify(rawHtml ? { url: targetUrl, html: rawHtml } : { url: targetUrl }),
     });
     const payload = (await res.json().catch(() => ({}))) as {
       product?: ExtractedProductData;
@@ -275,6 +277,74 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
       throw err;
     }
     return payload.product;
+  };
+
+  const handleOpenManualReview = () => {
+    const cleanUrl = urlInput.trim();
+    let domain = 'manual-entry';
+    try {
+      if (cleanUrl) domain = new URL(cleanUrl).hostname;
+    } catch {
+      domain = 'manual-entry';
+    }
+    setReadError('');
+    setShowHtmlPaste(false);
+    populatePreviewFromExtracted({
+      sourceUrl: cleanUrl || 'https://manual-import.local/product',
+      domain,
+      title: '',
+      description: '',
+      images: [],
+      imageCandidates: [],
+      originalPrice: null,
+      discountPrice: null,
+      currency: 'LKR',
+      sku: '',
+      brand: '',
+      category: categoryNames[0] || 'Electronics',
+      specs: [],
+      colors: [],
+      sizes: [],
+      variations: [],
+      stock: 10,
+      stockText: '',
+      rating: null,
+      reviewCount: null,
+      extractionMethod: 'html-selectors',
+      methodsAttempted: [],
+      warnings: ['Manual entry mode opened — fill details, upload/paste clean images, and set your selling price below.'],
+    });
+  };
+
+  const handleParsePastedHtml = async () => {
+    const html = pastedHtmlInput.trim();
+    const targetUrl = urlInput.trim() || 'https://supplier.example.com/product';
+    if (!html) return;
+
+    setReadingUrl(true);
+    setReadError('');
+    setActionBanner(null);
+
+    try {
+      const data = await callReadProductApi(targetUrl, html);
+      populatePreviewFromExtracted(data);
+      setShowHtmlPaste(false);
+      setPastedHtmlInput('');
+      await storeService.addImportLog({
+        url: data.sourceUrl,
+        domain: data.domain,
+        status: 'extracted',
+        extractionMethod: data.extractionMethod,
+        productTitle: data.title,
+        sku: data.sku || undefined,
+        supplierPrice: convertSupplierCurrencyToLkr(data.originalPrice, data.currency, liveLkrPerUsd) || undefined,
+        message: `Parsed from pasted browser HTML (${data.extractionMethod}).`,
+      });
+    } catch (err) {
+      setReadError(err instanceof Error ? err.message : 'Unable to parse pasted HTML.');
+    } finally {
+      setReadingUrl(false);
+    }
   };
 
   const handleReadSingleProduct = async (e: React.FormEvent) => {
@@ -881,17 +951,78 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                 {readingUrl ? 'Reading Product...' : 'Read Product'}
               </button>
             </div>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400">
-              Extraction order: JSON-LD → Open Graph → Schema.org → HTML Selectors → JS Hydration. SSRF-protected &amp; blocks private/internal IPs.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                Extraction order: JSON-LD → Open Graph → Schema.org → HTML Selectors → JS Hydration. SSRF-protected &amp; blocks private/internal IPs.
+              </p>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowHtmlPaste((prev) => !prev)}
+                  className="text-xs font-bold text-violet-600 dark:text-cyan-400 hover:underline cursor-pointer"
+                >
+                  {showHtmlPaste ? 'Hide Page HTML Box' : 'Or Paste Page HTML Source'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenManualReview}
+                  className="text-xs font-bold text-slate-600 dark:text-gray-300 hover:underline cursor-pointer"
+                >
+                  Fill Manually
+                </button>
+              </div>
+            </div>
+
+            {showHtmlPaste && (
+              <div className="pt-3 border-t border-gray-200/70 dark:border-white/10 space-y-2.5">
+                <p className="text-xs text-gray-600 dark:text-gray-300">
+                  If a store rate-limits cloud servers (HTTP 429), open the product page in your browser, press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+U</kbd> → <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+A</kbd> → <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+C</kbd>, paste the HTML here, and extract instantly:
+                </p>
+                <textarea
+                  rows={4}
+                  value={pastedHtmlInput}
+                  onChange={(e) => setPastedHtmlInput(e.target.value)}
+                  placeholder="Paste full HTML source from your browser (<!doctype html>...)..."
+                  className="w-full p-3 rounded-xl bg-white/80 dark:bg-white/10 border border-gray-200 dark:border-white/15 text-xs font-mono text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-violet-500"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={readingUrl || !pastedHtmlInput.trim()}
+                    onClick={handleParsePastedHtml}
+                    className="px-5 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold hover:bg-violet-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    {readingUrl ? 'Parsing HTML...' : 'Parse Pasted HTML'}
+                  </button>
+                </div>
+              </div>
+            )}
           </form>
 
           {readError && (
-            <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-sm text-red-700 dark:text-red-300 flex items-start gap-3">
-              <ShieldAlert size={18} className="shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold">Could not read product URL</p>
-                <p className="text-xs mt-1">{readError}</p>
+            <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-sm text-red-700 dark:text-red-300 space-y-3">
+              <div className="flex items-start gap-3">
+                <ShieldAlert size={18} className="shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">Could not read product URL</p>
+                  <p className="text-xs mt-1">{readError}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 pl-7">
+                <button
+                  type="button"
+                  onClick={() => setShowHtmlPaste(true)}
+                  className="px-3.5 py-1.5 rounded-xl bg-violet-600 text-white text-xs font-bold hover:bg-violet-700 cursor-pointer"
+                >
+                  Paste Browser HTML Source
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenManualReview}
+                  className="px-3.5 py-1.5 rounded-xl border border-red-300 dark:border-red-500/40 bg-white/70 dark:bg-white/5 text-red-700 dark:text-red-200 text-xs font-bold hover:bg-white cursor-pointer"
+                >
+                  Import Manually with Price Calculator
+                </button>
               </div>
             </div>
           )}

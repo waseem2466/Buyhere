@@ -194,7 +194,35 @@ describe('Universal Product Importer extraction cascade & helpers', () => {
   it('detects Cloudflare / CAPTCHA / 403 security blocks cleanly instead of bypassing them', () => {
     expect(detectBlockedResponse(403, { 'cf-mitigated': 'challenge' }, 'cf-turnstile')).toMatch(/Cloudflare/i);
     expect(detectBlockedResponse(200, {}, '<div class="g-recaptcha">Verify you are human</div>')).toMatch(/CAPTCHA/i);
-    expect(detectBlockedResponse(429, {}, 'Too Many Requests')).toMatch(/rate-limited/i);
+    expect(detectBlockedResponse(429, { 'retry-after': '45' }, 'Too Many Requests')).toMatch(/rate-limited.*45s/i);
+  });
+
+  it('supports browser-pasted HTML fallback in POST /api/importer/read for rate-limited hosts', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          users: [{ localId: 'admin_uid', email: 'admin@wrsmile.com' }],
+        }),
+      })
+    );
+
+    const res = await importerReadPost(
+      new Request('https://smileandsupplies.vercel.app/api/importer/read', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer fake-valid-token' },
+        body: JSON.stringify({
+          url: 'https://ratelimited-shop.example/product/mixer',
+          html: '<html><head><meta property="og:title" content="Heavy Duty Mixer"/><meta property="product:price:amount" content="8900"/><meta property="product:price:currency" content="LKR"/></head><body></body></html>',
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { product: { title: string; originalPrice: number } };
+    expect(body.product.title).toBe('Heavy Duty Mixer');
+    expect(body.product.originalPrice).toBe(8900);
   });
 
   it('calculates fixed/percent profit margins, currency conversions, and duplicate products', () => {

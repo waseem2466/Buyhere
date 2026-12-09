@@ -3,6 +3,7 @@ import { metric } from '@vercel/functions';
 import {
   checkRateLimit,
   safeFetchExternal,
+  validateUrlSyntax,
   verifyAdminFirebaseToken,
 } from './_security.js';
 import type {
@@ -177,7 +178,9 @@ export function detectBlockedResponse(
     return `Access denied by target website (HTTP ${status}). The site blocks automated requests or requires sign-in.`;
   }
   if (status === 429) {
-    return 'Target website rate-limited automated requests (HTTP 429). Please wait a moment or import manually.';
+    const retryAfter = headerGet('retry-after').trim();
+    const waitHint = /^\d+$/.test(retryAfter) ? ` (retry after ~${retryAfter}s)` : '';
+    return `Target website rate-limited automated requests (HTTP 429)${waitHint}. Wait a moment, paste the page HTML source from your browser, or fill product details manually below.`;
   }
   if (status >= 400) {
     return `Target website returned HTTP ${status} while loading the product page.`;
@@ -716,17 +719,37 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    const body = (await request.json().catch(() => ({}))) as { url?: string };
+    const body = (await request.json().catch(() => ({}))) as { url?: string; html?: string };
     const rawUrl = String(body?.url || '').trim();
+    const pastedHtml = typeof body?.html === 'string' ? body.html.trim() : '';
+
     if (!rawUrl) {
       return Response.json({ error: 'Please paste a product URL.' }, { status: 400 });
+    }
+
+    if (pastedHtml) {
+      if (pastedHtml.length > 4 * 1024 * 1024) {
+        return Response.json({ error: 'Pasted HTML exceeds 4 MB limit.' }, { status: 400 });
+      }
+      let safeSourceUrl: string;
+      try {
+        safeSourceUrl = validateUrlSyntax(rawUrl).toString();
+      } catch (urlErr) {
+        return Response.json(
+          { error: urlErr instanceof Error ? urlErr.message : 'Invalid product URL.' },
+          { status: 400 }
+        );
+      }
+      const parsedFromPaste = extractProductFromHtml(pastedHtml, safeSourceUrl);
+      metric('importer.read', 1, { outcome: 'success_pasted_html', method: parsedFromPaste.extractionMethod });
+      return Response.json({ product: parsedFromPaste });
     }
 
     let fetched: { finalUrl: string; status: number; headers: Headers; buffer: Buffer };
     try {
       fetched = await safeFetchExternal(rawUrl, {
         timeoutMs: 12000,
-        maxBytes: 4 * 1024 * 1024,
+        maxBytes: 6 * 1024 * 1024,
       });
     } catch (fetchErr) {
       metric('importer.read', 1, { outcome: 'ssrf_or_fetch_error' });
