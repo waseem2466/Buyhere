@@ -273,10 +273,10 @@ const ProductDetails: React.FC = () => {
         <span className="text-gray-900 dark:text-white font-semibold truncate max-w-[200px] sm:max-w-xs">{product.title}</span>
       </nav>
 
-      <div className="grid md:grid-cols-2 gap-6 md:gap-12 min-w-0">
+      <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-2 gap-6 md:gap-12 min-w-0">
         {/* Gallery */}
-        <div className="space-y-4">
-          <div className="aspect-square rounded-3xl overflow-hidden glass-card p-0 bg-white/50 dark:bg-white/5 relative">
+        <div className="space-y-4 min-w-0">
+          <div className="aspect-square max-h-[min(78vw,340px)] md:max-h-none rounded-3xl overflow-hidden glass-card p-0 bg-white/50 dark:bg-white/5 relative">
             {hasStudioFrame ? (
               <StudioFrame 
                 src={optimizeCloudinaryUrl(product.images?.[activeImage] || product.images?.[0] || '', { width: 1200 })} 
@@ -290,16 +290,18 @@ const ProductDetails: React.FC = () => {
               <img 
                 src={optimizeCloudinaryUrl(product.images?.[activeImage] || product.images?.[0] || '', { width: 1200 })} 
                 alt={product.title} 
-                className="w-full h-full object-cover rounded-2xl shadow-sm"
+                className="w-full h-full object-contain rounded-2xl shadow-sm"
               />
             )}
           </div>
-          <div className="flex gap-4 overflow-x-auto pb-2">
+          <div className="flex gap-2 sm:gap-4 overflow-x-auto max-w-full pb-2">
             {(product.images || []).map((img, idx) => (
               <button 
                 key={idx}
                 onClick={() => setActiveImage(idx)}
-                className={`w-20 h-20 rounded-xl overflow-hidden border-2 transition-all flex-shrink-0 ${activeImage === idx ? 'border-purple-600 ring-2 ring-purple-600/20' : 'border-transparent opacity-70 hover:opacity-100'}`}
+                aria-label={`View product image ${idx + 1}`}
+                aria-pressed={activeImage === idx}
+                className={`w-14 h-14 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 transition-all flex-shrink-0 ${activeImage === idx ? 'border-purple-600 ring-2 ring-purple-600/20' : 'border-transparent opacity-70 hover:opacity-100'}`}
               >
                 <img src={optimizeCloudinaryUrl(img, { width: 200 })} alt="" className="w-full h-full object-cover" />
               </button>
@@ -308,7 +310,7 @@ const ProductDetails: React.FC = () => {
         </div>
 
         {/* Info */}
-        <div className="glass-panel p-8 rounded-3xl h-fit animate-fade-in-up">
+        <div className="glass-panel p-4 sm:p-8 rounded-3xl h-fit animate-fade-in-up min-w-0">
           <div className="flex justify-between items-start mb-4">
             <span className="bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-3 py-1 rounded-full text-sm font-bold uppercase tracking-wide">
               {product.category}
