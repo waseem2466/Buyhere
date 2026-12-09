@@ -30,6 +30,7 @@ import {
   estimatePayPalBreakdown,
   getDiscountedUnitPrice,
 } from '../utils/pricing';
+import { fetchLiveLkrPerUsd } from '../utils/fx';
 
 const CATEGORY_GRADIENT_PRESETS = [
   { label: 'Amber / Orange', value: 'from-amber-500/25 to-orange-500/25' },
@@ -170,9 +171,20 @@ const Admin: React.FC = () => {
     }
   }, [isAdmin, authLoading, navigate]);
 
+  const [liveLkrPerUsd, setLiveLkrPerUsd] = useState<number>(DEFAULT_LKR_PER_USD);
+  const [fxSource, setFxSource] = useState<'live' | 'fallback'>('fallback');
+
   useEffect(() => {
     if (isAdmin) {
       loadData();
+      fetchLiveLkrPerUsd(DEFAULT_LKR_PER_USD)
+        .then((fx) => {
+          setLiveLkrPerUsd(fx.rate);
+          setFxSource(fx.source);
+        })
+        .catch(() => {
+          // Keep default fallback rate
+        });
     }
   }, [isAdmin]);
 
@@ -1787,11 +1799,11 @@ const Admin: React.FC = () => {
                   const retailVal = Number(productForm.price_retail) || 0;
                   const discountVal = Number(productForm.discount) || 0;
                   const customerFinalLkr = Math.round(getDiscountedUnitPrice(retailVal, discountVal));
-                  const pp = estimatePayPalBreakdown(customerFinalLkr, DEFAULT_LKR_PER_USD);
+                  const pp = estimatePayPalBreakdown(customerFinalLkr, liveLkrPerUsd);
                   const coveredRetailPrice = calculateRetailPriceForTargetNet(
                     customerFinalLkr > 0 ? customerFinalLkr : retailVal,
                     discountVal,
-                    DEFAULT_LKR_PER_USD
+                    liveLkrPerUsd
                   );
                   return (
                     <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-3">
@@ -1837,7 +1849,7 @@ const Admin: React.FC = () => {
                         </div>
                       </div>
                       <p className="text-[10px] text-gray-500 dark:text-gray-400">
-                        COD &amp; Lanka QR keep 100% ({CURRENCY_SYMBOL} {pp.finalLkr.toLocaleString()}). Rate used: 1 USD = {DEFAULT_LKR_PER_USD} LKR.
+                        COD &amp; Lanka QR keep 100% ({CURRENCY_SYMBOL} {pp.finalLkr.toLocaleString()}). {fxSource === 'live' ? 'Live rate' : 'Fallback rate'}: 1 USD = {liveLkrPerUsd.toFixed(2)} LKR.
                       </p>
                     </div>
                   );

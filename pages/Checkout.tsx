@@ -9,6 +9,7 @@ import { storeService } from '../services/storeService';
 import { StoreSettings, Coupon } from '../types';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import LuxuryPaymentCardPanel from '../components/LuxuryPaymentCardPanel';
+import { fetchLiveLkrPerUsd } from '../utils/fx';
 import {
   calculateCouponDiscount,
   calculateFinalTotalLkr,
@@ -24,6 +25,8 @@ const Checkout: React.FC = () => {
   const [settings, setSettings] = useState<StoreSettings | null>(null);
   const [paymentMode, setPaymentMode] = useState<'cod' | 'lanka_qr' | 'paypal'>('cod');
   const [paypalError, setPaypalError] = useState('');
+  const [liveLkrPerUsd, setLiveLkrPerUsd] = useState<number>(DEFAULT_LKR_PER_USD);
+  const [fxSource, setFxSource] = useState<'live' | 'fallback'>('fallback');
   const [copiedOrderId, setCopiedOrderId] = useState(false);
   const [orderConfirmation, setOrderConfirmation] = useState<{
     orderId: string;
@@ -56,6 +59,15 @@ const Checkout: React.FC = () => {
     storeService.getSettings()
       .then(setSettings)
       .catch(err => console.error("Checkout: failed to fetch settings:", err instanceof Error ? err.message : String(err)));
+
+    fetchLiveLkrPerUsd(DEFAULT_LKR_PER_USD)
+      .then((fx) => {
+        setLiveLkrPerUsd(fx.rate);
+        setFxSource(fx.source);
+      })
+      .catch(() => {
+        // Retain default rate
+      });
 
     if (user) {
       let defaultAddr: { phone?: string; address?: string; city?: string; postalCode?: string } = {};
@@ -116,7 +128,7 @@ const Checkout: React.FC = () => {
 
   const discountAmount = calculateCouponDiscount(cartTotal, appliedCoupon);
   const finalTotal = calculateFinalTotalLkr(cartTotal, discountAmount);
-  const estimatedUsd = convertLkrToUsd(finalTotal, DEFAULT_LKR_PER_USD);
+  const estimatedUsd = convertLkrToUsd(finalTotal, liveLkrPerUsd);
 
   const latestStateRef = useRef({
     cart,
@@ -694,6 +706,8 @@ const Checkout: React.FC = () => {
                       cardholderName={formData.name}
                       finalTotal={finalTotal}
                       estimatedUsd={estimatedUsd}
+                      lkrPerUsd={liveLkrPerUsd}
+                      fxSource={fxSource}
                       hasValidDeliveryDetails={hasValidDeliveryDetails}
                       onValidationError={setPaypalError}
                       processing={loading}

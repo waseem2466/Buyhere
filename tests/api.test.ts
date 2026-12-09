@@ -4,9 +4,12 @@ import { POST as cloudinarySignPost } from '../api/cloudinary/sign';
 import { POST as paypalCreatePost } from '../api/paypal/create-order';
 import { POST as paypalCapturePost } from '../api/paypal/capture-order';
 import { GET as sitemapGet } from '../api/sitemap';
+import { GET as fxRateGet } from '../api/fx/rate';
+import { clearFxCacheForTesting } from '../api/paypal/_client';
 
 describe('Vercel serverless API handlers', () => {
   afterEach(() => {
+    clearFxCacheForTesting();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -108,6 +111,29 @@ describe('Vercel serverless API handlers', () => {
     expect(fallbackRes.status).toBe(200);
     const fallbackXml = await fallbackRes.text();
     expect(fallbackXml).toContain('https://smileandsupplies.vercel.app/shop');
+  });
+
+  it('fetches live USD/LKR FX rate, tries secondary provider on error, and falls back cleanly', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ rates: { LKR: 332.94 } }),
+      })
+    );
+    const liveRes = await fxRateGet();
+    expect(liveRes.status).toBe(200);
+    const liveJson = (await liveRes.json()) as { rate: number; source: string };
+    expect(liveJson.rate).toBe(332.94);
+    expect(liveJson.source).toBe('live');
+
+    clearFxCacheForTesting();
+    vi.stubEnv('LKR_PER_USD', '334');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('fx down')));
+    const fbRes = await fxRateGet();
+    const fbJson = (await fbRes.json()) as { rate: number; source: string };
+    expect(fbJson.rate).toBe(334);
+    expect(fbJson.source).toBe('fallback');
   });
 });
 

@@ -1,5 +1,5 @@
 import { metric } from '@vercel/functions';
-import { getLkrPerUsd, getPayPalAccessToken, getPayPalBaseUrl, getPayPalEnvironment } from './_client.js';
+import { getLiveLkrPerUsd, getPayPalAccessToken, getPayPalBaseUrl, getPayPalEnvironment } from './_client.js';
 
 interface CreateOrderBody {
   totalLkr?: number;
@@ -19,9 +19,11 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ error: 'Invalid order total.' }, { status: 400 });
     }
 
-    const lkrPerUsd = getLkrPerUsd();
+    const [{ rate: lkrPerUsd, source: fxSource }, accessToken] = await Promise.all([
+      getLiveLkrPerUsd(),
+      getPayPalAccessToken(),
+    ]);
     const amountUsd = Math.max(0.01, totalLkr / lkrPerUsd).toFixed(2);
-    const accessToken = await getPayPalAccessToken();
 
     const paypalRes = await fetch(`${getPayPalBaseUrl()}/v2/checkout/orders`, {
       method: 'POST',
@@ -60,6 +62,7 @@ export async function POST(request: Request): Promise<Response> {
       amountUsd,
       currency: 'USD',
       lkrPerUsd,
+      fxSource,
     });
   } catch (error) {
     console.error('PayPal create-order error:', error);

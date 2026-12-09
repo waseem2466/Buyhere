@@ -12,12 +12,14 @@ import {
 } from '@paypal/react-paypal-js';
 import type { PayPalCardFieldsStateObject } from '@paypal/paypal-js';
 import { Lock, RotateCw, ShieldCheck, Sparkles, Wifi, CreditCard } from 'lucide-react';
-import { CURRENCY_SYMBOL, DEFAULT_LKR_PER_USD } from '../constants';
+import { CURRENCY_SYMBOL } from '../constants';
 
 interface LuxuryPaymentCardPanelProps {
   cardholderName: string;
   finalTotal: number;
   estimatedUsd: string;
+  lkrPerUsd: number;
+  fxSource?: 'live' | 'fallback';
   hasValidDeliveryDetails: () => boolean;
   onValidationError: (msg: string) => void;
   onCreatePayPalOrder: () => Promise<string>;
@@ -247,6 +249,8 @@ export const LuxuryPaymentCardPanel: React.FC<LuxuryPaymentCardPanelProps> = ({
   cardholderName,
   finalTotal,
   estimatedUsd,
+  lkrPerUsd,
+  fxSource = 'live',
   hasValidDeliveryDetails,
   onValidationError,
   onCreatePayPalOrder,
@@ -311,11 +315,14 @@ export const LuxuryPaymentCardPanel: React.FC<LuxuryPaymentCardPanelProps> = ({
         <span className="flex items-center gap-2">
           <CreditCard size={15} className="text-amber-300 shrink-0" />
           <span>
-            Instant USD Card &amp; PayPal Total: <strong className="text-white">${estimatedUsd} USD</strong>
+            Live USD Total: <strong className="text-white">${estimatedUsd} USD</strong>
           </span>
         </span>
-        <span className="text-[10px] font-mono text-white/60 shrink-0">
-          1 USD = {DEFAULT_LKR_PER_USD} LKR
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-white/75 shrink-0">
+          {fxSource === 'live' && (
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+          )}
+          1 USD = {lkrPerUsd.toFixed(2)} LKR
         </span>
       </div>
 
@@ -403,7 +410,7 @@ export const LuxuryPaymentCardPanel: React.FC<LuxuryPaymentCardPanelProps> = ({
           <PayPalButtons
             fundingSource={FUNDING.CARD}
             style={{ layout: 'vertical', color: 'black', shape: 'pill', label: 'pay', height: 48 }}
-            forceReRender={[finalTotal]}
+            forceReRender={[finalTotal, estimatedUsd]}
             onClick={(_data, actions) => {
               if (!hasValidDeliveryDetails()) {
                 onValidationError('Please fill in your Full Name, Phone Number, City, and Address above before paying by card.');
@@ -430,7 +437,7 @@ export const LuxuryPaymentCardPanel: React.FC<LuxuryPaymentCardPanelProps> = ({
       <PayPalButtons
         fundingSource={FUNDING.PAYPAL}
         style={{ layout: 'vertical', color: 'gold', shape: 'pill', height: 46 }}
-        forceReRender={[finalTotal]}
+        forceReRender={[finalTotal, estimatedUsd]}
         onClick={(_data, actions) => {
           if (!hasValidDeliveryDetails()) {
             onValidationError('Please fill in your Full Name, Phone Number, City, and Address above before paying with PayPal.');
