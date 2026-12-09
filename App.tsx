@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
@@ -11,21 +11,23 @@ import CartSidebar from './components/CartSidebar';
 import WishlistSidebar from './components/WishlistSidebar';
 import Footer from './components/Footer';
 import WhatsAppFloat from './components/WhatsAppFloat';
+import RouteErrorBoundary from './components/RouteErrorBoundary';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 import { APP_NAME } from './constants';
 import Home from './pages/Home';
 import Shop from './pages/Shop';
+import ProductDetails from './pages/ProductDetails';
 
-const ProductDetails = lazy(() => import('./pages/ProductDetails'));
-const Checkout = lazy(() => import('./pages/Checkout'));
-const Admin = lazy(() => import('./pages/Admin'));
-const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
-const Contact = lazy(() => import('./pages/Contact'));
-const Login = lazy(() => import('./pages/Login'));
-const Profile = lazy(() => import('./pages/Profile'));
-const Privacy = lazy(() => import('./pages/Privacy'));
-const TrackOrder = lazy(() => import('./pages/TrackOrder'));
-const ShippingReturns = lazy(() => import('./pages/ShippingReturns'));
-const NotFound = lazy(() => import('./pages/NotFound'));
+const Checkout = lazyWithRetry(() => import('./pages/Checkout'));
+const Admin = lazyWithRetry(() => import('./pages/Admin'));
+const AdminDashboard = lazyWithRetry(() => import('./pages/AdminDashboard'));
+const Contact = lazyWithRetry(() => import('./pages/Contact'));
+const Login = lazyWithRetry(() => import('./pages/Login'));
+const Profile = lazyWithRetry(() => import('./pages/Profile'));
+const Privacy = lazyWithRetry(() => import('./pages/Privacy'));
+const TrackOrder = lazyWithRetry(() => import('./pages/TrackOrder'));
+const ShippingReturns = lazyWithRetry(() => import('./pages/ShippingReturns'));
+const NotFound = lazyWithRetry(() => import('./pages/NotFound'));
 
 const ROUTE_TITLES: Record<string, string> = {
   '/': `${APP_NAME} — Sri Lanka's Premium Smart Marketplace`,
@@ -72,31 +74,33 @@ const App: React.FC = () => {
                 <WishlistSidebar />
               
               <main className="flex-grow pt-20">
-                <Suspense
-                  fallback={
-                    <div className="min-h-[60vh] flex items-center justify-center">
-                      <div className="w-10 h-10 rounded-full border-4 border-violet-200 dark:border-violet-900 border-t-violet-600 animate-spin" />
-                    </div>
-                  }
-                >
-                  <Routes>
-                      <Route path="/" element={<Home />} />
-                      <Route path="/shop" element={<Shop />} />
-                      {/* Support both routing styles so existing links / product details work seamless */}
-                      <Route path="/product/:slug" element={<ProductDetails />} />
-                      <Route path="/shop/:slug" element={<ProductDetails />} />
-                      <Route path="/checkout" element={<Checkout />} />
-                      <Route path="/admin" element={<Admin />} />
-                      <Route path="/admin-dashboard" element={<AdminDashboard />} />
-                      <Route path="/contact" element={<Contact />} />
-                      <Route path="/login" element={<Login />} />
-                      <Route path="/profile" element={<Profile />} />
-                      <Route path="/privacy" element={<Privacy />} />
-                      <Route path="/track-order" element={<TrackOrder />} />
-                      <Route path="/shipping-returns" element={<ShippingReturns />} />
-                      <Route path="*" element={<NotFound />} />
-                  </Routes>
-                </Suspense>
+                <RouteErrorBoundary>
+                  <Suspense
+                    fallback={
+                      <div className="min-h-[60vh] flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-full border-4 border-violet-200 dark:border-violet-900 border-t-violet-600 animate-spin" />
+                      </div>
+                    }
+                  >
+                    <Routes>
+                        <Route path="/" element={<Home />} />
+                        <Route path="/shop" element={<Shop />} />
+                        {/* Support both routing styles so existing links / product details work seamless */}
+                        <Route path="/product/:slug" element={<ProductDetails />} />
+                        <Route path="/shop/:slug" element={<ProductDetails />} />
+                        <Route path="/checkout" element={<Checkout />} />
+                        <Route path="/admin" element={<Admin />} />
+                        <Route path="/admin-dashboard" element={<AdminDashboard />} />
+                        <Route path="/contact" element={<Contact />} />
+                        <Route path="/login" element={<Login />} />
+                        <Route path="/profile" element={<Profile />} />
+                        <Route path="/privacy" element={<Privacy />} />
+                        <Route path="/track-order" element={<TrackOrder />} />
+                        <Route path="/shipping-returns" element={<ShippingReturns />} />
+                        <Route path="*" element={<NotFound />} />
+                    </Routes>
+                  </Suspense>
+                </RouteErrorBoundary>
               </main>
 
               <Footer />

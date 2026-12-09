@@ -279,7 +279,7 @@ const ProductDetails: React.FC = () => {
           <div className="aspect-square rounded-3xl overflow-hidden glass-card p-0 bg-white/50 dark:bg-white/5 relative">
             {hasStudioFrame ? (
               <StudioFrame 
-                src={optimizeCloudinaryUrl(product.images[activeImage], { width: 1200 })} 
+                src={optimizeCloudinaryUrl(product.images?.[activeImage] || product.images?.[0] || '', { width: 1200 })} 
                 alt={product.title} 
                 frame={product.studioFrame}
                 reflection={product.studioReflection ?? true}
@@ -288,14 +288,14 @@ const ProductDetails: React.FC = () => {
               />
             ) : (
               <img 
-                src={optimizeCloudinaryUrl(product.images[activeImage], { width: 1200 })} 
+                src={optimizeCloudinaryUrl(product.images?.[activeImage] || product.images?.[0] || '', { width: 1200 })} 
                 alt={product.title} 
                 className="w-full h-full object-cover rounded-2xl shadow-sm"
               />
             )}
           </div>
           <div className="flex gap-4 overflow-x-auto pb-2">
-            {product.images.map((img, idx) => (
+            {(product.images || []).map((img, idx) => (
               <button 
                 key={idx}
                 onClick={() => setActiveImage(idx)}
