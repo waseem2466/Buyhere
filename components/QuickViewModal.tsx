@@ -9,6 +9,7 @@ import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import StudioFrame from './StudioFrame';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
+import { getDiscountedUnitPrice, getVariantBasePrice } from '../utils/pricing';
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -54,7 +55,8 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
   const isSizeOut = selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false;
   const isAllSizesOut = validSizes.length > 0 && validSizes.every((s) => product.outOfStockSizes?.includes(s));
   const isOutOfStock = product.stock <= 0 || isAllSizesOut;
-  const discountPrice = product.discount ? product.price_retail * (1 - product.discount / 100) : product.price_retail;
+  const activeBasePrice = getVariantBasePrice(product, selectedSize || undefined);
+  const discountPrice = Math.round(getDiscountedUnitPrice(activeBasePrice, product.discount));
   const hasStudioFrame = product.studioFrame && product.studioFrame !== 'none';
 
   const handleAdd = () => {
@@ -167,7 +169,7 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                 </span>
                 {product.discount ? (
                   <span className="text-sm text-slate-400 line-through">
-                    {CURRENCY_SYMBOL} {product.price_retail.toLocaleString()}
+                    {CURRENCY_SYMBOL} {activeBasePrice.toLocaleString()}
                   </span>
                 ) : null}
               </div>

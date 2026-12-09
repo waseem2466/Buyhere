@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { CartItem, Product } from '../types';
-import { calculateCartTotal } from '../utils/pricing';
+import { calculateCartTotal, getVariantBasePrice } from '../utils/pricing';
 
 interface CartContextType {
   cart: CartItem[];
@@ -54,6 +54,7 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
     selectedColor?: string, 
     selectedMaterial?: string
   ) => {
+    const variantPrice = getVariantBasePrice(product, selectedSize);
     setCart(prev => {
       const existingIndex = prev.findIndex(item => 
         item.id === product.id && 
@@ -63,11 +64,12 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
       );
       if (existingIndex > -1) {
         return prev.map((item, idx) => 
-          idx === existingIndex ? { ...item, qty: item.qty + qty } : item
+          idx === existingIndex ? { ...item, price_retail: variantPrice, qty: item.qty + qty } : item
         );
       }
       return [...prev, { 
-        ...product, 
+        ...product,
+        price_retail: variantPrice,
         qty, 
         selectedSize, 
         selectedColor, 

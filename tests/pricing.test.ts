@@ -8,6 +8,8 @@ import {
   convertLkrToUsd,
   estimatePayPalBreakdown,
   getDiscountedUnitPrice,
+  getPriceRangeSummary,
+  getVariantBasePrice,
 } from '../utils/pricing';
 
 describe('pricing and coupon helpers', () => {
@@ -71,6 +73,24 @@ describe('pricing and coupon helpers', () => {
 
     expect(estimatePayPalBreakdown(0, 300).netLkr).toBe(0);
     expect(calculateRetailPriceForTargetNet(0, 10, 300)).toBe(0);
+  });
+
+  it('resolves per-size prices and min/max ranges for multi-size items like Christmas trees', () => {
+    const tree = {
+      price_retail: 8500,
+      discount: 10,
+      sizes: ['4ft', '5ft', '6ft'],
+      sizePrices: { '4ft': 8500, '5ft': 12500, '6ft': 18500 },
+    };
+
+    expect(getVariantBasePrice(tree, '4ft')).toBe(8500);
+    expect(getVariantBasePrice(tree, '6ft')).toBe(18500);
+    expect(getVariantBasePrice(tree, '8ft')).toBe(8500);
+
+    const summary = getPriceRangeSummary(tree);
+    expect(summary.hasRange).toBe(true);
+    expect(summary.minPrice).toBe(7650);
+    expect(summary.maxPrice).toBe(16650);
   });
 });
 

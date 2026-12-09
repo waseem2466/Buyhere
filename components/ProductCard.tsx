@@ -9,6 +9,7 @@ import { useWishlist } from '../context/WishlistContext';
 import StudioFrame from './StudioFrame';
 import QuickViewModal from './QuickViewModal';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
+import { getPriceRangeSummary } from '../utils/pricing';
 
 interface ProductCardProps {
   product: Product;
@@ -21,6 +22,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
   const saved = isWishlisted(product.id);
   
+  const priceSummary = getPriceRangeSummary(product);
   const discountPrice = product.discount 
     ? product.price_retail * (1 - product.discount / 100) 
     : null;
@@ -220,10 +222,15 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           </div>
 
           <div className="flex items-end gap-2 mt-4">
-            {discountPrice ? (
+            {priceSummary.hasRange ? (
+              <span className="text-xl font-bold text-gray-900 dark:text-white">
+                <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 mr-1">From</span>
+                {CURRENCY_SYMBOL} {priceSummary.minPrice.toLocaleString()}
+              </span>
+            ) : discountPrice ? (
               <>
                 <span className="text-xl font-bold text-gray-900 dark:text-white">
-                  {CURRENCY_SYMBOL} {discountPrice.toLocaleString()}
+                  {CURRENCY_SYMBOL} {Math.round(discountPrice).toLocaleString()}
                 </span>
                 <span className="text-sm text-gray-400 line-through mb-1">
                   {product.price_retail.toLocaleString()}

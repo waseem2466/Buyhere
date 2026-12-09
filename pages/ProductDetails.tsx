@@ -18,6 +18,7 @@ import {
   buildTelegramShareUrl,
   buildWhatsAppShareUrl,
 } from '../utils/share';
+import { getDiscountedUnitPrice, getVariantBasePrice } from '../utils/pricing';
 
 const ProductDetails: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -237,9 +238,8 @@ const ProductDetails: React.FC = () => {
     </div>
   );
 
-  const discountPrice = product.discount 
-    ? product.price_retail * (1 - product.discount / 100) 
-    : product.price_retail;
+  const activeBasePrice = getVariantBasePrice(product, selectedSize || undefined);
+  const discountPrice = getDiscountedUnitPrice(activeBasePrice, product.discount);
 
   const hasStudioFrame = product.studioFrame && product.studioFrame !== 'none';
   const averageRating = reviews.length > 0
@@ -247,7 +247,7 @@ const ProductDetails: React.FC = () => {
     : null;
   const isVariantUnavailable = product.stock <= 0 || (selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false);
 
-  const savingsAmount = product.discount ? Math.max(0, Math.round(product.price_retail - discountPrice)) : 0;
+  const savingsAmount = product.discount ? Math.max(0, Math.round(activeBasePrice - discountPrice)) : 0;
 
   return (
     <div className="pt-6 md:pt-8 pb-32 md:pb-20 px-4 sm:px-6 max-w-7xl mx-auto min-h-screen">
@@ -427,7 +427,7 @@ const ProductDetails: React.FC = () => {
             {product.discount ? (
               <>
                 <span className="text-lg sm:text-xl text-gray-400 line-through">
-                  {CURRENCY_SYMBOL} {product.price_retail.toLocaleString()}
+                  {CURRENCY_SYMBOL} {activeBasePrice.toLocaleString()}
                 </span>
                 <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
                   Save {product.discount}% · {CURRENCY_SYMBOL} {savingsAmount.toLocaleString()}

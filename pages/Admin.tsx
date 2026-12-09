@@ -154,6 +154,7 @@ const Admin: React.FC = () => {
   });
 
   const [outOfStockSizes, setOutOfStockSizes] = useState<string[]>([]);
+  const [sizePricesInput, setSizePricesInput] = useState<Record<string, string>>({});
   const [uploadingImages, setUploadingImages] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [uploadSuccess, setUploadSuccess] = useState('');
@@ -365,6 +366,7 @@ const Admin: React.FC = () => {
       materials: ''
     });
     setOutOfStockSizes([]);
+    setSizePricesInput({});
     setIsModalOpen(true);
   };
 
@@ -383,6 +385,13 @@ const Admin: React.FC = () => {
       materials: product.materials ? product.materials.join(', ') : ''
     });
     setOutOfStockSizes(product.outOfStockSizes || []);
+    const mappedPrices: Record<string, string> = {};
+    if (product.sizePrices) {
+      Object.entries(product.sizePrices).forEach(([k, v]) => {
+        if (Number.isFinite(v) && v > 0) mappedPrices[k] = String(Math.round(v));
+      });
+    }
+    setSizePricesInput(mappedPrices);
     setUploadError('');
     setUploadSuccess('');
     setIsModalOpen(true);
@@ -472,11 +481,20 @@ const Admin: React.FC = () => {
     const colorsArr = variantInputs.colors.split(',').map(s => s.trim()).filter(s => s !== '');
     const materialsArr = variantInputs.materials.split(',').map(s => s.trim()).filter(s => s !== '');
 
+    const cleanedSizePrices: Record<string, number> = {};
+    sizesArr.forEach((sz) => {
+      const val = Math.round(Number(sizePricesInput[sz] || 0));
+      if (Number.isFinite(val) && val > 0) {
+        cleanedSizePrices[sz] = val;
+      }
+    });
+
     const finalProductData = {
       ...productForm,
       price_retail: Math.max(0, Math.round(Number(productForm.price_retail) || 0)),
       stock: Math.max(0, Math.round(Number(productForm.stock) || 0)),
       sizes: sizesArr,
+      sizePrices: cleanedSizePrices,
       colors: colorsArr,
       materials: materialsArr,
       outOfStockSizes: outOfStockSizes.filter(s => sizesArr.includes(s)),
@@ -2081,15 +2099,15 @@ const Admin: React.FC = () => {
                   </h3>
                   <div className="grid md:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5 tracking-wide">Sizes</label>
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5 tracking-wide">Sizes / Dimensions</label>
                       <input 
                         type="text" 
-                        placeholder="e.g. S, M, L, XL"
+                        placeholder="e.g. 4ft, 5ft, 6ft, 7ft or S, M, L"
                         value={variantInputs.sizes}
                         onChange={(e) => setVariantInputs(prev => ({ ...prev, sizes: e.target.value }))}
                         className="w-full px-3 py-2 rounded-lg bg-white dark:bg-black/25 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-purple-500"
                       />
-                      <span className="text-[10px] text-gray-400 mt-1 block font-medium">Comma separated list</span>
+                      <span className="text-[10px] text-gray-400 mt-1 block font-medium">Comma separated (set prices per size below)</span>
                     </div>
 
                     <div>
@@ -2118,39 +2136,56 @@ const Admin: React.FC = () => {
                   </div>
 
                   {variantInputs.sizes.split(',').map(s => s.trim()).filter(Boolean).length > 0 && (
-                    <div className="pt-4 border-t border-dashed border-gray-200 dark:border-zinc-850 space-y-2">
+                    <div className="pt-4 border-t border-dashed border-gray-200 dark:border-zinc-850 space-y-3">
                       <span className="block text-xs font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wide">
-                        Toggle Size Stock Status (Click size to toggle OUT-OF-STOCK):
+                        Per-Size Price ({CURRENCY_SYMBOL}) &amp; Stock Availability:
                       </span>
-                      <div className="flex flex-wrap gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {variantInputs.sizes.split(',').map(s => s.trim()).filter(Boolean).map((sz) => {
                           const isOutOfStock = outOfStockSizes.includes(sz);
                           return (
-                            <button
+                            <div
                               key={sz}
-                              type="button"
-                              onClick={() => {
-                                if (isOutOfStock) {
-                                  setOutOfStockSizes(outOfStockSizes.filter(s => s !== sz));
-                                } else {
-                                  setOutOfStockSizes([...outOfStockSizes, sz]);
-                                }
-                              }}
-                              className={`px-3 py-2 rounded-xl text-xs font-bold border-2 transition-all flex items-center gap-1.5 cursor-pointer select-none ${
-                                isOutOfStock
-                                  ? 'bg-red-500/10 border-red-500/40 text-red-500 dark:text-red-400 line-through animate-pulse'
-                                  : 'bg-green-500/10 border-green-500/40 text-green-600 dark:text-green-400 font-sans'
-                              }`}
-                              title={isOutOfStock ? `Mark size "${sz}" back in stock` : `Mark size "${sz}" as out of stock`}
+                              className="flex items-center gap-2 p-2.5 rounded-xl bg-white/70 dark:bg-black/30 border border-gray-200 dark:border-white/10"
                             >
-                              <span className={`w-2 h-2 rounded-full ${isOutOfStock ? 'bg-red-500 animate-pulse' : 'bg-green-500'}`} />
-                              <span>{sz} {isOutOfStock ? '(OUT OF STOCK)' : '(Available)'}</span>
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (isOutOfStock) {
+                                    setOutOfStockSizes(outOfStockSizes.filter(s => s !== sz));
+                                  } else {
+                                    setOutOfStockSizes([...outOfStockSizes, sz]);
+                                  }
+                                }}
+                                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer select-none shrink-0 ${
+                                  isOutOfStock
+                                    ? 'bg-red-500/10 border-red-500/40 text-red-500 dark:text-red-400 line-through'
+                                    : 'bg-green-500/10 border-green-500/40 text-green-600 dark:text-green-400 font-sans'
+                                }`}
+                                title={isOutOfStock ? `Mark size "${sz}" back in stock` : `Mark size "${sz}" as out of stock`}
+                              >
+                                <span className={`w-2 h-2 rounded-full ${isOutOfStock ? 'bg-red-500' : 'bg-green-500'}`} />
+                                <span>{sz}</span>
+                              </button>
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder={`Default (${Number(productForm.price_retail || 0).toLocaleString()})`}
+                                value={sizePricesInput[sz] ?? ''}
+                                onChange={(e) =>
+                                  setSizePricesInput((prev) => ({
+                                    ...prev,
+                                    [sz]: e.target.value,
+                                  }))
+                                }
+                                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500"
+                              />
+                            </div>
                           );
                         })}
                       </div>
                       <p className="text-[10px] text-gray-400 dark:text-gray-500 flex items-center gap-1">
-                        <Lightbulb size={12} className="text-amber-500 shrink-0" /> Flagged sizes will display a distinctive &apos;Out of stock&apos; badge for customers and block them from adding that size to their cart.
+                        <Lightbulb size={12} className="text-amber-500 shrink-0" /> Enter a custom LKR price for each ft/size (or leave blank to use default Price). Click a size badge to toggle Out of Stock.
                       </p>
                     </div>
                   )}

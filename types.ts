@@ -16,6 +16,7 @@ export interface Product {
   studioShadow?: boolean;
   studioScale?: number;
   sizes?: string[];
+  sizePrices?: Record<string, number>;
   outOfStockSizes?: string[];
   colors?: string[];
   materials?: string[];

@@ -1,4 +1,39 @@
-import { CartItem, Coupon } from '../types';
+import { CartItem, Coupon, Product } from '../types';
+
+export function getVariantBasePrice(
+  product: Pick<Product, 'price_retail' | 'sizePrices'>,
+  selectedSize?: string
+): number {
+  if (selectedSize && product.sizePrices) {
+    const custom = Number(product.sizePrices[selectedSize]);
+    if (Number.isFinite(custom) && custom > 0) {
+      return Math.round(custom);
+    }
+  }
+  return Number.isFinite(product.price_retail) ? Math.max(0, Math.round(product.price_retail)) : 0;
+}
+
+export function getPriceRangeSummary(
+  product: Pick<Product, 'price_retail' | 'discount' | 'sizes' | 'sizePrices'>
+): { minPrice: number; maxPrice: number; hasRange: boolean } {
+  const candidates: number[] = [];
+  const validSizes = (product.sizes || []).map((s) => s.trim()).filter(Boolean);
+  if (validSizes.length > 0 && product.sizePrices) {
+    for (const sz of validSizes) {
+      const p = Number(product.sizePrices[sz]);
+      if (Number.isFinite(p) && p > 0) {
+        candidates.push(Math.round(getDiscountedUnitPrice(p, product.discount)));
+      }
+    }
+  }
+  if (candidates.length === 0) {
+    const single = Math.round(getDiscountedUnitPrice(product.price_retail, product.discount));
+    return { minPrice: single, maxPrice: single, hasRange: false };
+  }
+  const minPrice = Math.min(...candidates);
+  const maxPrice = Math.max(...candidates);
+  return { minPrice, maxPrice, hasRange: maxPrice > minPrice };
+}
 
 export function getDiscountedUnitPrice(priceRetail: number, discountPercent?: number): number {
   const safePrice = Number.isFinite(priceRetail) ? Math.max(0, priceRetail) : 0;
