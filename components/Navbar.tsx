@@ -129,7 +129,7 @@ const Navbar: React.FC = () => {
               <Search size={14} className="text-violet-600 dark:text-cyan-400" />
               <span>Search...</span>
               <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-[10px] font-mono text-slate-400 dark:text-gray-400 border border-slate-200 dark:border-white/10">
-                ?K
+                ⌘K
               </kbd>
             </button>
 
@@ -279,4 +279,3 @@ const Navbar: React.FC = () => {
 };
 
 export default Navbar;
-
