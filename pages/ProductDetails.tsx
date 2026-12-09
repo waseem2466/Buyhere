@@ -35,6 +35,8 @@ const ProductDetails: React.FC = () => {
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [qty, setQty] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
   const [copiedShare, setCopiedShare] = useState(false);
@@ -54,6 +56,7 @@ const ProductDetails: React.FC = () => {
       return;
     }
     let cancelled = false;
+    setLoadError(false);
     setActiveImage(0);
     setQty(1);
 
@@ -71,6 +74,7 @@ const ProductDetails: React.FC = () => {
       setSelectedMaterial(cachedMatch.materials?.[0] || '');
       setLoading(false);
     } else {
+      setProduct(null);
       setLoading(true);
     }
 
@@ -111,13 +115,14 @@ const ProductDetails: React.FC = () => {
       .catch(err => {
         if (cancelled) return;
         console.error("ProductDetails: failed to fetch product details:", err instanceof Error ? err.message : String(err));
+        if (!cachedMatch) setLoadError(true);
         setLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, retryCount]);
 
   // Dynamic Browser Title & Schema.org Product JSON-LD
   useEffect(() => {
@@ -231,6 +236,15 @@ const ProductDetails: React.FC = () => {
 
   if (loading) return <div className="h-screen flex items-center justify-center"><div className="w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full animate-spin"></div></div>;
   
+  if (loadError && !product) return (
+    <div role="alert" className="min-h-[60vh] px-6 flex flex-col items-center justify-center gap-4 text-center text-gray-800 dark:text-gray-100">
+      <h2 className="text-2xl font-bold">Could not load this product</h2>
+      <p className="text-sm text-gray-600 dark:text-gray-300">Please check your connection and try again.</p>
+      <button type="button" onClick={() => setRetryCount(value => value + 1)} className="rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white">Try again</button>
+      <Link to="/shop" className="text-purple-600 dark:text-purple-400 hover:underline">Back to Shop</Link>
+    </div>
+  );
+
   if (!product) return (
     <div className="h-screen flex flex-col items-center justify-center gap-4 text-gray-800 dark:text-gray-100">
       <h2 className="text-2xl font-bold">Product not found</h2>

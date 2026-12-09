@@ -183,7 +183,9 @@ class StoreService {
       return product || this.getCachedProductsSync().find(p => p.slug === canonicalSlug || candidates.includes(p.slug));
     } catch (error) {
       console.warn(`Firestore: getProductBySlug failed/timed out for slug: ${slug}. Falling back to cached products.`, error instanceof Error ? error.message : String(error));
-      return this.getCachedProductsSync().find(p => p.slug === canonicalSlug || candidates.includes(p.slug));
+      const cached = this.getCachedProductsSync().find(p => p.slug === canonicalSlug || candidates.includes(p.slug));
+      if (cached) return cached;
+      throw new Error('Unable to load this product right now. Please check your connection and try again.');
     }
   }
 
