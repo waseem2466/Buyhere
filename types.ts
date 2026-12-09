@@ -1,3 +1,17 @@
+export interface ProductSpec {
+  label: string;
+  value: string;
+}
+
+export interface ProductVariationOption {
+  name?: string;
+  size?: string;
+  color?: string;
+  sku?: string;
+  price?: number;
+  stock?: number;
+}
+
 export interface Product {
   id: string;
   title: string;
@@ -11,6 +25,14 @@ export interface Product {
   images: string[];
   featured: boolean;
   createdAt: string;
+  status?: 'published' | 'draft';
+  sku?: string;
+  brand?: string;
+  sourceUrl?: string;
+  supplierPrice?: number;
+  specs?: ProductSpec[];
+  rating?: number;
+  reviewCount?: number;
   studioFrame?: 'minimalist' | 'velvet' | 'marble' | 'glass' | 'wood' | 'none';
   studioReflection?: boolean;
   studioShadow?: boolean;
@@ -104,5 +126,62 @@ export interface ProductReview {
   userName: string;
   rating: number;
   comment: string;
+  createdAt: string;
+}
+
+export type ExtractionMethod =
+  | 'json-ld'
+  | 'open-graph'
+  | 'schema-org'
+  | 'html-selectors'
+  | 'js-hydration'
+  | 'browser-render';
+
+export interface ImportedImageCandidate {
+  url: string;
+  suspiciousReason?: string;
+  importedUrl?: string;
+  bgRemovedUrl?: string;
+}
+
+export interface ExtractedProductData {
+  sourceUrl: string;
+  domain: string;
+  title: string;
+  description: string;
+  images: string[];
+  imageCandidates: ImportedImageCandidate[];
+  originalPrice: number | null;
+  discountPrice: number | null;
+  currency: string;
+  sku: string;
+  brand: string;
+  category: string;
+  specs: ProductSpec[];
+  colors: string[];
+  sizes: string[];
+  variations: ProductVariationOption[];
+  stock: number | null;
+  stockText: string;
+  rating: number | null;
+  reviewCount: number | null;
+  extractionMethod: ExtractionMethod;
+  methodsAttempted: ExtractionMethod[];
+  warnings: string[];
+  requiresJsRendering?: boolean;
+}
+
+export interface ImportLog {
+  id: string;
+  url: string;
+  domain: string;
+  status: 'extracted' | 'draft' | 'published' | 'duplicate' | 'blocked' | 'failed';
+  extractionMethod?: ExtractionMethod;
+  productTitle?: string;
+  productId?: string;
+  sku?: string;
+  supplierPrice?: number;
+  sellingPrice?: number;
+  message?: string;
   createdAt: string;
 }

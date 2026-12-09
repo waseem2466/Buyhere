@@ -32,7 +32,11 @@ service cloud.firestore {
              data.category is string && data.category.size() > 0 && data.category.size() <= 100 &&
              data.images is list && data.images.size() > 0 && data.images.size() <= 10 &&
              data.featured is bool &&
-             data.createdAt is string;
+             data.createdAt is string &&
+             (!data.keys().hasAll(['status']) || (data.status == 'published' || data.status == 'draft')) &&
+             (!data.keys().hasAll(['sku']) || (data.sku is string && data.sku.size() <= 120)) &&
+             (!data.keys().hasAll(['brand']) || (data.brand is string && data.brand.size() <= 120)) &&
+             (!data.keys().hasAll(['sourceUrl']) || (data.sourceUrl is string && data.sourceUrl.size() <= 1000));
     }
 
     function isValidOrder(data) {
@@ -171,6 +175,11 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isSignedIn() && isValidReview(incoming()) && incoming().userId == request.auth.uid;
       allow delete: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+    }
+
+    // Universal Product Importer audit logs (Admin-only)
+    match /importLogs/{logId} {
+      allow read, write: if isAdmin();
     }
   }
 }

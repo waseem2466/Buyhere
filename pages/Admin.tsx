@@ -4,7 +4,7 @@ import {
   Package, Plus, Trash, Search, X, Save, Upload, Edit, 
   ChevronDown, ChevronUp, ShoppingBag, Sparkles, Sliders, 
   TrendingUp, Users, DollarSign, BarChart3, PieChart, Settings, Tag, Layers,
-  Flame, ShoppingCart, AlertTriangle, Lightbulb, CheckCircle2, Wand2, Maximize2, Download, RefreshCw, Share2, Check
+  Flame, ShoppingCart, AlertTriangle, Lightbulb, CheckCircle2, Wand2, Maximize2, Download, RefreshCw, Share2, Check, Globe
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
@@ -33,6 +33,7 @@ import {
 import { fetchLiveLkrPerUsd } from '../utils/fx';
 import { buildProductSocialCaption } from '../utils/share';
 import { computeProductStockDeductions } from '../utils/cartStock';
+import UniversalProductImporter from '../components/UniversalProductImporter';
 
 const CATEGORY_GRADIENT_PRESETS = [
   { label: 'Amber / Orange', value: 'from-amber-500/25 to-orange-500/25' },
@@ -51,7 +52,7 @@ const Admin: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'products' | 'categories' | 'orders' | 'coupons' | 'settings'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'products' | 'importer' | 'categories' | 'orders' | 'coupons' | 'settings'>('dashboard');
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [productSearch, setProductSearch] = useState('');
   const [orderSearch, setOrderSearch] = useState('');
@@ -196,7 +197,7 @@ const Admin: React.FC = () => {
     setRefreshingData(true);
     try {
       const [loadedProducts, loadedOrders, loadedSettings, loadedCoupons, loadedCategories] = await Promise.all([
-        storeService.getProducts().catch(err => {
+        storeService.getProducts({ includeDrafts: true }).catch(err => {
           console.error("Admin: failed to load products:", err instanceof Error ? err.message : String(err));
           return [] as Product[];
         }),
@@ -690,6 +691,7 @@ const Admin: React.FC = () => {
             {([
               { id: 'dashboard', label: 'Analytics Info', Icon: BarChart3 },
               { id: 'products', label: `Products (${products.length})`, Icon: Package },
+              { id: 'importer', label: 'Universal Product Importer', Icon: Globe },
               { id: 'categories', label: `Categories (${categories.length})`, Icon: Layers },
               { id: 'orders', label: `Orders (${orders.length})`, Icon: ShoppingBag },
               { id: 'coupons', label: `Promo Coupons (${coupons.length})`, Icon: Tag },
@@ -1016,6 +1018,16 @@ const Admin: React.FC = () => {
                            <p className="font-semibold text-gray-900 dark:text-white text-sm">{p.title}</p>
                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
                              <span className="text-xs text-gray-400 dark:text-gray-500">{p.category}</span>
+                             {p.status === 'draft' && (
+                               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                                 DRAFT
+                               </span>
+                             )}
+                             {p.sku && (
+                               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-gray-300">
+                                 {p.sku}
+                               </span>
+                             )}
                              {p.discount ? (
                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300">
                                  <Tag size={10} /> {p.discount}% OFF
@@ -1039,6 +1051,19 @@ const Admin: React.FC = () => {
                       </td>
                       <td className="p-4 text-right">
                         <div className="flex justify-end gap-2 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                          {p.status === 'draft' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await storeService.updateProduct({ ...p, status: 'published' });
+                                loadData();
+                              }}
+                              title="Publish draft product to store"
+                              className="px-2.5 py-1 text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 rounded-lg transition-colors cursor-pointer"
+                            >
+                              Publish
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={async () => {
@@ -1076,6 +1101,14 @@ const Admin: React.FC = () => {
               </table>
             </div>
           </div>
+        )}
+
+        {activeTab === 'importer' && (
+          <UniversalProductImporter
+            categories={categories}
+            existingProducts={products}
+            onCatalogUpdated={loadData}
+          />
         )}
 
         {activeTab === 'orders' && (

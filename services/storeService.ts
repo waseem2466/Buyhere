@@ -13,7 +13,7 @@ import {
   setDoc
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { Product, Order, StoreSettings, Coupon, CategoryItem, ProductReview } from '../types';
+import { Product, Order, StoreSettings, Coupon, CategoryItem, ProductReview, ImportLog } from '../types';
 import { MOCK_PRODUCTS, WHATSAPP_NUMBER, DEFAULT_CATEGORIES } from '../constants';
 import { getCandidateProductSlugs, getCanonicalProductSlug } from '../utils/slug';
 import { buildOrderTrackingRecord, computeTrackingPhoneHash } from '../utils/orderTracking';
@@ -120,11 +120,22 @@ class StoreService {
     };
   }
 
-  getCachedProductsSync(): Product[] {
-    return this.getLocalProducts().map((p) => this.normalizeProduct(p));
+  private stripUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+    const clean: Partial<T> = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (v !== undefined) {
+        (clean as Record<string, unknown>)[k] = v;
+      }
+    }
+    return clean;
   }
 
-  async getProducts(): Promise<Product[]> {
+  getCachedProductsSync(options?: { includeDrafts?: boolean }): Product[] {
+    const list = this.getLocalProducts().map((p) => this.normalizeProduct(p));
+    return options?.includeDrafts ? list : list.filter((p) => p.status !== 'draft');
+  }
+
+  async getProducts(options?: { includeDrafts?: boolean }): Promise<Product[]> {
     try {
       const fetchPromise = (async () => {
         const querySnapshot = await getDocs(collection(db, 'products'));
@@ -141,10 +152,10 @@ class StoreService {
 
       const products = await runWithTimeout(fetchPromise, 2500);
       this.saveLocalProducts(products);
-      return products;
+      return options?.includeDrafts ? products : products.filter((p) => p.status !== 'draft');
     } catch (error) {
       console.warn("Firestore: getProducts failed or timed out. Falling back to local/cached data.", error instanceof Error ? error.message : String(error));
-      return this.getLocalProducts().map((p) => this.normalizeProduct(p));
+      return this.getCachedProductsSync(options);
     }
   }
 
@@ -160,7 +171,10 @@ class StoreService {
         const querySnapshot = await getDocs(q);
         if (!querySnapshot.empty) {
           const doc = querySnapshot.docs[0];
-          return this.normalizeProduct({ id: doc.id, ...doc.data() } as Product);
+          const normalized = this.normalizeProduct({ id: doc.id, ...doc.data() } as Product);
+          if (normalized.status !== 'draft') {
+            return normalized;
+          }
         }
         return undefined;
       })();
@@ -175,19 +189,21 @@ class StoreService {
 
   async addProduct(product: Omit<Product, 'id' | 'createdAt'>): Promise<Product> {
     const localId = 'local_' + Math.random().toString(36).substring(2, 9);
+    const createdAt = new Date().toISOString();
+    const cleanPayload = this.stripUndefined({
+      ...product,
+      createdAt,
+    }) as Omit<Product, 'id'>;
+
     const mockProduct: Product = {
       id: localId,
-      ...product,
-      createdAt: new Date().toISOString()
-    };
+      ...cleanPayload,
+    } as Product;
 
     try {
       const addPromise = (async () => {
-        const docRef = await addDoc(collection(db, 'products'), {
-          ...product,
-          createdAt: new Date().toISOString()
-        });
-        return { id: docRef.id, ...product, createdAt: new Date().toISOString() } as Product;
+        const docRef = await addDoc(collection(db, 'products'), cleanPayload);
+        return { id: docRef.id, ...cleanPayload } as Product;
       })();
 
       const added = await runWithTimeout(addPromise, 3000);
@@ -205,14 +221,15 @@ class StoreService {
   }
 
   async updateProduct(product: Product): Promise<void> {
+    const cleanProduct = this.stripUndefined(product as unknown as Record<string, unknown>) as unknown as Product;
     const current = this.getLocalProducts();
-    const updatedList = current.map(p => p.id === product.id ? product : p);
+    const updatedList = current.map(p => p.id === cleanProduct.id ? cleanProduct : p);
     this.saveLocalProducts(updatedList);
 
     try {
       const updatePromise = (async () => {
-        const productRef = doc(db, 'products', product.id);
-        const { id, ...data } = product;
+        const productRef = doc(db, 'products', cleanProduct.id);
+        const { id, ...data } = cleanProduct;
         await updateDoc(productRef, data);
       })();
       await runWithTimeout(updatePromise, 3000);
@@ -835,6 +852,67 @@ class StoreService {
       await runWithTimeout(deleteDoc(doc(db, 'reviews', reviewId)), 2000);
     } catch {
       // Ignore offline/local delete
+    }
+  }
+
+  // Universal Product Importer History & Logs
+  private getLocalImportLogs(): ImportLog[] {
+    try {
+      const raw = localStorage.getItem('cached_import_logs');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private saveLocalImportLogs(logs: ImportLog[]): void {
+    try {
+      localStorage.setItem('cached_import_logs', JSON.stringify(logs.slice(0, 100)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  async getImportLogs(): Promise<ImportLog[]> {
+    try {
+      const fetchPromise = (async () => {
+        const q = query(collection(db, 'importLogs'), orderBy('createdAt', 'desc'));
+        const snap = await getDocs(q);
+        const logs: ImportLog[] = [];
+        snap.forEach((d) => logs.push({ id: d.id, ...d.data() } as ImportLog));
+        return logs;
+      })();
+      const remote = await runWithTimeout(fetchPromise, 2000);
+      this.saveLocalImportLogs(remote);
+      return remote;
+    } catch {
+      return this.getLocalImportLogs();
+    }
+  }
+
+  async addImportLog(entry: Omit<ImportLog, 'id' | 'createdAt'>): Promise<ImportLog> {
+    const createdAt = new Date().toISOString();
+    const cleanPayload = this.stripUndefined({ ...entry, createdAt }) as Omit<ImportLog, 'id'>;
+    const localLog: ImportLog = {
+      id: `imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      ...cleanPayload,
+    } as ImportLog;
+
+    try {
+      const saved = await runWithTimeout(
+        (async () => {
+          const ref = await addDoc(collection(db, 'importLogs'), cleanPayload);
+          return { id: ref.id, ...cleanPayload } as ImportLog;
+        })(),
+        2000
+      );
+      const next = [saved, ...this.getLocalImportLogs().filter((l) => l.id !== saved.id)].slice(0, 100);
+      this.saveLocalImportLogs(next);
+      return saved;
+    } catch {
+      const next = [localLog, ...this.getLocalImportLogs()].slice(0, 100);
+      this.saveLocalImportLogs(next);
+      return localLog;
     }
   }
 }

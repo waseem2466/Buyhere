@@ -21,6 +21,7 @@ interface FirestoreDocument {
   fields?: {
     slug?: { stringValue?: string };
     createdAt?: { stringValue?: string };
+    status?: { stringValue?: string };
   };
 }
 
@@ -80,6 +81,7 @@ async function fetchLiveProductEntries(): Promise<Array<{ slug: string; lastmod:
 
     const data = (await res.json()) as FirestoreListResponse;
     for (const doc of data.documents || []) {
+      if (doc.fields?.status?.stringValue === 'draft') continue;
       const rawSlug = doc.fields?.slug?.stringValue?.trim();
       const slug = rawSlug ? LEGACY_SLUG_ALIASES[rawSlug] || rawSlug : '';
       if (!slug || seenSlugs.has(slug)) continue;

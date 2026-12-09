@@ -18,6 +18,7 @@ interface FirestoreProductDoc {
     slug?: { stringValue?: string };
     description?: { stringValue?: string };
     category?: { stringValue?: string };
+    status?: { stringValue?: string };
     price_retail?: { integerValue?: string; doubleValue?: number };
     discount?: { integerValue?: string; doubleValue?: number };
     images?: { arrayValue?: { values?: Array<{ stringValue?: string }> } };
@@ -75,6 +76,7 @@ async function findProductBySlug(requestedSlug: string): Promise<{
 
   const data = (await res.json()) as { documents?: FirestoreProductDoc[] };
   for (const doc of data.documents || []) {
+    if (doc.fields?.status?.stringValue === 'draft') continue;
     const rawSlug = doc.fields?.slug?.stringValue?.trim();
     if (!rawSlug) continue;
     const docCanonical = getCanonicalSlug(rawSlug);
