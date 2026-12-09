@@ -9,6 +9,28 @@
       "destination": "/api/sitemap"
     },
     {
+      "source": "/product/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Discordbot|Slackbot|Pinterest|Embedly|SkypeUriPreview|Applebot).*"
+        }
+      ],
+      "destination": "/api/share?slug=:slug"
+    },
+    {
+      "source": "/shop/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Discordbot|Slackbot|Pinterest|Embedly|SkypeUriPreview|Applebot).*"
+        }
+      ],
+      "destination": "/api/share?slug=:slug"
+    },
+    {
       "source": "/((?!api/|assets/|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest).*)",
       "destination": "/index.html"
     }

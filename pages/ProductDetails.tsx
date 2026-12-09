@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap, Heart, Clock, Star, Trash2, ChevronRight, Truck, ShieldCheck, Banknote } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap, Heart, Clock, Star, Trash2, ChevronRight, Truck, ShieldCheck, Banknote, Copy, MessageCircle, Send } from 'lucide-react';
 import { storeService } from '../services/storeService';
 import { Product, ProductReview } from '../types';
 import { useCart } from '../context/CartContext';
@@ -11,6 +11,13 @@ import StudioFrame from '../components/StudioFrame';
 import ProductCard from '../components/ProductCard';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { LEGACY_PRODUCT_SLUG_ALIASES } from '../utils/slug';
+import {
+  buildFacebookShareUrl,
+  buildProductShareUrl,
+  buildProductSocialCaption,
+  buildTelegramShareUrl,
+  buildWhatsAppShareUrl,
+} from '../utils/share';
 
 const ProductDetails: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -30,6 +37,8 @@ const ProductDetails: React.FC = () => {
   const [qty, setQty] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
   const [copiedShare, setCopiedShare] = useState(false);
+  const [copiedCaption, setCopiedCaption] = useState(false);
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
 
   // Variant States
   const [selectedSize, setSelectedSize] = useState<string>('');
@@ -180,21 +189,42 @@ const ProductDetails: React.FC = () => {
 
   const handleShare = async () => {
     if (!product) return;
-    const shareUrl = window.location.href;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: product.title, text: product.description, url: shareUrl });
-        return;
-      } catch {
-        // Fallback to clipboard if dismissed/unsupported
-      }
-    }
+    setShareMenuOpen((prev) => !prev);
+  };
+
+  const handleCopyShareLink = async () => {
+    if (!product) return;
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      await navigator.clipboard.writeText(buildProductShareUrl(product.slug));
       setCopiedShare(true);
       setTimeout(() => setCopiedShare(false), 2000);
     } catch {
       // Ignore clipboard failures
+    }
+  };
+
+  const handleCopyCaption = async () => {
+    if (!product) return;
+    try {
+      await navigator.clipboard.writeText(buildProductSocialCaption(product));
+      setCopiedCaption(true);
+      setTimeout(() => setCopiedCaption(false), 2000);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const handleNativeShare = async () => {
+    if (!product || !navigator.share) return;
+    try {
+      await navigator.share({
+        title: product.title,
+        text: buildProductSocialCaption(product),
+        url: buildProductShareUrl(product.slug),
+      });
+      setShareMenuOpen(false);
+    } catch {
+      // User cancelled native share sheet
     }
   };
 
@@ -296,14 +326,77 @@ const ProductDetails: React.FC = () => {
               >
                 <Heart size={18} className={isWishlisted(product.id) ? 'fill-white' : ''} />
               </button>
-              <button
-                type="button"
-                onClick={handleShare}
-                aria-label="Share product"
-                className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full text-gray-500 dark:text-gray-400 transition-colors flex items-center gap-1.5 text-xs font-semibold"
-              >
-                {copiedShare ? <><Check size={16} className="text-green-500" /> Copied</> : <Share2 size={20} />}
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  aria-label="Share product"
+                  aria-expanded={shareMenuOpen}
+                  className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full text-gray-500 dark:text-gray-400 transition-colors flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  <Share2 size={18} />
+                  <span className="hidden sm:inline">Share</span>
+                </button>
+
+                {shareMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-60 p-2 rounded-2xl glass-panel border border-slate-200/80 dark:border-white/15 shadow-2xl z-30 space-y-1 text-xs">
+                    <a
+                      href={buildWhatsAppShareUrl(product)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setShareMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-800 dark:text-gray-100 hover:bg-emerald-500/15 hover:text-emerald-600 dark:hover:text-emerald-300 font-semibold transition-colors"
+                    >
+                      <MessageCircle size={15} className="text-[#25D366]" /> Share on WhatsApp
+                    </a>
+                    <a
+                      href={buildFacebookShareUrl(product.slug)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setShareMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-800 dark:text-gray-100 hover:bg-blue-500/15 hover:text-blue-600 dark:hover:text-blue-300 font-semibold transition-colors"
+                    >
+                      <Share2 size={15} className="text-blue-500" /> Share on Facebook
+                    </a>
+                    <a
+                      href={buildTelegramShareUrl(product)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setShareMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-800 dark:text-gray-100 hover:bg-sky-500/15 hover:text-sky-600 dark:hover:text-sky-300 font-semibold transition-colors"
+                    >
+                      <Send size={15} className="text-sky-500" /> Share on Telegram
+                    </a>
+                    <div className="border-t border-gray-200/60 dark:border-white/10 my-1" />
+                    <button
+                      type="button"
+                      onClick={handleCopyCaption}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-800 dark:text-gray-100 hover:bg-purple-500/15 font-semibold transition-colors text-left"
+                    >
+                      {copiedCaption ? <Check size={15} className="text-emerald-500" /> : <Copy size={15} className="text-purple-500" />}
+                      <span>{copiedCaption ? 'Copied Promo Post!' : 'Copy Social Post + Link'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyShareLink}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-800 dark:text-gray-100 hover:bg-slate-500/15 font-semibold transition-colors text-left"
+                    >
+                      {copiedShare ? <Check size={15} className="text-emerald-500" /> : <Copy size={15} />}
+                      <span>{copiedShare ? 'Link Copied!' : 'Copy Direct Link'}</span>
+                    </button>
+                    {typeof navigator !== 'undefined' && 'share' in navigator && (
+                      <button
+                        type="button"
+                        onClick={handleNativeShare}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-800 dark:text-gray-100 hover:bg-slate-500/15 font-semibold transition-colors text-left"
+                      >
+                        <Share2 size={15} />
+                        <span>Device Share Menu</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 

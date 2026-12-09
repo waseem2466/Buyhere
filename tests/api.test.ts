@@ -5,6 +5,7 @@ import { POST as paypalCreatePost } from '../api/paypal/create-order';
 import { POST as paypalCapturePost } from '../api/paypal/capture-order';
 import { GET as sitemapGet } from '../api/sitemap';
 import { GET as fxRateGet } from '../api/fx/rate';
+import { GET as shareOgGet } from '../api/share';
 import { clearFxCacheForTesting } from '../api/paypal/_client';
 
 describe('Vercel serverless API handlers', () => {
@@ -134,6 +135,49 @@ describe('Vercel serverless API handlers', () => {
     const fbJson = (await fbRes.json()) as { rate: number; source: string };
     expect(fbJson.rate).toBe(334);
     expect(fbJson.source).toBe('fallback');
+  });
+
+  it('renders product OpenGraph metadata for social preview crawlers', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          documents: [
+            {
+              fields: {
+                title: { stringValue: 'Smart Watch <Pro>' },
+                slug: { stringValue: 'smart-watch' },
+                description: { stringValue: 'AMOLED display & health sensors' },
+                category: { stringValue: 'Electrical' },
+                price_retail: { integerValue: '8500' },
+                discount: { integerValue: '10' },
+                images: {
+                  arrayValue: {
+                    values: [
+                      {
+                        stringValue:
+                          'https://res.cloudinary.com/wrsmile/image/upload/v1/wr-smile-supplies/products/watch.png',
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        }),
+      })
+    );
+
+    const res = await shareOgGet(
+      new Request('https://smileandsupplies.vercel.app/api/share?slug=smart-watch')
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toContain('text/html');
+    const html = await res.text();
+    expect(html).toContain('Smart Watch &lt;Pro&gt; — LKR 7,650 (10% OFF)');
+    expect(html).toContain('property="og:image" content="https://res.cloudinary.com/wrsmile/image/upload/f_jpg,q_auto:good,w_1200/v1/wr-smile-supplies/products/watch.png"');
+    expect(html).toContain('property="product:price:amount" content="7650"');
   });
 });
 

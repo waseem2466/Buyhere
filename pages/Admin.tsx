@@ -4,7 +4,7 @@ import {
   Package, Plus, Trash, Search, X, Save, Upload, Edit, 
   ChevronDown, ChevronUp, ShoppingBag, Sparkles, Sliders, 
   TrendingUp, Users, DollarSign, BarChart3, PieChart, Settings, Tag, Layers,
-  Flame, ShoppingCart, AlertTriangle, Lightbulb, CheckCircle2, Wand2, Maximize2, Download, RefreshCw
+  Flame, ShoppingCart, AlertTriangle, Lightbulb, CheckCircle2, Wand2, Maximize2, Download, RefreshCw, Share2, Check
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
@@ -31,6 +31,7 @@ import {
   getDiscountedUnitPrice,
 } from '../utils/pricing';
 import { fetchLiveLkrPerUsd } from '../utils/fx';
+import { buildProductSocialCaption } from '../utils/share';
 
 const CATEGORY_GRADIENT_PRESETS = [
   { label: 'Amber / Orange', value: 'from-amber-500/25 to-orange-500/25' },
@@ -156,6 +157,7 @@ const Admin: React.FC = () => {
   const [uploadingImages, setUploadingImages] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [uploadSuccess, setUploadSuccess] = useState('');
+  const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
 
   // Variant Inputs States (string represent comma separated input)
   const [variantInputs, setVariantInputs] = useState({
@@ -987,6 +989,23 @@ const Admin: React.FC = () => {
                       </td>
                       <td className="p-4 text-right">
                         <div className="flex justify-end gap-2 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(buildProductSocialCaption(p));
+                                setCopiedShareId(p.id);
+                                setTimeout(() => setCopiedShareId((prev) => (prev === p.id ? null : prev)), 1800);
+                              } catch {
+                                // Ignore clipboard failures
+                              }
+                            }}
+                            title="Copy social media promo caption & link"
+                            aria-label={`Share ${p.title}`}
+                            className="p-2 text-cyan-600 dark:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-900/30 rounded-lg transition-colors"
+                          >
+                            {copiedShareId === p.id ? <Check size={16} className="text-emerald-500" /> : <Share2 size={16} />}
+                          </button>
                           <button 
                             onClick={() => openEditModal(p)}
                             className="p-2 text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/30 rounded-lg transition-colors"
