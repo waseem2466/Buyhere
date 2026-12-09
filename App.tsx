@@ -15,8 +15,8 @@ import RouteErrorBoundary from './components/RouteErrorBoundary';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { APP_NAME } from './constants';
 import Home from './pages/Home';
-import Shop from './pages/Shop';
-import ProductDetails from './pages/ProductDetails';
+const Shop = lazyWithRetry(() => import('./pages/Shop'));
+const ProductDetails = lazyWithRetry(() => import('./pages/ProductDetails'));
 
 const Checkout = lazyWithRetry(() => import('./pages/Checkout'));
 const Admin = lazyWithRetry(() => import('./pages/Admin'));

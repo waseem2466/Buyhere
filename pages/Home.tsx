@@ -177,7 +177,7 @@ const Home: React.FC = () => {
             </div>
 
             {/* Editorial Luxury Headline */}
-            <div className="space-y-4">
+            <div className="space-y-4 home-reveal">
               <h1 className="text-4xl sm:text-5xl xl:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.03em] text-slate-900 dark:text-white">
                 Curated Goods.
                 <span className="block mt-1 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 dark:from-white dark:via-violet-300 dark:to-cyan-300 text-transparent bg-clip-text">
@@ -214,7 +214,7 @@ const Home: React.FC = () => {
             <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-1">
               <Link 
                 to="/shop" 
-                className="group/cta px-7 py-3.5 sm:py-4 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-bold hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 shadow-2xl shadow-violet-500/15 flex items-center gap-2.5 text-sm sm:text-base"
+                className="home-primary-cta group/cta px-7 py-3.5 sm:py-4 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-bold hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 shadow-2xl shadow-violet-500/15 flex items-center gap-2.5 text-sm sm:text-base"
               >
                 <span>Explore Collection</span>
                 <ArrowRight size={17} className="group-hover/cta:translate-x-1 transition-transform" />

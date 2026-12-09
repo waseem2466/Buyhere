@@ -158,6 +158,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                 transition={{ type: 'spring', stiffness: 220, damping: 25 }}
                 src={optimizeCloudinaryUrl(product.images[0], { width: 800 })} 
                 alt={product.title} 
+                loading="lazy"
+                decoding="async"
                 className={`w-full h-full object-cover transition-opacity duration-500 ${hasSecondaryImage ? 'group-hover:opacity-0' : ''}`}
                 referrerPolicy="no-referrer"
               />
@@ -165,6 +167,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                 <img
                   src={optimizeCloudinaryUrl(product.images[1], { width: 800 })}
                   alt={`${product.title} preview`}
+                  loading="lazy"
+                  decoding="async"
                   className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 scale-105 transition-all duration-500 pointer-events-none"
                   referrerPolicy="no-referrer"
                 />

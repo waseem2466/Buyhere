@@ -4,6 +4,7 @@
 
 /* Soft layered glass for the storefront introduction and navigation. */
 .home-liquid-intro {
+  position: relative;
   padding: clamp(1.25rem, 3vw, 2.5rem);
   border-radius: 2rem;
   border: 1px solid rgba(255, 255, 255, 0.8);
@@ -11,6 +12,34 @@
   box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 24px 70px rgba(51,40,100,.09);
   -webkit-backdrop-filter: blur(24px) saturate(150%);
   backdrop-filter: blur(24px) saturate(150%);
+}
+
+.home-reveal {
+  animation: home-reveal 650ms cubic-bezier(.2,.7,.2,1) both;
+}
+.home-primary-cta {
+  position: relative;
+  overflow: hidden;
+}
+.home-primary-cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,.25) 50%, transparent 75%);
+  transform: translateX(-150%);
+  pointer-events: none;
+}
+.home-primary-cta:hover::after, .home-primary-cta:focus-visible::after {
+  transform: translateX(150%);
+  transition: transform 700ms ease;
+}
+@keyframes home-reveal {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-reveal, .animate-marquee { animation: none !important; }
+  .home-primary-cta::after { transition: none !important; }
 }
 .dark .home-liquid-intro {
   border-color: rgba(255,255,255,.14);
