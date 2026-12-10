@@ -242,20 +242,24 @@ export function mapToStoreCategory(
   if (existingExact) return existingExact;
 
   const keywordRules: Array<{ keywords: string[]; preferred: string[] }> = [
-    { keywords: ['phone', 'laptop', 'watch', 'earbud', 'headphone', 'charger', 'led', 'camera', 'speaker', 'usb', 'electronic', 'gadget'], preferred: ['Electronics'] },
+    { keywords: ['wallet', 'wallets', 'purse'], preferred: ['Wallets', 'Hand Bags', 'Bags'] },
+    { keywords: ['handbag', 'handbags', 'hand bag', 'hand bags', 'backpack', 'tote', 'bag', 'bags'], preferred: ['Hand Bags', 'Handbags & Bags', 'Bags'] },
+    { keywords: ['baby', 'diaper', 'stroller', 'infant'], preferred: ['Baby Items', 'Baby & Kids'] },
+    { keywords: ['drill', 'grinder', 'sander', 'power tool'], preferred: ['Power Tools', 'Hardware & DIY'] },
+    { keywords: ['wrench', 'hammer', 'screwdriver', 'hand tool', 'hardware'], preferred: ['Hardware & DIY', 'Power Tools'] },
+    { keywords: ['cooker', 'blender', 'kitchen', 'cookware', 'pot', 'pan'], preferred: ['Kitchen', 'Home & Garden'] },
+    { keywords: ['switch', 'socket', 'extension cord', 'electrical'], preferred: ['Electrical'] },
+    { keywords: ['phone', 'phones', 'laptop', 'laptops', 'watch', 'earbud', 'earbuds', 'headphone', 'headphones', 'charger', 'chargers', 'camera', 'cameras', 'speaker', 'speakers', 'usb', 'electronic', 'electronics', 'gadget', 'gadgets'], preferred: ['Tech & Gadgets', 'Electronics', 'Electrical'] },
     { keywords: ['shirt', 'dress', 'jacket', 'jeans', 'hoodie', 'clothing', 'apparel', 'fashion'], preferred: ['Fashion'] },
-    { keywords: ['shoe', 'sneaker', 'boot', 'sandal', 'heel', 'footwear'], preferred: ['Footwear'] },
-    { keywords: ['bag', 'handbag', 'backpack', 'wallet', 'purse', 'tote'], preferred: ['Handbags & Bags', 'Bags'] },
+    { keywords: ['shoe', 'shoes', 'sneaker', 'sneakers', 'boot', 'boots', 'sandal', 'sandals', 'heel', 'heels', 'footwear'], preferred: ['Footwear'] },
     { keywords: ['serum', 'cream', 'skincare', 'makeup', 'perfume', 'beauty', 'cosmetic'], preferred: ['Beauty & Care', 'Beauty'] },
-    { keywords: ['drill', 'wrench', 'tool', 'hammer', 'hardware'], preferred: ['Power Tools'] },
-    { keywords: ['baby', 'diaper', 'stroller', 'infant'], preferred: ['Baby & Kids'] },
     { keywords: ['toy', 'lego', 'puzzle', 'doll', 'game'], preferred: ['Toys'] },
-    { keywords: ['cooker', 'blender', 'kitchen', 'pot', 'pan', 'christmas', 'tree', 'lamp', 'decor', 'home', 'garden'], preferred: ['Home & Garden'] },
+    { keywords: ['christmas', 'tree', 'lamp', 'decor', 'home', 'garden'], preferred: ['Home & Garden'] },
     { keywords: ['car', 'bike', 'auto', 'helmet', 'tire'], preferred: ['Automotive'] },
   ];
 
   for (const rule of keywordRules) {
-    if (rule.keywords.some((kw) => haystack.includes(kw))) {
+    if (rule.keywords.some((kw) => new RegExp(`\\b${kw.replace(/\s+/g, '\\s+')}\\b`, 'i').test(haystack))) {
       for (const pref of rule.preferred) {
         const match = availableCategories.find((c) => c.toLowerCase() === pref.toLowerCase());
         if (match) return match;
