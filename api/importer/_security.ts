@@ -1,15 +1,11 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { getPublicFirestoreProjectId } from '../paypal/_environment.js';
 
 const ALLOWED_ADMIN_EMAILS = new Set([
   'admin@wrsmile.com',
   'waseemkhan2466@gmail.com',
 ]);
-
-const FIREBASE_PROJECT_ID =
-  process.env.FIREBASE_PROJECT_ID?.trim() ||
-  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-  'wr-web-fec66';
 
 const FIREBASE_WEB_API_KEY =
   process.env.FIREBASE_WEB_API_KEY?.trim() ||
@@ -334,7 +330,7 @@ export async function verifyAdminFirebaseToken(
 
     // Fallback: verify `/admins/{uid}` allowlist in Firestore REST
     const adminDocRes = await fetch(
-      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/(default)/documents/admins/${encodeURIComponent(uid)}`,
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(getPublicFirestoreProjectId())}/databases/(default)/documents/admins/${encodeURIComponent(uid)}`,
       { signal: AbortSignal.timeout(4000) }
     );
     if (adminDocRes.ok) {

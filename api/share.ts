@@ -1,12 +1,9 @@
 import { metric } from '@vercel/functions';
+import { getPublicFirestoreProjectId } from './paypal/_environment.js';
 
 const SITE_URL = 'https://smileandsupplies.vercel.app';
 const DEFAULT_IMAGE =
   'https://res.cloudinary.com/wrsmile/image/upload/f_auto,q_auto,w_1200/v1775821064/WR_s_1_1_vvwqdl.png';
-const FIREBASE_PROJECT_ID =
-  process.env.FIREBASE_PROJECT_ID?.trim() ||
-  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-  'wr-web-fec66';
 
 const LEGACY_SLUG_ALIASES: Record<string, string> = {
   'eco-wooden-blocks-playset': 'our-national-4-burner-gas-cooker',
@@ -64,7 +61,7 @@ async function findProductBySlug(requestedSlug: string): Promise<{
   category: string;
 } | null> {
   const targetCanonical = getCanonicalSlug(requestedSlug);
-  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/(default)/documents/products?pageSize=200`;
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(getPublicFirestoreProjectId())}/databases/(default)/documents/products?pageSize=200`;
 
   const res = await fetch(url, {
     signal: AbortSignal.timeout(4000),

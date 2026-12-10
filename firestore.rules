@@ -132,8 +132,12 @@ service cloud.firestore {
 
     // Order collection rule permissions
     match /orders/{orderId} {
-      // Anyone can checkout an order. If user is signed in, enforce match on their own email key if present.
-      allow create: if isValidOrder(incoming()) && 
+      // Client checkouts may only create unpaid pending COD orders; paid PayPal orders are created strictly server-side.
+      allow create: if isValidOrder(incoming()) &&
+                    incoming().status == 'pending' &&
+                    (!incoming().keys().hasAll(['paymentMethod']) || incoming().paymentMethod == 'cod') &&
+                    (!incoming().keys().hasAll(['paymentStatus']) || incoming().paymentStatus == 'unpaid') &&
+                    !incoming().keys().hasAny(['paypalOrderId', 'paypalCaptureId']) &&
                     (!incoming().keys().hasAll(['userEmail']) || !isSignedIn() || incoming().userEmail == request.auth.token.email);
       
       // Dynamic query enforcers checking resource.data context directly to prevent blanket read scraping
@@ -149,7 +153,13 @@ service cloud.firestore {
     match /orderTracking/{orderId} {
       allow get: if true;
       allow list: if false;
-      allow create: if isValidOrderTracking(incoming());
+      // Public clients may create tracking only for unpaid COD orders.
+      // Verified PayPal tracking is written by the server using IAM credentials.
+      allow create: if isValidOrderTracking(incoming()) &&
+                    incoming().status == 'pending' &&
+                    (!incoming().keys().hasAll(['paymentMethod']) || incoming().paymentMethod == 'cod') &&
+                    (!incoming().keys().hasAll(['paymentStatus']) || incoming().paymentStatus == 'unpaid') &&
+                    !incoming().keys().hasAny(['paypalOrderId', 'paypalCaptureId']);
       allow update: if isAdmin() && isValidOrderTracking(incoming());
       allow delete: if isAdmin();
     }

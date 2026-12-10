@@ -29,6 +29,7 @@ const Checkout: React.FC = () => {
   const [stockError, setStockError] = useState('');
   const [paymentMode, setPaymentMode] = useState<'cod' | 'lanka_qr' | 'paypal'>('cod');
   const [paypalError, setPaypalError] = useState('');
+  const paypalCapabilityRef = useRef('');
   const [liveLkrPerUsd, setLiveLkrPerUsd] = useState<number>(DEFAULT_LKR_PER_USD);
   const [fxSource, setFxSource] = useState<'live' | 'fallback'>('fallback');
   const [copiedOrderId, setCopiedOrderId] = useState(false);
@@ -39,6 +40,7 @@ const Checkout: React.FC = () => {
     paymentMethod: 'cod' | 'paypal';
     paypalCaptureId?: string;
     amountUsd?: string;
+    storeOrderId?: string;
     customerName: string;
     shippingAddress: string;
     createdAt: string;
@@ -297,14 +299,16 @@ const Checkout: React.FC = () => {
     paypalOrderId?: string;
     paypalCaptureId?: string;
     amountUsd?: string;
+    storeOrderId?: string;
   }) => {
     const snap = latestStateRef.current;
     const fullAddress = [snap.formData.address.trim(), snap.formData.city.trim(), snap.formData.postalCode.trim()]
       .filter(Boolean)
       .join(', ');
 
-    let createdOrder = null;
+    let createdOrder: { id: string } | null = paymentMeta.storeOrderId ? { id: paymentMeta.storeOrderId } : null;
     try {
+      if (!createdOrder) {
       createdOrder = await storeService.createOrder({
         items: snap.cart,
         total: snap.finalTotal,
@@ -320,6 +324,7 @@ const Checkout: React.FC = () => {
         paypalOrderId: paymentMeta.paypalOrderId,
         paypalCaptureId: paymentMeta.paypalCaptureId,
       });
+      }
     } catch (orderError) {
       console.warn("Could not save order details to database (operating in offline/resilient fallback mode):", orderError instanceof Error ? orderError.message : String(orderError));
     }
@@ -799,6 +804,9 @@ const Checkout: React.FC = () => {
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
                             totalLkr: snap.finalTotal,
+                            items: snap.cart.map(item => ({ productId: item.id, quantity: item.qty, size: item.selectedSize || undefined, color: item.selectedColor || undefined, material: item.selectedMaterial || undefined })),
+                            couponCode: snap.appliedCoupon?.code || undefined,
+                            customer: { name: snap.formData.name.trim(), phone: snap.formData.phone.trim(), address: [snap.formData.address.trim(), snap.formData.city.trim(), snap.formData.postalCode.trim()].filter(Boolean).join(', ') },
                             description: `WR Smile & Supplies (${snap.cart.length} item${snap.cart.length === 1 ? '' : 's'})`,
                           }),
                         });
@@ -808,6 +816,8 @@ const Checkout: React.FC = () => {
                           setPaypalError(msg);
                           throw new Error(msg);
                         }
+                        if (typeof data.capability !== 'string') throw new Error('Payment authorization unavailable.');
+                        paypalCapabilityRef.current = data.capability;
                         return data.id;
                       }}
                       onApprovePayPalOrder={async (orderID: string) => {
@@ -816,7 +826,7 @@ const Checkout: React.FC = () => {
                           const res = await fetch('/api/paypal/capture-order', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ orderID }),
+                            body: JSON.stringify({ orderID, capability: paypalCapabilityRef.current }),
                           });
                           const capture = await res.json();
                           if (!res.ok || capture.status !== 'COMPLETED') {
@@ -828,6 +838,7 @@ const Checkout: React.FC = () => {
                             paypalOrderId: orderID,
                             paypalCaptureId: capture.captureId,
                             amountUsd: capture.amount?.value || estimatedUsd,
+                            storeOrderId: capture.storeOrderId,
                           });
                         } catch (err) {
                           setLoading(false);

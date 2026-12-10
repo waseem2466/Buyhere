@@ -1,13 +1,10 @@
 import { metric } from '@vercel/functions';
+import { getPublicFirestoreProjectId } from './paypal/_environment.js';
 
 const SITE_URL = 'https://smileandsupplies.vercel.app';
 const LEGACY_SLUG_ALIASES: Record<string, string> = {
   'eco-wooden-blocks-playset': 'our-national-4-burner-gas-cooker',
 };
-const FIREBASE_PROJECT_ID =
-  process.env.FIREBASE_PROJECT_ID?.trim() ||
-  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-  'wr-web-fec66';
 
 interface StaticRoute {
   path: string;
@@ -64,7 +61,7 @@ async function fetchLiveProductEntries(): Promise<Array<{ slug: string; lastmod:
 
   for (let page = 0; page < 10; page++) {
     const url = new URL(
-      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/(default)/documents/products`
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(getPublicFirestoreProjectId())}/databases/(default)/documents/products`
     );
     url.searchParams.set('pageSize', '200');
     if (pageToken) {
