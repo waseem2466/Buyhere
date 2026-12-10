@@ -21,25 +21,25 @@ const DELIVERY_ZONES = [
   {
     id: 'colombo',
     label: 'Colombo & Suburbs',
-    eta: '1-2 Business Days',
+    eta: '1–2 Business Days',
     note: 'Priority courier dispatch from hub with Cash on Delivery & Lanka QR support.',
   },
   {
     id: 'metro',
     label: 'Kandy / Galle / Negombo',
-    eta: '2-3 Business Days',
+    eta: '2–3 Business Days',
     note: 'Tracked doorstep courier delivery with live WhatsApp dispatch updates.',
   },
   {
     id: 'island',
     label: 'Island-Wide Sri Lanka',
-    eta: '2-4 Business Days',
+    eta: '2–4 Business Days',
     note: 'Safe island-wide courier reach with PayPal, Lanka QR, or Cash on Delivery.',
   },
 ] as const;
 
 const TRUST_TICKER_ITEMS = [
-  { Icon: Truck, label: 'Island-Wide Express Delivery (1-4 Days)' },
+  { Icon: Truck, label: 'Island-Wide Express Delivery (1–4 Days)' },
   { Icon: Banknote, label: 'Cash on Delivery Across Sri Lanka' },
   { Icon: QrCode, label: 'Lanka QR Local Transfers' },
   { Icon: CreditCard, label: 'PayPal Verified International Checkout' },
@@ -172,7 +172,7 @@ const Home: React.FC = () => {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-              <span className="truncate">Curated in Sri Lanka � Island-Wide Dispatch</span>
+              <span className="truncate">Curated in Sri Lanka · Island-Wide Dispatch</span>
             </div>
 
             {/* Editorial Luxury Headline */}
@@ -230,11 +230,11 @@ const Home: React.FC = () => {
             {/* Architectural Unified Metrics Strip */}
             <div className="grid grid-cols-3 divide-x divide-slate-200/80 dark:divide-white/10 rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 backdrop-blur-xl overflow-hidden shadow-sm">
               <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
-                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{allProducts.length || '-'}</p>
+                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{allProducts.length || '—'}</p>
                 <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider">Products</p>
               </div>
               <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
-                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{categories.length || '-'}</p>
+                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{categories.length || '—'}</p>
                 <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider">Departments</p>
               </div>
               <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
@@ -303,7 +303,7 @@ const Home: React.FC = () => {
                   <div className="absolute top-4 inset-x-4 sm:top-5 sm:inset-x-5 z-10 flex items-center justify-between gap-3 pointer-events-none">
                     <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/45 border border-white/15 backdrop-blur-xl text-[11px] font-bold uppercase tracking-wider text-white pointer-events-auto">
                       <Sparkles size={12} className="text-cyan-300" />
-                      <span>Spotlight � {spotlightProduct.category}</span>
+                      <span>Spotlight · {spotlightProduct.category}</span>
                     </div>
 
                     <div className="flex items-center gap-2 pointer-events-auto">
@@ -580,7 +580,7 @@ const Home: React.FC = () => {
             <div className="text-center py-20 px-6 bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-[32px] backdrop-blur-2xl">
               <p className="text-slate-600 dark:text-gray-400 text-lg">No products found in this category.</p>
               <Link to="/shop" className="text-violet-600 dark:text-cyan-400 hover:underline mt-2 inline-block font-semibold">
-                Explore entire catalog 
+                Explore entire catalog →
               </Link>
             </div>
           ) : (
