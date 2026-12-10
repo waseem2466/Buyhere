@@ -41,6 +41,21 @@ function cleanText(raw: string | undefined | null): string {
     .trim();
 }
 
+function cleanDescription(raw: string | undefined | null): string {
+  if (!raw) return '';
+  const fragment = cheerio.load(raw, {}, false);
+  fragment('script, style, iframe, noscript, svg').remove();
+  fragment('br').replaceWith('\n');
+  fragment('li').prepend(' ').append('\n');
+  fragment('p, div, section, h1, h2, h3, h4, tr').append('\n\n');
+  return fragment.root().text()
+    .replace(/\r\n?/g, '\n')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function parsePriceValue(raw: unknown): { amount: number | null; currency?: string } {
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
     return { amount: Math.round(raw * 100) / 100 };
@@ -50,12 +65,12 @@ function parsePriceValue(raw: unknown): { amount: number | null; currency?: stri
   if (!text) return { amount: null };
 
   let detectedCurrency: string | undefined;
-  if (/\b(LKR|Rs\.?|රු)\b/i.test(text)) detectedCurrency = 'LKR';
+  if (/\b(LKR|Rs\.?|??)\b/i.test(text)) detectedCurrency = 'LKR';
   else if (/\bUSD\b|\$/i.test(text)) detectedCurrency = 'USD';
-  else if (/\bEUR\b|€/i.test(text)) detectedCurrency = 'EUR';
-  else if (/\bGBP\b|£/i.test(text)) detectedCurrency = 'GBP';
-  else if (/\bINR\b|₹/i.test(text)) detectedCurrency = 'INR';
-  else if (/\bCNY\b|\bRMB\b|¥/i.test(text)) detectedCurrency = 'CNY';
+  else if (/\bEUR\b|?/i.test(text)) detectedCurrency = 'EUR';
+  else if (/\bGBP\b|�/i.test(text)) detectedCurrency = 'GBP';
+  else if (/\bINR\b|?/i.test(text)) detectedCurrency = 'INR';
+  else if (/\bCNY\b|\bRMB\b|�/i.test(text)) detectedCurrency = 'CNY';
 
   const match = text.replace(/,/g, '').match(/\d+(?:\.\d{1,2})?/);
   if (!match) return { amount: null, currency: detectedCurrency };
@@ -169,7 +184,7 @@ export function detectBlockedResponse(
   const sample = html.slice(0, 20000).toLowerCase();
 
   if (cfMitigated === 'challenge' || sample.includes('cf-turnstile') || sample.includes('attention required! | cloudflare')) {
-    return 'Blocked by Cloudflare anti-bot challenge. This store restricts automated scraping — enter details manually or upload screenshots.';
+    return 'Blocked by Cloudflare anti-bot challenge. This store restricts automated scraping - enter details manually or upload screenshots.';
   }
   if (sample.includes('g-recaptcha') || sample.includes('hcaptcha') || sample.includes('verify you are human') || sample.includes('px-captcha')) {
     return 'This website requires human CAPTCHA verification and does not permit automated reading.';
@@ -250,7 +265,7 @@ export function extractProductFromHtml(html: string, sourceUrl: string): Extract
     primaryMethod = 'json-ld';
     const prod = jsonLdProducts[0];
     if (typeof prod.name === 'string') title = cleanText(prod.name);
-    if (typeof prod.description === 'string') description = cleanText(prod.description);
+    if (typeof prod.description === 'string') description = cleanDescription(prod.description);
     if (typeof prod.sku === 'string') sku = cleanText(prod.sku);
     else if (typeof prod.mpn === 'string') sku = cleanText(prod.mpn);
     else if (typeof prod.productID === 'string') sku = cleanText(prod.productID);
@@ -459,15 +474,15 @@ export function extractProductFromHtml(html: string, sourceUrl: string): Extract
 
   if (!description || description.length < 25) {
     const descCandidates = [
-      $('.woocommerce-product-details__short-description').text(),
-      $('#product_description').next('p').text(),
-      $('.full-description').text(),
-      $('.short-description').text(),
-      $('[class*="product-description"] p').text(),
-      $('[id*="description"]:not(h1,h2,h3,h4)').first().text(),
+      $('.woocommerce-product-details__short-description').first().html(),
+      $('#product_description').next('p').html(),
+      $('.full-description').first().html(),
+      $('.short-description').first().html(),
+      $('[class*="product-description"]').first().html(),
+      $('[id*="description"]:not(h1,h2,h3,h4)').first().html(),
     ];
     for (const candidate of descCandidates) {
-      const cleaned = cleanText(candidate);
+      const cleaned = cleanDescription(candidate);
       if (cleaned.length >= 25 && !/^product description$/i.test(cleaned)) {
         description = cleaned.slice(0, 3000);
         break;
@@ -669,7 +684,7 @@ export function extractProductFromHtml(html: string, sourceUrl: string): Extract
   }
 
   if (originalPrice === null) {
-    warnings.push('Could not automatically detect a product price on this page — please enter Supplier Price manually.');
+    warnings.push('Could not automatically detect a product price on this page - please enter Supplier Price manually.');
   }
 
   return {
