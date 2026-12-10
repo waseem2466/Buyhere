@@ -164,12 +164,6 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (!bulkCategory && categoryNames.length > 0) {
-      setBulkCategory(categoryNames[0]);
-    }
-  }, [bulkCategory, categoryNames]);
-
   const loadImportLogs = async () => {
     setLoadingLogs(true);
     try {
@@ -313,7 +307,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
       reviewCount: null,
       extractionMethod: 'html-selectors',
       methodsAttempted: [],
-      warnings: ['Manual entry mode opened — fill details, upload/paste clean images, and set your selling price below.'],
+      warnings: ['Manual entry mode opened - fill details, upload/paste clean images, and set your selling price below.'],
     });
   };
 
@@ -873,7 +867,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-gray-200/70 dark:border-white/10">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/15 border border-violet-500/25 text-violet-700 dark:text-violet-300 text-[11px] font-bold uppercase tracking-wider mb-2">
-            <Globe size={13} /> WR Smile &amp; Supplies · Simplifying life, one smile at a time.
+            <Globe size={13} /> WR Smile &amp; Supplies � Simplifying life, one smile at a time.
           </div>
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
             Universal Product Importer
@@ -967,7 +961,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                Extraction order: JSON-LD → Open Graph → Schema.org → HTML Selectors → JS Hydration. SSRF-protected &amp; blocks private/internal IPs.
+                Extraction order: JSON-LD  Open Graph  Schema.org  HTML Selectors  JS Hydration. SSRF-protected &amp; blocks private/internal IPs.
               </p>
               <div className="flex items-center gap-3">
                 <button
@@ -990,7 +984,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
             {showHtmlPaste && (
               <div className="pt-3 border-t border-gray-200/70 dark:border-white/10 space-y-2.5">
                 <p className="text-xs text-gray-600 dark:text-gray-300">
-                  If a store rate-limits cloud servers (HTTP 429), open the product page in your browser, press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+U</kbd> → <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+A</kbd> → <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+C</kbd>, paste the HTML here, and extract instantly:
+                  If a store rate-limits cloud servers (HTTP 429), open the product page in your browser, press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+U</kbd>  <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+A</kbd>  <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+C</kbd>, paste the HTML here, and extract instantly:
                 </p>
                 <textarea
                   rows={4}
@@ -1054,7 +1048,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                   </span>
                   {extracted.rating && (
                     <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
-                      ★ {extracted.rating} {extracted.reviewCount ? `(${extracted.reviewCount})` : ''}
+                      ? {extracted.rating} {extracted.reviewCount ? `(${extracted.reviewCount})` : ''}
                     </span>
                   )}
                 </div>
@@ -1376,7 +1370,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         <span className="text-gray-500">My Selling Price:</span>
                         <span className="font-extrabold text-gray-900 dark:text-white">
                           {CURRENCY_SYMBOL} {pricing.sellingPrice.toLocaleString()}
-                          {pricing.discountPercent > 0 ? ` (${pricing.discountPercent}% OFF → ${CURRENCY_SYMBOL} ${pricing.customerPayPrice.toLocaleString()})` : ''}
+                          {pricing.discountPercent > 0 ? ` (${pricing.discountPercent}% OFF  ${CURRENCY_SYMBOL} ${pricing.customerPayPrice.toLocaleString()})` : ''}
                         </span>
                       </div>
                       <div className="flex justify-between">
@@ -1708,6 +1702,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                     onChange={(e) => setBulkCategory(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/15 text-xs font-semibold text-gray-900 dark:text-white"
                   >
+                    <option value="">Automatically suggest for each product</option>
                     {(categoryNames.length > 0 ? categoryNames : ['Electronics']).map((c) => (
                       <option key={c} value={c}>
                         {c}
@@ -1971,7 +1966,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         <p className="text-[10px] text-gray-400 truncate">{log.url}</p>
                       </td>
                       <td className="p-3 font-mono uppercase text-[10px] text-gray-600 dark:text-gray-300">
-                        {log.extractionMethod || '—'}
+                        {log.extractionMethod || '-'}
                       </td>
                       <td className="p-3">
                         <span
@@ -1987,10 +1982,10 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         </span>
                       </td>
                       <td className="p-3 font-semibold text-gray-900 dark:text-white">
-                        {log.sellingPrice ? `${CURRENCY_SYMBOL} ${log.sellingPrice.toLocaleString()}` : '—'}
+                        {log.sellingPrice ? `${CURRENCY_SYMBOL} ${log.sellingPrice.toLocaleString()}` : '-'}
                       </td>
                       <td className="p-3 text-gray-600 dark:text-gray-300 max-w-sm">
-                        {log.message || '—'}
+                        {log.message || '-'}
                       </td>
                     </tr>
                   ))}
