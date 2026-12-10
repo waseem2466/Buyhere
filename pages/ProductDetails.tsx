@@ -127,7 +127,7 @@ const ProductDetails: React.FC = () => {
   // Dynamic Browser Title & Schema.org Product JSON-LD
   useEffect(() => {
     if (!product) return;
-    document.title = `${product.title} — ${APP_NAME}`;
+    document.title = `${product.title} - ${APP_NAME}`;
     const finalPrice = product.discount ? Math.round(product.price_retail * (1 - product.discount / 100)) : product.price_retail;
     const avg = reviews.length > 0 ? Number((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)) : undefined;
     const ld: Record<string, unknown> = {
@@ -446,15 +446,18 @@ const ProductDetails: React.FC = () => {
                   {CURRENCY_SYMBOL} {activeBasePrice.toLocaleString()}
                 </span>
                 <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-                  Save {product.discount}% · {CURRENCY_SYMBOL} {savingsAmount.toLocaleString()}
+                  Save {product.discount}% � {CURRENCY_SYMBOL} {savingsAmount.toLocaleString()}
                 </span>
               </>
             ) : null}
           </div>
 
-          <p className="text-gray-600 dark:text-gray-300 leading-relaxed mb-8 text-base sm:text-lg whitespace-pre-line break-words [overflow-wrap:anywhere]">
-            {product.description}
-          </p>
+          {product.description && (
+            <section aria-labelledby="product-description-heading" className="mb-8 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/65 dark:bg-white/[0.04] p-5 sm:p-6">
+              <h2 id="product-description-heading" className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">Product details</h2>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-base whitespace-pre-line break-words [overflow-wrap:anywhere]">{product.description}</p>
+            </section>
+          )}
 
           <div className="space-y-6 pt-6 border-t border-gray-200/50 dark:border-gray-700/50">
             {/* COLOR VARIANT PICKER */}
@@ -604,7 +607,7 @@ const ProductDetails: React.FC = () => {
             <div className="grid grid-cols-3 gap-2 pt-3 border-t border-gray-200/50 dark:border-white/10 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
               <div className="flex items-center gap-1.5 rounded-xl bg-white/50 dark:bg-white/5 px-2.5 py-2 border border-gray-200/60 dark:border-white/10">
                 <Truck size={14} className="text-cyan-500 shrink-0" />
-                <span className="truncate">1–4 Day Courier</span>
+                <span className="truncate">1-4 Day Courier</span>
               </div>
               <div className="flex items-center gap-1.5 rounded-xl bg-white/50 dark:bg-white/5 px-2.5 py-2 border border-gray-200/60 dark:border-white/10">
                 <ShieldCheck size={14} className="text-emerald-500 shrink-0" />
@@ -773,7 +776,7 @@ const ProductDetails: React.FC = () => {
           <div className="flex items-center justify-between mb-8">
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white">You May Also Like</h2>
             <button onClick={() => navigate('/shop')} className="text-sm font-semibold text-purple-600 dark:text-purple-400 hover:underline">
-              View All →
+              View All 
             </button>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-8">
@@ -800,7 +803,7 @@ const ProductDetails: React.FC = () => {
                 <Clock size={20} className="text-cyan-500" /> Recently Viewed
               </h2>
               <button onClick={() => navigate('/shop')} className="text-sm font-semibold text-cyan-600 dark:text-cyan-400 hover:underline">
-                Browse Catalog →
+                Browse Catalog 
               </button>
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-8">
