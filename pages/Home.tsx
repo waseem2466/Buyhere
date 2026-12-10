@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, Sparkles, Wrench, Headphones, Truck, QrCode, CreditCard,
-  Banknote, Clock, ChevronLeft, ChevronRight, Plus, Check, ShieldCheck,
+  Banknote, Clock, ChevronLeft, ChevronRight, Plus, ShieldCheck,
   RotateCcw, Tag, MapPin, MessageCircle, ShoppingBag, Utensils
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -21,25 +21,25 @@ const DELIVERY_ZONES = [
   {
     id: 'colombo',
     label: 'Colombo & Suburbs',
-    eta: '1–2 Business Days',
+    eta: '1-2 Business Days',
     note: 'Priority courier dispatch from hub with Cash on Delivery & Lanka QR support.',
   },
   {
     id: 'metro',
     label: 'Kandy / Galle / Negombo',
-    eta: '2–3 Business Days',
+    eta: '2-3 Business Days',
     note: 'Tracked doorstep courier delivery with live WhatsApp dispatch updates.',
   },
   {
     id: 'island',
     label: 'Island-Wide Sri Lanka',
-    eta: '2–4 Business Days',
+    eta: '2-4 Business Days',
     note: 'Safe island-wide courier reach with PayPal, Lanka QR, or Cash on Delivery.',
   },
 ] as const;
 
 const TRUST_TICKER_ITEMS = [
-  { Icon: Truck, label: 'Island-Wide Express Delivery (1–4 Days)' },
+  { Icon: Truck, label: 'Island-Wide Express Delivery (1-4 Days)' },
   { Icon: Banknote, label: 'Cash on Delivery Across Sri Lanka' },
   { Icon: QrCode, label: 'Lanka QR Local Transfers' },
   { Icon: CreditCard, label: 'PayPal Verified International Checkout' },
@@ -61,7 +61,6 @@ const Home: React.FC = () => {
   const [loading, setLoading] = useState(initialProducts.length === 0);
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [isSpotlightPaused, setIsSpotlightPaused] = useState(false);
-  const [spotlightAdded, setSpotlightAdded] = useState(false);
   const [selectedZone, setSelectedZone] = useState<string>('colombo');
   const navigate = useNavigate();
   const { addToCart } = useCart();
@@ -97,19 +96,17 @@ const Home: React.FC = () => {
   }, [featuredProducts.length, isSpotlightPaused]);
 
   const spotlightProduct = featuredProducts[spotlightIndex] || null;
+  const spotlightUnavailable = Boolean(spotlightProduct && (spotlightProduct.stock <= 0 ||
+    (spotlightProduct.sizes?.some(size => size.trim()) && spotlightProduct.sizes.filter(size => size.trim()).every(size => spotlightProduct.outOfStockSizes?.includes(size)))));
   const activeZone = DELIVERY_ZONES.find((z) => z.id === selectedZone) || DELIVERY_ZONES[0];
 
   const handleSpotlightQuickAdd = (product: Product) => {
-    const availableSizes = product.sizes?.filter(s => s.trim() !== '' && !product.outOfStockSizes?.includes(s)) || [];
-    addToCart(
-      product,
-      1,
-      availableSizes[0] || product.sizes?.[0] || undefined,
-      product.colors?.[0] || undefined,
-      product.materials?.[0] || undefined
-    );
-    setSpotlightAdded(true);
-    setTimeout(() => setSpotlightAdded(false), 1300);
+    if (product.stock <= 0) return;
+    if (product.sizes?.some(s => s.trim()) || product.colors?.length || product.materials?.length) {
+      navigate(`/product/${product.slug}`);
+      return;
+    }
+    addToCart(product, 1);
   };
 
   const filteredHomeProducts = useMemo(() => {
@@ -175,20 +172,20 @@ const Home: React.FC = () => {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-              <span className="truncate">Curated in Sri Lanka · Island-Wide Dispatch</span>
+              <span className="truncate">Curated in Sri Lanka � Island-Wide Dispatch</span>
             </div>
 
             {/* Editorial Luxury Headline */}
             <div className="space-y-4 home-reveal">
-              <h1 className="text-4xl sm:text-5xl xl:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.03em] text-slate-900 dark:text-white">
-                Curated Goods.
+              <h1 className="text-[2.6rem] sm:text-5xl xl:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.04em] text-slate-900 dark:text-white">
+                Everyday finds.
                 <span className="block mt-1 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 dark:from-white dark:via-violet-300 dark:to-cyan-300 text-transparent bg-clip-text">
-                  Elevated Living.
+                  Made for you.
                 </span>
               </h1>
 
               <p className="text-slate-600 dark:text-gray-300/90 text-base sm:text-lg leading-relaxed max-w-lg">
-                Pro-grade power tools, smart electronics, genuine leathercraft, footwear &amp; modern home essentials — inspected for quality and delivered to your door.
+                Discover thoughtful finds for your everyday, selected to bring a little more ease and inspiration to your life.
               </p>
             </div>
 
@@ -213,18 +210,18 @@ const Home: React.FC = () => {
             </div>
 
             {/* Primary & Secondary CTAs */}
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-1">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 pt-1">
               <Link 
                 to="/shop" 
-                className="home-primary-cta group/cta px-7 py-3.5 sm:py-4 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-bold hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 shadow-2xl shadow-violet-500/15 flex items-center gap-2.5 text-sm sm:text-base"
+                className="home-primary-cta group/cta px-7 py-3.5 sm:py-4 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-bold hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 shadow-2xl shadow-violet-500/15 flex items-center justify-center gap-2.5 text-sm sm:text-base"
               >
-                <span>Explore Collection</span>
+                <span>Shop the collection</span>
                 <ArrowRight size={17} className="group-hover/cta:translate-x-1 transition-transform" />
               </Link>
 
               <a 
                 href="#categories" 
-                className="px-6 py-3.5 sm:py-4 rounded-2xl border border-slate-200 dark:border-white/15 bg-white/75 dark:bg-white/[0.04] backdrop-blur-xl hover:bg-white dark:hover:bg-white/10 transition-all font-semibold text-sm sm:text-base text-slate-800 dark:text-gray-100"
+                className="px-6 py-3.5 sm:py-4 rounded-2xl border border-slate-200 dark:border-white/15 bg-white/75 dark:bg-white/[0.04] backdrop-blur-xl hover:bg-white dark:hover:bg-white/10 transition-all font-semibold text-sm sm:text-base text-center text-slate-800 dark:text-gray-100"
               >
                 Browse Departments
               </a>
@@ -233,16 +230,16 @@ const Home: React.FC = () => {
             {/* Architectural Unified Metrics Strip */}
             <div className="grid grid-cols-3 divide-x divide-slate-200/80 dark:divide-white/10 rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 backdrop-blur-xl overflow-hidden shadow-sm">
               <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
-                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">5K+</p>
-                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider truncate">Curated Goods</p>
+                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{allProducts.length || '-'}</p>
+                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider">Products</p>
               </div>
               <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
-                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">2K+</p>
-                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider truncate">Happy Buyers</p>
+                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{categories.length || '-'}</p>
+                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider">Departments</p>
               </div>
               <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
-                <p className="text-lg sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-violet-600 to-cyan-500 dark:from-violet-300 dark:to-cyan-300 text-transparent bg-clip-text">1–4d</p>
-                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider truncate">Island Courier</p>
+                <p className="text-lg sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-violet-600 to-cyan-500 dark:from-violet-300 dark:to-cyan-300 text-transparent bg-clip-text">LK</p>
+                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider">Island-wide</p>
               </div>
             </div>
           </div>
@@ -306,7 +303,7 @@ const Home: React.FC = () => {
                   <div className="absolute top-4 inset-x-4 sm:top-5 sm:inset-x-5 z-10 flex items-center justify-between gap-3 pointer-events-none">
                     <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/45 border border-white/15 backdrop-blur-xl text-[11px] font-bold uppercase tracking-wider text-white pointer-events-auto">
                       <Sparkles size={12} className="text-cyan-300" />
-                      <span>Spotlight · {spotlightProduct.category}</span>
+                      <span>Spotlight � {spotlightProduct.category}</span>
                     </div>
 
                     <div className="flex items-center gap-2 pointer-events-auto">
@@ -367,7 +364,7 @@ const Home: React.FC = () => {
                             </span>
                           ) : null}
                           <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300/90 ml-auto sm:ml-2">
-                            {spotlightProduct.stock > 0 ? 'In Stock' : 'Sold Out'}
+                            {spotlightUnavailable ? 'Sold Out' : 'In Stock'}
                           </span>
                         </div>
                       </div>
@@ -376,14 +373,11 @@ const Home: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleSpotlightQuickAdd(spotlightProduct)}
-                          className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                            spotlightAdded
-                              ? 'bg-emerald-500 text-white'
-                              : 'bg-white text-slate-950 hover:bg-cyan-300'
-                          }`}
+                          disabled={spotlightUnavailable}
+                          className="px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all bg-white text-slate-950 hover:bg-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed"
                         >
-                          {spotlightAdded ? <Check size={14} /> : <Plus size={14} />}
-                          <span>{spotlightAdded ? 'Added' : 'Add to Bag'}</span>
+                          <Plus size={14} />
+                          <span>{spotlightUnavailable ? 'Sold Out' : (spotlightProduct.sizes?.some(s => s.trim()) || spotlightProduct.colors?.length || spotlightProduct.materials?.length) ? 'Choose Options' : 'Add to Bag'}</span>
                         </button>
                         <Link
                           to={`/product/${spotlightProduct.slug}`}
@@ -470,7 +464,7 @@ const Home: React.FC = () => {
               </div>
               <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">Shop by Category</h2>
               <p className="text-slate-600 dark:text-gray-400 mt-1.5 text-sm">
-                Explore our signature collections across hardware, tech, fashion, and home essentials.
+                Explore the collections and find something that feels just right for you.
               </p>
             </div>
 
@@ -483,14 +477,14 @@ const Home: React.FC = () => {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             {featuredHomeCategories.map((category) => {
               const count = categoryCounts[categoryKey(category.name)] || 0;
               return (
-                <div
+                <Link
                   key={category.id}
-                  onClick={() => handleCategoryClick(category.name)}
-                  className="group relative p-6 rounded-3xl bg-white/80 dark:bg-white/[0.035] border border-slate-200/90 dark:border-white/10 hover:border-violet-400/70 dark:hover:border-white/25 backdrop-blur-xl hover:-translate-y-1.5 hover:bg-white dark:hover:bg-white/[0.06] transition-all duration-300 cursor-pointer overflow-hidden shadow-sm hover:shadow-2xl"
+                  to={`/shop?category=${encodeURIComponent(category.name)}`}
+                  className="group relative p-4 sm:p-6 rounded-3xl bg-white/80 dark:bg-white/[0.035] border border-slate-200/90 dark:border-white/10 hover:border-violet-400/70 dark:hover:border-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 backdrop-blur-xl hover:-translate-y-1.5 hover:bg-white dark:hover:bg-white/[0.06] transition-all duration-300 overflow-hidden shadow-sm hover:shadow-2xl"
                 >
                   {/* Subtle Ambient Corner Sheen */}
                   <div className={`absolute -top-8 -right-8 w-32 h-32 bg-gradient-to-br ${category.gradient || 'from-violet-500/20 to-cyan-500/20'} blur-2xl rounded-full opacity-50 group-hover:opacity-95 transition-opacity`} />
@@ -504,7 +498,7 @@ const Home: React.FC = () => {
                     </span>
                   </div>
 
-                  <h3 className="relative text-lg font-bold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-cyan-300 transition-colors">
+                  <h3 className="relative text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-cyan-300 transition-colors">
                     {category.name}
                   </h3>
                   <p className="relative text-slate-600 dark:text-gray-400 text-xs mt-1.5 leading-relaxed line-clamp-2">
@@ -514,7 +508,7 @@ const Home: React.FC = () => {
                     <span>Explore Collection</span>
                     <ArrowRight size={13} className="group-hover:translate-x-1 transition-transform" />
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>
@@ -552,6 +546,7 @@ const Home: React.FC = () => {
                   <button
                     key={tab.name}
                     onClick={() => setSelectedHomeCategory(tab.name)}
+                    aria-pressed={isActive}
                     className={`relative px-4 py-2 rounded-full text-xs font-semibold tracking-wide flex items-center gap-1.5 transition-colors duration-200 outline-none cursor-pointer ${
                       isActive
                         ? 'text-white dark:text-slate-950'
@@ -585,7 +580,7 @@ const Home: React.FC = () => {
             <div className="text-center py-20 px-6 bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-[32px] backdrop-blur-2xl">
               <p className="text-slate-600 dark:text-gray-400 text-lg">No products found in this category.</p>
               <Link to="/shop" className="text-violet-600 dark:text-cyan-400 hover:underline mt-2 inline-block font-semibold">
-                Explore entire catalog →
+                Explore entire catalog 
               </Link>
             </div>
           ) : (
