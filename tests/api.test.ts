@@ -169,6 +169,7 @@ describe('Vercel serverless API handlers', () => {
                 slug: { stringValue: 'smart-watch' },
                 description: { stringValue: 'AMOLED display & health sensors' },
                 category: { stringValue: 'Electrical' },
+                videoUrl: { stringValue: 'https://res.cloudinary.com/wrsmile/video/upload/v1/watch.mp4' },
                 price_retail: { integerValue: '8500' },
                 discount: { integerValue: '10' },
                 images: {
@@ -212,7 +213,23 @@ describe('Vercel serverless API handlers', () => {
     const botHtml = await botRes.text();
     expect(botHtml).toContain('<h1>Smart Watch &lt;Pro&gt;</h1>');
     expect(botHtml).toContain('https://schema.org/InStock');
+    expect(botHtml).toContain('OfferShippingDetails');
+    expect(botHtml).toContain('MerchantReturnPolicy');
+    expect(botHtml).toContain('VideoObject');
     expect(botHtml).not.toContain('http-equiv="refresh"');
+
+    const shopBotRes = await shareOgGet(
+      new Request('https://smileandsupplies.vercel.app/api/share?page=shop&category=Electrical', {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+        },
+      })
+    );
+    expect(shopBotRes.status).toBe(200);
+    const shopHtml = await shopBotRes.text();
+    expect(shopHtml).toContain('"@type":"ItemList"');
+    expect(shopHtml).toContain('/product/smart-watch');
+    expect(shopHtml).not.toContain('http-equiv="refresh"');
 
     const botHeadRes = await shareOgHead(
       new Request('https://smileandsupplies.vercel.app/api/share?slug=smart-watch', {

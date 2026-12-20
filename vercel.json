@@ -9,6 +9,17 @@
       "destination": "/api/sitemap"
     },
     {
+      "source": "/shop",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|AdsBot-Google|Google-InspectionTool|Storebot-Google|Bingbot|bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Discordbot|Slackbot|Pinterest|Embedly|SkypeUriPreview|Applebot).*"
+        }
+      ],
+      "destination": "/api/share?page=shop"
+    },
+    {
       "source": "/product/:slug",
       "has": [
         {

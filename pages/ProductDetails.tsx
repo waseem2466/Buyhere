@@ -14,6 +14,7 @@ import { isPlayableProductVideoUrl } from '../utils/video';
 import { buildProductInquiryWhatsAppUrl, getProductStockSummary } from '../utils/stockDisplay';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { LEGACY_PRODUCT_SLUG_ALIASES } from '../utils/slug';
+import { buildProductJsonLd, setDocumentMeta } from '../utils/seo';
 import {
   buildFacebookShareUrl,
   buildProductShareUrl,
@@ -127,35 +128,34 @@ const ProductDetails: React.FC = () => {
     };
   }, [slug, retryCount]);
 
-  // Dynamic Browser Title & Schema.org Product JSON-LD
+  // Dynamic Browser Title, Meta Tags, Canonical URL & Schema.org Product JSON-LD
   useEffect(() => {
-    if (!product) return;
-    document.title = `${product.title} — ${APP_NAME}`;
-    const finalPrice = product.discount ? Math.round(product.price_retail * (1 - product.discount / 100)) : product.price_retail;
-    const avg = reviews.length > 0 ? Number((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)) : undefined;
-    const ld: Record<string, unknown> = {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: product.title,
-      image: product.images,
-      description: product.description,
-      category: product.category,
-      brand: { '@type': 'Brand', name: APP_NAME },
-      offers: {
-        '@type': 'Offer',
-        priceCurrency: 'LKR',
-        price: finalPrice,
-        availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-        url: window.location.href,
-      },
-    };
-    if (avg && reviews.length > 0) {
-      ld.aggregateRating = {
-        '@type': 'AggregateRating',
-        ratingValue: avg,
-        reviewCount: reviews.length,
-      };
+    if (!product) {
+      if (!loading) {
+        setDocumentMeta({
+          title: `Product Not Found — ${APP_NAME}`,
+          description: 'Explore live products at WR Smile & Supplies Sri Lanka.',
+          canonicalUrl: window.location.href.split('?')[0],
+          robots: 'noindex, nofollow',
+        });
+      }
+      return;
     }
+
+    const canonicalUrl = buildProductShareUrl(product.slug || product.id);
+    const finalPrice = product.discount
+      ? Math.round(product.price_retail * (1 - product.discount / 100))
+      : product.price_retail;
+    const priceLabel = finalPrice > 0 ? ` — LKR ${finalPrice.toLocaleString()}` : '';
+
+    setDocumentMeta({
+      title: `${product.title}${priceLabel} | ${APP_NAME}`,
+      description: `${product.description || product.title} — Island-wide COD, LankaQR & Card/PayPal at WR Smile & Supplies Sri Lanka.`,
+      canonicalUrl,
+      robots: 'index, follow',
+    });
+
+    const ld = buildProductJsonLd(product, canonicalUrl, reviews);
 
     let script = document.getElementById('product-jsonld') as HTMLScriptElement | null;
     if (!script) {
@@ -168,7 +168,7 @@ const ProductDetails: React.FC = () => {
     return () => {
       script?.remove();
     };
-  }, [product, reviews]);
+  }, [product, reviews, loading]);
 
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
