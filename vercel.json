@@ -9,6 +9,10 @@
       "destination": "/api/sitemap"
     },
     {
+      "source": "/merchant-feed.xml",
+      "destination": "/api/sitemap?format=merchant"
+    },
+    {
       "source": "/shop",
       "has": [
         {
@@ -42,7 +46,7 @@
       "destination": "/api/share?slug=:slug"
     },
     {
-      "source": "/((?!api/|assets/|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest).*)",
+      "source": "/((?!api/|assets/|robots\\.txt|sitemap\\.xml|merchant-feed\\.xml|manifest\\.webmanifest).*)",
       "destination": "/index.html"
     }
   ]

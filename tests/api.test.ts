@@ -133,6 +133,63 @@ describe('Vercel serverless API handlers', () => {
     expect(fallbackXml).toContain('https://smileandsupplies.vercel.app/shop');
   });
 
+  it('generates Google Merchant Center XML feed with prices, discounts, stock, and identifier_exists=false', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          documents: [
+            {
+              name: 'projects/wr-web-fec66/databases/(default)/documents/products/prod_watch',
+              fields: {
+                title: { stringValue: 'Smart Watch <Pro>' },
+                slug: { stringValue: 'smart-watch-pro' },
+                description: { stringValue: 'AMOLED fitness tracker' },
+                category: { stringValue: 'Tech & Gadgets' },
+                price_retail: { integerValue: '10000' },
+                discount: { integerValue: '15' },
+                stock: { integerValue: '5' },
+                images: {
+                  arrayValue: {
+                    values: [
+                      { stringValue: 'https://res.cloudinary.com/wrsmile/image/upload/v1/watch1.jpg' },
+                      { stringValue: 'https://res.cloudinary.com/wrsmile/image/upload/v1/watch2.jpg' },
+                    ],
+                  },
+                },
+              },
+            },
+            {
+              name: 'projects/wr-web-fec66/databases/(default)/documents/products/prod_draft',
+              fields: {
+                title: { stringValue: 'Draft Hidden' },
+                status: { stringValue: 'draft' },
+                price_retail: { integerValue: '5000' },
+                images: { arrayValue: { values: [{ stringValue: 'https://res.cloudinary.com/wrsmile/image/upload/v1/d.jpg' }] } },
+              },
+            },
+          ],
+        }),
+      })
+    );
+
+    const res = await sitemapGet(
+      new Request('https://smileandsupplies.vercel.app/api/sitemap?format=merchant')
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toContain('application/xml');
+    const xml = await res.text();
+    expect(xml).toContain('xmlns:g="http://base.google.com/ns/1.0"');
+    expect(xml).toContain('<g:id>prod_watch</g:id>');
+    expect(xml).toContain('<g:price>10000.00 LKR</g:price>');
+    expect(xml).toContain('<g:sale_price>8500.00 LKR</g:sale_price>');
+    expect(xml).toContain('<g:availability>in_stock</g:availability>');
+    expect(xml).toContain('<g:identifier_exists>false</g:identifier_exists>');
+    expect(xml).toContain('<g:additional_image_link>https://res.cloudinary.com/wrsmile/image/upload/v1/watch2.jpg</g:additional_image_link>');
+    expect(xml).not.toContain('Draft Hidden');
+  });
+
   it('fetches live USD/LKR FX rate, tries secondary provider on error, and falls back cleanly', async () => {
     vi.stubGlobal(
       'fetch',
