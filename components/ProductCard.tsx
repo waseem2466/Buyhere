@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Check, Eye, Tag, Heart } from 'lucide-react';
+import { Plus, Check, Eye, Tag, Heart, Play } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Product } from '../types';
 import { CURRENCY_SYMBOL } from '../constants';
@@ -10,6 +10,8 @@ import StudioFrame from './StudioFrame';
 import QuickViewModal from './QuickViewModal';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { getPriceRangeSummary } from '../utils/pricing';
+import { getProductStockSummary } from '../utils/stockDisplay';
+import { isPlayableProductVideoUrl } from '../utils/video';
 
 interface ProductCardProps {
   product: Product;
@@ -30,6 +32,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const isAllSizesOutOfStock = product.sizes && product.sizes.filter(s => s.trim() !== '').length > 0 && 
     product.sizes.filter(s => s.trim() !== '').every(size => product.outOfStockSizes?.includes(size));
   const isOutOfStock = product.stock <= 0 || isAllSizesOutOfStock;
+  const stockSummary = getProductStockSummary(product);
+  const hasVideo = isPlayableProductVideoUrl(product.videoUrl);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -106,6 +110,11 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         {isOutOfStock && (
           <div className="absolute top-4 left-4 z-10 bg-red-600 text-white text-[10px] font-black tracking-widest uppercase px-3 py-1.5 rounded-full shadow-md">
             SOLD OUT
+          </div>
+        )}
+        {hasVideo && !isOutOfStock && (
+          <div className="absolute bottom-3 left-3 z-10 bg-black/75 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1 border border-white/15 pointer-events-none">
+            <Play size={10} className="fill-white" /> Video
           </div>
         )}
 
@@ -222,9 +231,21 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               <p className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest truncate">
                 {product.category}
               </p>
-              {!isOutOfStock && product.stock <= 15 && (
-                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25">
-                  Only {product.stock} left
+              {stockSummary.tone === 'out' ? (
+                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/25">
+                  Out of Stock
+                </span>
+              ) : (
+                <span
+                  className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                    stockSummary.tone === 'low'
+                      ? 'bg-red-500/15 text-red-600 dark:text-red-300 border-red-500/25'
+                      : stockSummary.tone === 'medium'
+                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/25'
+                        : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/25'
+                  }`}
+                >
+                  {stockSummary.badgeText}
                 </span>
               )}
             </div>

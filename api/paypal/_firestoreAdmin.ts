@@ -5,7 +5,10 @@ import {
   assertSafePaymentEnvironment,
   getPaymentFirestoreRoot,
   getPaymentProjectId,
+  getProductionOidcConfig,
   getSandboxOidcConfig,
+  hasOidcEnvConfigured,
+  type OidcFederationConfig,
 } from './_environment.js';
 
 // Production uses a scoped Firebase service account JSON secret; sandbox previews use keyless OIDC federation.
@@ -47,14 +50,10 @@ async function resolveVercelOidcJwt(audience: string): Promise<string> {
   }
 }
 
-async function getKeylessSandboxFirestoreToken(): Promise<string> {
-  assertSafePaymentEnvironment();
-  const projectId = getPaymentProjectId();
-  if (projectId !== 'wr-smile-test') {
-    throw new Error('Keyless OIDC authentication is restricted to the isolated wr-smile-test project.');
-  }
-
-  const oidcConfig = getSandboxOidcConfig();
+async function exchangeVercelOidcForFirestoreToken(
+  oidcConfig: OidcFederationConfig,
+  modeLabel: 'sandbox' | 'production'
+): Promise<string> {
   const audience = `//iam.googleapis.com/projects/${oidcConfig.projectNumber}/locations/global/workloadIdentityPools/${oidcConfig.poolId}/providers/${oidcConfig.providerId}`;
   const oidcToken = await resolveVercelOidcJwt(`https:${audience}`);
   const stsBody = new URLSearchParams({
@@ -96,7 +95,7 @@ async function getKeylessSandboxFirestoreToken(): Promise<string> {
   });
 
   if (!iamRes.ok) {
-    throw new Error('Unable to impersonate sandbox Firestore service account.');
+    throw new Error(`Unable to impersonate ${modeLabel} Firestore service account.`);
   }
   const iamData = (await iamRes.json()) as { accessToken?: string };
   if (!iamData.accessToken) {
@@ -108,7 +107,19 @@ async function getKeylessSandboxFirestoreToken(): Promise<string> {
 
 export async function getFirestoreAdminToken(): Promise<string> {
   if (process.env.VERCEL_ENV !== 'production') {
-    return getKeylessSandboxFirestoreToken();
+    assertSafePaymentEnvironment();
+    if (getPaymentProjectId() !== 'wr-smile-test') {
+      throw new Error('Keyless OIDC sandbox authentication is restricted to wr-smile-test.');
+    }
+    return exchangeVercelOidcForFirestoreToken(getSandboxOidcConfig(), 'sandbox');
+  }
+
+  assertSafePaymentEnvironment();
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()) {
+    if (hasOidcEnvConfigured()) {
+      return exchangeVercelOidcForFirestoreToken(getProductionOidcConfig(), 'production');
+    }
+    throw new Error('Server order storage is not configured.');
   }
 
   const account = serviceAccount();

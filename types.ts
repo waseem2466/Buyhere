@@ -23,6 +23,7 @@ export interface Product {
   stock: number;
   category: string;
   images: string[];
+  videoUrl?: string;
   featured: boolean;
   createdAt: string;
   status?: 'published' | 'draft';
@@ -98,6 +99,9 @@ export interface StoreSettings {
   whatsappNumber: string;
   whatsappWebhookEnabled: boolean;
   whatsappWebhookUrl: string;
+  googleSpreadsheetUrl?: string;
+  googleSheetsWebhookUrl?: string;
+  googleSheetsSyncEnabled?: boolean;
 }
 
 export interface CategoryItem {
@@ -151,6 +155,7 @@ export interface ExtractedProductData {
   description: string;
   images: string[];
   imageCandidates: ImportedImageCandidate[];
+  videoUrl?: string;
   originalPrice: number | null;
   discountPrice: number | null;
   currency: string;

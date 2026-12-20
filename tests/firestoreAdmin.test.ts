@@ -99,4 +99,23 @@ describe('server order storage credentials', () => {
     await expect(createOrderRecord('PAYPAL123', { total: 1000 }, 'test-token')).resolves.toBe('exists');
     expect(fetchMock.mock.calls[0][0]).toContain('currentDocument.exists=false');
   });
+
+  it('supports keyless Vercel OIDC authentication in production strictly for wr-web-fec66', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_JSON', '');
+    vi.stubEnv('GCP_PROJECT_NUMBER', '386363692786');
+    vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_ID', 'prod-pool');
+    vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID', 'vercel');
+    vi.stubEnv('GCP_SERVICE_ACCOUNT_EMAIL', 'vercel-paypal-live@wr-web-fec66.iam.gserviceaccount.com');
+
+    vi.mocked(getVercelOidcToken).mockResolvedValueOnce('header.prod-oidc.jwt');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: 'sts-prod-token' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ accessToken: 'iam-prod-datastore-token' }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getFirestoreAdminToken()).resolves.toBe('iam-prod-datastore-token');
+    expect(fetchMock.mock.calls[1][0]).toContain('vercel-paypal-live%40wr-web-fec66.iam.gserviceaccount.com:generateAccessToken');
+  });
 });

@@ -23,6 +23,7 @@ import {
   Tag,
   Trash2,
   Upload,
+  Video,
   Wand2,
   X,
 } from 'lucide-react';
@@ -50,6 +51,9 @@ import {
 import { estimatePayPalBreakdown } from '../utils/pricing';
 import { slugifyProductTitle } from '../utils/slug';
 import ImageCropModal from './ImageCropModal';
+import ProductVideoPlayer from './ProductVideoPlayer';
+import { uploadProductVideoToCloudinary } from '../utils/cloudinaryVideoUpload';
+import { isPlayableProductVideoUrl } from '../utils/video';
 
 interface UniversalProductImporterProps {
   categories: CategoryItem[];
@@ -140,6 +144,9 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
   const [reviewColors, setReviewColors] = useState('');
   const [reviewMaterials, setReviewMaterials] = useState('');
   const [reviewFeatured, setReviewFeatured] = useState(false);
+  const [reviewVideoUrl, setReviewVideoUrl] = useState('');
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const videoFileInputRef = useRef<HTMLInputElement | null>(null);
   const [reviewSpecs, setReviewSpecs] = useState<ProductSpec[]>([]);
   const [galleryItems, setGalleryItems] = useState<GalleryItemState[]>([]);
   const [customReplaceUrl, setCustomReplaceUrl] = useState('');
@@ -242,6 +249,8 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
     setReviewSizes(data.sizes.join(', '));
     setReviewColors(data.colors.join(', '));
     setReviewMaterials('');
+    setReviewFeatured(false);
+    setReviewVideoUrl(data.videoUrl || '');
     setReviewSpecs(data.specs || []);
     setIsEditingReview(true);
 
@@ -618,6 +627,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
         stock: Math.max(0, Math.round(Number(reviewStock) || 0)),
         category: reviewCategory || categoryNames[0] || 'Electronics',
         images: finalImages.slice(0, 10),
+        ...(reviewVideoUrl.trim() ? { videoUrl: reviewVideoUrl.trim().slice(0, 1000) } : {}),
         featured: reviewFeatured,
         status: publishStatus,
         ...(reviewSku.trim() ? { sku: reviewSku.trim().slice(0, 120) } : {}),
@@ -677,6 +687,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
     setReviewSku('');
     setReviewBrand('');
     setReviewDescription('');
+    setReviewVideoUrl('');
     setReviewSpecs([]);
     setGalleryItems([]);
     setReadError('');
@@ -843,6 +854,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
           stock: row.extracted?.stock !== null && row.extracted?.stock !== undefined ? row.extracted.stock : 0,
           category: row.category || categoryNames[0] || 'Electronics',
           images: hostedImages.length > 0 ? hostedImages : ['https://res.cloudinary.com/wrsmile/image/upload/f_auto,q_auto,w_800/v1775821064/WR_s_1_1_vvwqdl.png'],
+          ...(row.extracted?.videoUrl ? { videoUrl: row.extracted.videoUrl.slice(0, 1000) } : {}),
           featured: false,
           status: publishStatus,
           ...(row.sku ? { sku: row.sku } : {}),
@@ -1277,6 +1289,70 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         </div>
                       ))}
                     </div>
+                  </div>
+
+                  {/* Product Demo Video (Optional) */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white/70 dark:bg-white/5 border border-gray-200 dark:border-white/10 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                        <Video size={16} className="text-violet-500" /> Product Demo Video
+                      </h3>
+                      <input
+                        ref={videoFileInputRef}
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          setUploadingVideo(true);
+                          try {
+                            const url = await uploadProductVideoToCloudinary(file, getAdminAuthHeaders);
+                            setReviewVideoUrl(url);
+                            setActionBanner({ type: 'success', text: 'Product video uploaded to Cloudinary CDN.' });
+                          } catch (err) {
+                            setActionBanner({
+                              type: 'error',
+                              text: err instanceof Error ? err.message : 'Video upload failed.',
+                            });
+                          } finally {
+                            setUploadingVideo(false);
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        disabled={uploadingVideo}
+                        onClick={() => videoFileInputRef.current?.click()}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        <Upload size={12} /> {uploadingVideo ? 'Uploading...' : 'Upload Video'}
+                      </button>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={reviewVideoUrl}
+                        onChange={(e) => setReviewVideoUrl(e.target.value)}
+                        placeholder="YouTube, Shorts, or MP4/WebM video URL..."
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-xs text-gray-900 dark:text-white outline-none"
+                      />
+                      {reviewVideoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setReviewVideoUrl('')}
+                          className="shrink-0 px-2.5 py-2 rounded-xl border border-red-200 dark:border-red-500/30 text-red-500 text-xs font-bold cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    {isPlayableProductVideoUrl(reviewVideoUrl) && (
+                      <div className="aspect-video rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-black">
+                        <ProductVideoPlayer url={reviewVideoUrl} title={reviewTitle || 'Imported product'} />
+                      </div>
+                    )}
                   </div>
 
                   {/* Automatic Price Calculator */}

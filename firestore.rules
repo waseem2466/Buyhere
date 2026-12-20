@@ -37,7 +37,8 @@ service cloud.firestore {
              (!data.keys().hasAll(['status']) || (data.status == 'published' || data.status == 'draft')) &&
              (!data.keys().hasAll(['sku']) || (data.sku is string && data.sku.size() <= 120)) &&
              (!data.keys().hasAll(['brand']) || (data.brand is string && data.brand.size() <= 120)) &&
-             (!data.keys().hasAll(['sourceUrl']) || (data.sourceUrl is string && data.sourceUrl.size() <= 1000));
+             (!data.keys().hasAll(['sourceUrl']) || (data.sourceUrl is string && data.sourceUrl.size() <= 1000)) &&
+             (!data.keys().hasAll(['videoUrl']) || (data.videoUrl is string && data.videoUrl.size() <= 1000));
     }
 
     function isValidOrder(data) {

@@ -12,22 +12,21 @@ export function isSandboxPaymentMode(): boolean {
   return process.env.VERCEL_ENV !== 'production';
 }
 
-/** Validate and return the Google Cloud Workload Identity config for sandbox previews. */
-export function getSandboxOidcConfig(): OidcFederationConfig {
+function getOidcConfigForProject(targetProjectId: string, scopeLabel: string): OidcFederationConfig {
   const projectNumber = process.env.GCP_PROJECT_NUMBER?.trim() || '';
   const poolId = process.env.GCP_WORKLOAD_IDENTITY_POOL_ID?.trim() || '';
   const providerId = process.env.GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID?.trim() || '';
   const serviceAccountEmail = process.env.GCP_SERVICE_ACCOUNT_EMAIL?.trim() || '';
 
   if (!/^\d{6,20}$/.test(projectNumber)) {
-    throw new Error('Test payments are unavailable until an isolated test database is configured.');
+    throw new Error(`${scopeLabel} payment authentication is missing a valid Google Cloud project number.`);
   }
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(poolId) || !/^[A-Za-z0-9_-]{1,64}$/.test(providerId)) {
-    throw new Error('Test payments are unavailable until an isolated test database is configured.');
+    throw new Error(`${scopeLabel} payment authentication is missing valid Workload Identity pool settings.`);
   }
-  const expectedSuffix = `@${SANDBOX_PROJECT_ID}.iam.gserviceaccount.com`;
+  const expectedSuffix = `@${targetProjectId}.iam.gserviceaccount.com`;
   if (!serviceAccountEmail.toLowerCase().endsWith(expectedSuffix) || serviceAccountEmail.includes('/')) {
-    throw new Error('Sandbox service account must belong strictly to the isolated wr-smile-test project.');
+    throw new Error(`${scopeLabel} service account must belong strictly to the ${targetProjectId} project.`);
   }
 
   return {
@@ -38,12 +37,40 @@ export function getSandboxOidcConfig(): OidcFederationConfig {
   };
 }
 
+export function hasOidcEnvConfigured(): boolean {
+  return Boolean(
+    process.env.GCP_PROJECT_NUMBER?.trim() ||
+      process.env.GCP_WORKLOAD_IDENTITY_POOL_ID?.trim() ||
+      process.env.GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID?.trim() ||
+      process.env.GCP_SERVICE_ACCOUNT_EMAIL?.trim()
+  );
+}
+
+/** Validate and return the Google Cloud Workload Identity config for sandbox previews. */
+export function getSandboxOidcConfig(): OidcFederationConfig {
+  return getOidcConfigForProject(SANDBOX_PROJECT_ID, 'Sandbox');
+}
+
+/** Validate and return the Google Cloud Workload Identity config for live production. */
+export function getProductionOidcConfig(): OidcFederationConfig {
+  return getOidcConfigForProject(PRODUCTION_PROJECT_ID, 'Production');
+}
+
 /** Fail closed unless the active deployment uses strictly isolated credentials for its target database. */
 export function assertSafePaymentEnvironment(): void {
   if (process.env.VERCEL_ENV === 'production') {
     const projectId = getPaymentProjectId();
     if (projectId !== PRODUCTION_PROJECT_ID) {
       throw new Error('Production payments must target the live Firebase project.');
+    }
+    if (
+      process.env.GCP_SERVICE_ACCOUNT_EMAIL?.includes(SANDBOX_PROJECT_ID) ||
+      process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.includes(SANDBOX_PROJECT_ID)
+    ) {
+      throw new Error('Sandbox credentials are not allowed in production payments.');
+    }
+    if (!process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim() && hasOidcEnvConfigured()) {
+      getProductionOidcConfig();
     }
     return;
   }

@@ -14,9 +14,10 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { Product, Order, StoreSettings, Coupon, CategoryItem, ProductReview, ImportLog } from '../types';
-import { MOCK_PRODUCTS, WHATSAPP_NUMBER, DEFAULT_CATEGORIES } from '../constants';
+import { MOCK_PRODUCTS, WHATSAPP_NUMBER, DEFAULT_CATEGORIES, GOOGLE_WORKSPACE_SHEET_URL } from '../constants';
 import { getCandidateProductSlugs, getCanonicalProductSlug } from '../utils/slug';
 import { buildOrderTrackingRecord, computeTrackingPhoneHash } from '../utils/orderTracking';
+import { categoryKey, uniqueCategories } from '../utils/categories';
 
 enum OperationType {
   CREATE = 'create',
@@ -111,7 +112,7 @@ class StoreService {
 
       const products = (payload.products as Product[]).map((p) => this.normalizeProduct(p));
       const categories = Array.isArray(payload.categories)
-        ? ([...payload.categories] as CategoryItem[]).sort((a, b) => a.name.localeCompare(b.name))
+        ? uniqueCategories([...(payload.categories as CategoryItem[])]).sort((a, b) => a.name.localeCompare(b.name))
         : [];
 
       if (products.length > 0) this.saveLocalProducts(products);
@@ -123,6 +124,77 @@ class StoreService {
     } catch {
       return null;
     }
+  }
+
+  private getCachedWorkspaceSettings(): StoreSettings | null {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem('store_settings');
+      return raw ? (JSON.parse(raw) as StoreSettings) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private triggerWorkspaceSync(payload: Record<string, unknown>, requireAdminAuth: boolean): void {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+    void (async () => {
+      try {
+        const cached = this.getCachedWorkspaceSettings();
+        if (cached && !cached.googleSheetsSyncEnabled) return;
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (requireAdminAuth && auth.currentUser) {
+          await auth.authStateReady();
+          const token = await auth.currentUser.getIdToken();
+          if (token) headers.Authorization = `Bearer ${token}`;
+        }
+        await fetch('/api/workspace/sync', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+        });
+      } catch {
+        // Background Google Workspace sync must never block storefront or Admin actions
+      }
+    })();
+  }
+
+  /** Push full catalog, categories, and orders snapshot to the configured Google Workspace Sheet. */
+  async syncAllToGoogleWorkspace(params: {
+    products: Product[];
+    orders: Order[];
+    categories: CategoryItem[];
+    webhookUrl?: string;
+  }): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+    await auth.authStateReady();
+    const token = await auth.currentUser?.getIdToken();
+    const categoryCounts = new Map<string, number>();
+    params.products.forEach((p) => {
+      const k = categoryKey(p.category);
+      categoryCounts.set(k, (categoryCounts.get(k) || 0) + 1);
+    });
+    const res = await fetch('/api/workspace/sync', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        event: 'full.sync',
+        ...(params.webhookUrl?.trim() ? { webhookUrl: params.webhookUrl.trim() } : {}),
+        products: params.products,
+        orders: params.orders,
+        categories: params.categories.map((c) => ({
+          ...c,
+          productCount: categoryCounts.get(categoryKey(c.name)) || 0,
+        })),
+      }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; skipped?: boolean; error?: string };
+    if (!res.ok) {
+      throw new Error(data.error || `Sync failed (HTTP ${res.status}).`);
+    }
+    return { ok: Boolean(data.ok), skipped: data.skipped };
   }
 
   private getCacheKey(base: string): string {
@@ -338,6 +410,7 @@ class StoreService {
       const current = this.getLocalProducts().filter(p => p.id !== localId);
       current.unshift(added);
       this.saveLocalProducts(current);
+      this.triggerWorkspaceSync({ event: 'product.upsert', product: added }, true);
       return added;
     } catch (error) {
       console.warn("Firestore: addProduct failed/timed out. Falling back to local localStorage update.", error instanceof Error ? error.message : String(error));
@@ -361,6 +434,7 @@ class StoreService {
         await updateDoc(productRef, data);
       })();
       await runWithTimeout(updatePromise, 3000);
+      this.triggerWorkspaceSync({ event: 'product.upsert', product: cleanProduct }, true);
     } catch (error) {
       console.warn(`Firestore: updateProduct failed/timed out for ${product.id}. Change persists in local storage.`, error instanceof Error ? error.message : String(error));
     }
@@ -374,6 +448,7 @@ class StoreService {
     try {
       const deletePromise = deleteDoc(doc(db, 'products', id));
       await runWithTimeout(deletePromise, 3000);
+      this.triggerWorkspaceSync({ event: 'product.delete', productId: id }, true);
     } catch (error) {
       console.warn(`Firestore: deleteProduct failed/timed out for product ${id}. Local cache remains updated.`, error instanceof Error ? error.message : String(error));
     }
@@ -472,6 +547,7 @@ class StoreService {
 
       const created = await runWithTimeout(addPromise, 2500);
       this.saveLocalOrders([created]);
+      this.triggerWorkspaceSync({ event: 'order.upsert', order: created }, false);
       return { ...created, persisted: true };
     } catch (error) {
       console.warn("Firestore: createOrder failed or timed out. Operates in elegant offline checkout mode.", error instanceof Error ? error.message : String(error));
@@ -556,6 +632,9 @@ class StoreService {
         }
       })();
       await runWithTimeout(updatePromise, 2500);
+      if (orderSnapshot) {
+        this.triggerWorkspaceSync({ event: 'order.upsert', order: { ...orderSnapshot, ...patch } }, true);
+      }
     } catch (error) {
       console.warn(`Firestore: updateOrderStatus failed or timed out for order ${orderId}. Changes persistent in local cache.`, error instanceof Error ? error.message : String(error));
     }
@@ -593,7 +672,10 @@ class StoreService {
     const defaultSettings: StoreSettings = {
       whatsappNumber: WHATSAPP_NUMBER,
       whatsappWebhookEnabled: false,
-      whatsappWebhookUrl: ""
+      whatsappWebhookUrl: "",
+      googleSpreadsheetUrl: GOOGLE_WORKSPACE_SHEET_URL,
+      googleSheetsWebhookUrl: "",
+      googleSheetsSyncEnabled: false,
     };
 
     try {
@@ -606,6 +688,9 @@ class StoreService {
             whatsappNumber: data.whatsappNumber || WHATSAPP_NUMBER,
             whatsappWebhookEnabled: data.whatsappWebhookEnabled ?? false,
             whatsappWebhookUrl: data.whatsappWebhookUrl || "",
+            googleSpreadsheetUrl: data.googleSpreadsheetUrl || GOOGLE_WORKSPACE_SHEET_URL,
+            googleSheetsWebhookUrl: data.googleSheetsWebhookUrl || "",
+            googleSheetsSyncEnabled: data.googleSheetsSyncEnabled ?? false,
           };
         }
         return defaultSettings;
@@ -783,7 +868,7 @@ class StoreService {
       if (local) {
         const parsed: CategoryItem[] = JSON.parse(local);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          return uniqueCategories(parsed);
         }
       }
     } catch (e) {
@@ -794,7 +879,7 @@ class StoreService {
 
   private saveLocalCategories(categories: CategoryItem[]): void {
     try {
-      localStorage.setItem(this.getCacheKey('cached_categories'), JSON.stringify(categories));
+      localStorage.setItem(this.getCacheKey('cached_categories'), JSON.stringify(uniqueCategories(categories)));
     } catch (e) {
       console.warn("Failed to serialize categories to localStorage:", e instanceof Error ? e.message : String(e));
     }
@@ -806,7 +891,7 @@ class StoreService {
       const col = collection(db, 'categories');
       const created: CategoryItem[] = [];
       DEFAULT_CATEGORIES.forEach((cat) => {
-        const docRef = doc(col);
+        const docRef = doc(col, cat.id);
         const { id, ...data } = cat;
         const payload = { ...data, createdAt: new Date().toISOString() };
         batch.set(docRef, payload);
@@ -825,12 +910,12 @@ class StoreService {
   }
 
   getCachedCategoriesSync(): CategoryItem[] {
-    return this.getLocalCategories();
+    return uniqueCategories(this.getLocalCategories());
   }
 
   async getCategories(): Promise<CategoryItem[]> {
     if (this.recentEdgeCategories && Date.now() - this.recentEdgeCategories.fetchedAt < 10_000) {
-      return this.recentEdgeCategories.data;
+      return uniqueCategories(this.recentEdgeCategories.data);
     }
     if (this.inflightCategories) return this.inflightCategories;
 
@@ -845,7 +930,7 @@ class StoreService {
           if (list.length === 0) {
             return auth.currentUser ? await this.seedCategories() : DEFAULT_CATEGORIES;
           }
-          return list.sort((a, b) => a.name.localeCompare(b.name));
+          return uniqueCategories(list).sort((a, b) => a.name.localeCompare(b.name));
         })();
 
         const categories = await runWithTimeout(fetchPromise, 1500);
@@ -861,6 +946,32 @@ class StoreService {
 
     this.inflightCategories = task;
     return task;
+  }
+
+  /** Remove duplicate category documents from Firestore while preserving one canonical entry per name. */
+  async cleanupDuplicateCategories(): Promise<{ removed: number; kept: number }> {
+    const snapshot = await getDocs(collection(db, 'categories'));
+    const seen = new Set<string>();
+    const duplicateIds: string[] = [];
+
+    snapshot.forEach((d) => {
+      const name = String(d.data()?.name || '');
+      const key = categoryKey(name);
+      if (!key || seen.has(key)) {
+        duplicateIds.push(d.id);
+      } else {
+        seen.add(key);
+      }
+    });
+
+    for (let i = 0; i < duplicateIds.length; i += 400) {
+      const batch = writeBatch(db);
+      duplicateIds.slice(i, i + 400).forEach((id) => batch.delete(doc(db, 'categories', id)));
+      await batch.commit();
+    }
+
+    this.recentEdgeCategories = null;
+    return { removed: duplicateIds.length, kept: seen.size };
   }
 
   async addCategory(category: Omit<CategoryItem, 'id' | 'createdAt'>): Promise<CategoryItem> {

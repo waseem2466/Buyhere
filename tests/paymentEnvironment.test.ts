@@ -52,4 +52,15 @@ it('never routes production traffic to the test project', () => {
   vi.stubEnv('PAYMENT_TEST_FIREBASE_PROJECT_ID', 'wr-smile-test');
   expect(getPaymentProjectId()).toBe('wr-web-fec66');
   expect(getPublicFirestoreProjectId()).toBe('wr-web-fec66');
+
+  // Rejects sandbox OIDC service accounts on production
+  vi.stubEnv('GCP_SERVICE_ACCOUNT_EMAIL', 'vercel-paypal-test@wr-smile-test.iam.gserviceaccount.com');
+  expect(() => assertSafePaymentEnvironment()).toThrow(/Sandbox credentials are not allowed/i);
+
+  // Allows live OIDC service accounts strictly scoped to wr-web-fec66
+  vi.stubEnv('GCP_PROJECT_NUMBER', '386363692786');
+  vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_ID', 'prod-pool');
+  vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID', 'vercel');
+  vi.stubEnv('GCP_SERVICE_ACCOUNT_EMAIL', 'vercel-paypal-live@wr-web-fec66.iam.gserviceaccount.com');
+  expect(() => assertSafePaymentEnvironment()).not.toThrow();
 });

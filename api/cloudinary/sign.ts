@@ -4,6 +4,7 @@ import { verifyAdminFirebaseToken } from '../importer/_security.js';
 
 interface SignRequestBody {
   folder?: string;
+  resourceType?: 'image' | 'video';
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -39,24 +40,33 @@ export async function POST(request: Request): Promise<Response> {
       body = {};
     }
 
-    const safeSubfolder = body.folder === 'categories' ? 'categories' : 'products';
+    const resourceType = body.resourceType === 'video' ? 'video' : 'image';
+    const safeSubfolder =
+      resourceType === 'video'
+        ? 'videos'
+        : body.folder === 'categories'
+          ? 'categories'
+          : 'products';
     const folder = `wr-smile-supplies/${safeSubfolder}`;
     const timestamp = Math.floor(Date.now() / 1000);
     // Free-plan friendly incoming cap: keeps storage lean without consuming paid add-ons
-    const transformation = 'c_limit,w_1600,h_1600,q_auto:good';
+    const transformation = resourceType === 'video' ? '' : 'c_limit,w_1600,h_1600,q_auto:good';
 
     // Cloudinary requires alphabetical parameter order before appending api_secret
-    const paramsToSign = `folder=${folder}&timestamp=${timestamp}&transformation=${transformation}${apiSecret}`;
+    const paramsToSign = transformation
+      ? `folder=${folder}&timestamp=${timestamp}&transformation=${transformation}${apiSecret}`
+      : `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
     const signature = createHash('sha1').update(paramsToSign).digest('hex');
 
-    metric('cloudinary.sign_requested', 1, { outcome: 'success' });
+    metric('cloudinary.sign_requested', 1, { outcome: 'success', resourceType });
     return Response.json({
       cloudName,
       apiKey,
       timestamp,
       signature,
       folder,
-      transformation,
+      resourceType,
+      ...(transformation ? { transformation } : {}),
     });
   } catch (error) {
     console.error('Cloudinary sign error:', error);

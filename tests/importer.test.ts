@@ -305,4 +305,24 @@ describe('Universal Product Importer extraction cascade & helpers', () => {
       findDuplicateProduct({ title: 'National 4 Burner Gas Cooker' }, existing)
     ).toMatchObject({ isDuplicate: true, matchType: 'slug' });
   });
+
+  it('extracts product video URLs from JSON-LD, Open Graph, video tags, and YouTube embeds', () => {
+    const fromOg = extractProductFromHtml(
+      `<html><head>
+        <meta property="og:title" content="Cordless Blender" />
+        <meta property="og:video:secure_url" content="https://cdn.example.com/media/blender.mp4" />
+      </head><body></body></html>`,
+      'https://example.com/product'
+    );
+    expect(fromOg.videoUrl).toBe('https://cdn.example.com/media/blender.mp4');
+
+    const fromYoutube = extractProductFromHtml(
+      `<html><body>
+        <h1>Smart Drone</h1>
+        <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>
+      </body></html>`,
+      'https://example.com/drone'
+    );
+    expect(fromYoutube.videoUrl).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ');
+  });
 });

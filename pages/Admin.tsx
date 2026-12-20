@@ -4,7 +4,7 @@ import {
   Package, Plus, Trash, Search, X, Save, Upload, Edit, 
   ChevronDown, ChevronUp, ShoppingBag, Sparkles, Sliders, 
   TrendingUp, Users, DollarSign, BarChart3, PieChart, Settings, Tag, Layers,
-  Flame, ShoppingCart, AlertTriangle, Lightbulb, CheckCircle2, Wand2, Maximize2, Download, RefreshCw, Share2, Check, Globe
+  Flame, ShoppingCart, AlertTriangle, Lightbulb, CheckCircle2, Wand2, Maximize2, Download, RefreshCw, Share2, Check, Globe, Video, Copy, ExternalLink, FileSpreadsheet
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
@@ -14,7 +14,7 @@ import {
 import { storeService } from '../services/storeService';
 import { auth } from '../firebase';
 import { Product, Order, StoreSettings, Coupon, CategoryItem } from '../types';
-import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES, DEFAULT_LKR_PER_USD } from '../constants';
+import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES, DEFAULT_LKR_PER_USD, GOOGLE_WORKSPACE_SHEET_URL } from '../constants';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import StudioFrame from '../components/StudioFrame';
@@ -35,6 +35,10 @@ import { fetchLiveLkrPerUsd } from '../utils/fx';
 import { buildProductSocialCaption } from '../utils/share';
 import { computeProductStockDeductions } from '../utils/cartStock';
 import UniversalProductImporter from '../components/UniversalProductImporter';
+import ProductVideoPlayer from '../components/ProductVideoPlayer';
+import { uploadProductVideoToCloudinary } from '../utils/cloudinaryVideoUpload';
+import { isPlayableProductVideoUrl } from '../utils/video';
+import { GOOGLE_APPS_SCRIPT_TEMPLATE } from '../utils/googleAppsScriptTemplate';
 import { categoryKey } from '../utils/categories';
 
 const CATEGORY_GRADIENT_PRESETS = [
@@ -123,10 +127,17 @@ const Admin: React.FC = () => {
   const [settingsForm, setSettingsForm] = useState<StoreSettings>({
     whatsappNumber: '',
     whatsappWebhookEnabled: false,
-    whatsappWebhookUrl: ''
+    whatsappWebhookUrl: '',
+    googleSpreadsheetUrl: GOOGLE_WORKSPACE_SHEET_URL,
+    googleSheetsWebhookUrl: '',
+    googleSheetsSyncEnabled: false,
   });
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsSuccess, setSettingsSuccess] = useState(false);
+  const [syncingWorkspace, setSyncingWorkspace] = useState(false);
+  const [workspaceSyncBanner, setWorkspaceSyncBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [copiedAppsScript, setCopiedAppsScript] = useState(false);
+  const [showAppsScriptCode, setShowAppsScriptCode] = useState(false);
   
   // Coupon Modal State
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
@@ -150,6 +161,7 @@ const Admin: React.FC = () => {
     stock: 0,
     description: '',
     images: [''],
+    videoUrl: '',
     featured: false,
     studioFrame: 'none',
     studioReflection: true,
@@ -160,6 +172,7 @@ const Admin: React.FC = () => {
   const [outOfStockSizes, setOutOfStockSizes] = useState<string[]>([]);
   const [sizePricesInput, setSizePricesInput] = useState<Record<string, string>>({});
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [uploadSuccess, setUploadSuccess] = useState('');
   const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
@@ -400,6 +413,7 @@ const Admin: React.FC = () => {
       stock: 0,
       description: '',
       images: [''],
+      videoUrl: '',
       featured: false,
       studioFrame: 'none',
       studioReflection: true,
@@ -455,10 +469,15 @@ const Admin: React.FC = () => {
     setUploadSuccess('');
 
     try {
+      await auth.authStateReady();
+      const idToken = await auth.currentUser?.getIdToken();
       const signRes = await fetch('/api/cloudinary/sign', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ folder: 'products' }),
+        headers: {
+          'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
+        body: JSON.stringify({ folder: 'products', resourceType: 'image' }),
       });
       const sig = await signRes.json().catch(() => ({}));
       if (!signRes.ok || !sig.signature || !sig.cloudName || !sig.apiKey) {
@@ -501,6 +520,27 @@ const Admin: React.FC = () => {
     }
   };
 
+  const handleCloudinaryVideoUpload = async (fileList: FileList | null) => {
+    const file = fileList?.[0];
+    if (!file) return;
+    setUploadingVideo(true);
+    setUploadError('');
+    setUploadSuccess('');
+    try {
+      const url = await uploadProductVideoToCloudinary(file, async (): Promise<Record<string, string>> => {
+        await auth.authStateReady();
+        const token = await auth.currentUser?.getIdToken();
+        return token ? { Authorization: `Bearer ${token}` } : {};
+      });
+      setProductForm((prev) => ({ ...prev, videoUrl: url }));
+      setUploadSuccess('Uploaded product demo video to Cloudinary CDN.');
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Video upload failed.');
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     
@@ -537,6 +577,7 @@ const Admin: React.FC = () => {
 
     const finalProductData = {
       ...productForm,
+      videoUrl: productForm.videoUrl?.trim() ? productForm.videoUrl.trim().slice(0, 1000) : undefined,
       price_retail: Math.max(0, Math.round(Number(productForm.price_retail) || 0)),
       stock: Math.max(0, Math.round(Number(productForm.stock) || 0)),
       sizes: sizesArr,
@@ -701,7 +742,7 @@ const Admin: React.FC = () => {
               { id: 'categories', label: `Categories (${categories.length})`, Icon: Layers },
               { id: 'orders', label: `Orders (${orders.length})`, Icon: ShoppingBag },
               { id: 'coupons', label: `Promo Coupons (${coupons.length})`, Icon: Tag },
-              { id: 'settings', label: 'WhatsApp Agent', Icon: Settings },
+              { id: 'settings', label: 'Workspace & Alerts', Icon: Settings },
             ] as const).map(({ id, label, Icon }) => {
               const isActive = activeTab === id;
               return (
@@ -1467,6 +1508,152 @@ const Admin: React.FC = () => {
                 )}
               </div>
 
+              {/* Google Workspace (Google Sheets) Live Sync Section */}
+              <div className="bg-emerald-50/45 dark:bg-emerald-950/10 border border-emerald-200/70 dark:border-emerald-900/30 rounded-2xl p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                      <FileSpreadsheet size={20} />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm text-emerald-950 dark:text-emerald-300">Google Workspace (Google Sheets) Live Sync</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Automatically send product, stock, and order updates to your Google Sheet</p>
+                    </div>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      aria-label="Enable live Google Sheets sync"
+                      className="sr-only peer"
+                      checked={Boolean(settingsForm.googleSheetsSyncEnabled)}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, googleSheetsSyncEnabled: e.target.checked })}
+                    />
+                    <div className="w-11 h-6 bg-zinc-200 dark:bg-zinc-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                  </label>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        Linked Google Sheet
+                      </label>
+                      {(settingsForm.googleSpreadsheetUrl || GOOGLE_WORKSPACE_SHEET_URL) && (
+                        <a
+                          href={settingsForm.googleSpreadsheetUrl || GOOGLE_WORKSPACE_SHEET_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                        >
+                          Open Google Sheet <ExternalLink size={12} />
+                        </a>
+                      )}
+                    </div>
+                    <input
+                      type="url"
+                      value={settingsForm.googleSpreadsheetUrl ?? GOOGLE_WORKSPACE_SHEET_URL}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, googleSpreadsheetUrl: e.target.value })}
+                      placeholder={GOOGLE_WORKSPACE_SHEET_URL}
+                      className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 focus:ring-2 focus:ring-emerald-500 outline-none text-xs dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">
+                      Google Apps Script Web App URL (HTTPS)
+                    </label>
+                    <input
+                      type="url"
+                      value={settingsForm.googleSheetsWebhookUrl || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, googleSheetsWebhookUrl: e.target.value })}
+                      placeholder="https://script.google.com/macros/s/.../exec"
+                      className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 focus:ring-2 focus:ring-emerald-500 outline-none text-xs dark:text-white"
+                    />
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1.5">
+                      In your Google Sheet, open <strong>Extensions → Apps Script</strong>, paste the sync script, click <strong>Deploy → Web app (Anyone)</strong>, and paste the <code>script.google.com</code> URL above.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(GOOGLE_APPS_SCRIPT_TEMPLATE);
+                          setCopiedAppsScript(true);
+                          setTimeout(() => setCopiedAppsScript(false), 2000);
+                        } catch {
+                          setShowAppsScriptCode(true);
+                        }
+                      }}
+                      className="px-3.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700/50 bg-white dark:bg-white/5 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedAppsScript ? <Check size={14} /> : <Copy size={14} />}
+                      {copiedAppsScript ? 'Apps Script Copied!' : 'Copy Apps Script Code'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowAppsScriptCode((v) => !v)}
+                      className="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-white/15 text-xs font-bold text-gray-700 dark:text-gray-200 cursor-pointer"
+                    >
+                      {showAppsScriptCode ? 'Hide Script' : 'View Script'}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={syncingWorkspace || !settingsForm.googleSheetsWebhookUrl?.trim()}
+                      onClick={async () => {
+                        setSyncingWorkspace(true);
+                        setWorkspaceSyncBanner(null);
+                        try {
+                          await storeService.saveSettings(settingsForm);
+                          await storeService.syncAllToGoogleWorkspace({
+                            products,
+                            orders,
+                            categories,
+                            webhookUrl: settingsForm.googleSheetsWebhookUrl,
+                          });
+                          setWorkspaceSyncBanner({
+                            type: 'success',
+                            text: `Synced ${products.length} products, ${categories.length} categories, and ${orders.length} orders to Google Workspace!`,
+                          });
+                        } catch (err) {
+                          setWorkspaceSyncBanner({
+                            type: 'error',
+                            text: err instanceof Error ? err.message : 'Google Workspace sync failed.',
+                          });
+                        } finally {
+                          setSyncingWorkspace(false);
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw size={13} className={syncingWorkspace ? 'animate-spin' : ''} />
+                      {syncingWorkspace ? 'Syncing Sheet...' : 'Sync Store to Google Sheet Now'}
+                    </button>
+                  </div>
+
+                  {workspaceSyncBanner && (
+                    <div
+                      className={`p-3 rounded-xl text-xs font-semibold border ${
+                        workspaceSyncBanner.type === 'success'
+                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-300'
+                      }`}
+                    >
+                      {workspaceSyncBanner.text}
+                    </div>
+                  )}
+
+                  {showAppsScriptCode && (
+                    <pre className="text-[10px] font-mono bg-slate-950 text-emerald-300 p-3 rounded-xl overflow-x-auto max-h-60 border border-white/10">
+                      {GOOGLE_APPS_SCRIPT_TEMPLATE}
+                    </pre>
+                  )}
+                </div>
+              </div>
+
               {/* Action Rows */}
               <div className="flex items-center gap-4 pt-2">
                 <button
@@ -1500,12 +1687,29 @@ const Admin: React.FC = () => {
                   Create, customize, or remove categories shown on the Home page, Shop filters, and Product form.
                 </p>
               </div>
-              <button 
-                onClick={openCategoryAddModal}
-                className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold text-xs shadow-md transition-all flex items-center gap-2 w-fit cursor-pointer"
-              >
-                <Plus size={16} /> Create Category
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const res = await storeService.cleanupDuplicateCategories();
+                      await loadData();
+                      window.alert(res.removed > 0 ? `Cleaned up ${res.removed} duplicate category records (${res.kept} unique remaining).` : `All ${res.kept} categories are already unique.`);
+                    } catch (err) {
+                      window.alert(err instanceof Error ? err.message : 'Unable to clean duplicate categories.');
+                    }
+                  }}
+                  className="px-3.5 py-2.5 border border-gray-200 dark:border-white/15 bg-white/70 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200 rounded-xl font-bold text-xs transition-all inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw size={14} /> Clean Duplicates
+                </button>
+                <button 
+                  onClick={openCategoryAddModal}
+                  className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold text-xs shadow-md transition-all flex items-center gap-2 w-fit cursor-pointer"
+                >
+                  <Plus size={16} /> Create Category
+                </button>
+              </div>
             </div>
 
             {categories.length === 0 ? (
@@ -1523,7 +1727,7 @@ const Admin: React.FC = () => {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {categories.map((cat) => {
-                  const itemCount = products.filter((p) => p.category === cat.name).length;
+                  const itemCount = products.filter((p) => categoryKey(p.category) === categoryKey(cat.name)).length;
                   return (
                     <div
                       key={cat.id}
@@ -2236,6 +2440,57 @@ const Admin: React.FC = () => {
                     <Lightbulb size={14} className="text-amber-500 shrink-0 mt-0.5" />
                     <span><strong>Pro-Tip:</strong> Upload photos directly above or paste transparent PNGs from <b>remove.bg</b> to combine with our <b>WR Smile AI Studio Backdrop Framer</b>!</span>
                   </p>
+                </div>
+
+                {/* Product Demo Video (Optional) */}
+                <div className="bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-2xl p-4 sm:p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 dark:text-gray-200 uppercase tracking-wider flex items-center gap-1.5">
+                        <Video size={14} className="text-purple-500" /> Product Demo Video (Optional)
+                      </label>
+                      <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                        Upload MP4/WebM/MOV (max 50 MB) or paste a YouTube / Shorts / MP4 link.
+                      </p>
+                    </div>
+                    <label className="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90">
+                      <Upload size={13} /> {uploadingVideo ? 'Uploading Video...' : 'Upload Video'}
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime"
+                        disabled={uploadingVideo}
+                        onChange={(e) => {
+                          handleCloudinaryVideoUpload(e.target.files);
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      name="videoUrl"
+                      value={productForm.videoUrl || ''}
+                      onChange={handleInputChange}
+                      placeholder="https://youtube.com/watch?v=... or Cloudinary/MP4 URL"
+                      className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 focus:ring-2 focus:ring-purple-500 outline-none text-xs text-gray-900 dark:text-white"
+                    />
+                    {productForm.videoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setProductForm((prev) => ({ ...prev, videoUrl: '' }))}
+                        className="px-3 py-2 rounded-xl border border-red-200 dark:border-red-500/30 text-red-500 text-xs font-bold hover:bg-red-50 dark:hover:bg-red-950/20"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  {isPlayableProductVideoUrl(productForm.videoUrl) && (
+                    <div className="aspect-video rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 bg-black">
+                      <ProductVideoPlayer url={productForm.videoUrl || ''} title={productForm.title || 'Product preview'} />
+                    </div>
+                  )}
                 </div>
 
                 {/* --- WR Smile AI Studio Backdrop Framer --- */}

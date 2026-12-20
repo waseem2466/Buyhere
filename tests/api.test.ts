@@ -7,6 +7,7 @@ import { GET as sitemapGet } from '../api/sitemap';
 import { GET as fxRateGet } from '../api/fx/rate';
 import { GET as shareOgGet } from '../api/share';
 import { GET as catalogGet } from '../api/catalog';
+import { POST as workspaceSyncPost, assertSafeGoogleAppsScriptUrl } from '../api/workspace/sync';
 import { clearFxCacheForTesting } from '../api/paypal/_client';
 
 describe('Vercel serverless API handlers', () => {
@@ -60,6 +61,28 @@ describe('Vercel serverless API handlers', () => {
       )
       .digest('hex');
     expect(data.signature).toBe(expectedSig);
+
+    const videoRes = await cloudinarySignPost(
+      new Request('https://smileandsupplies.vercel.app/api/cloudinary/sign', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test-admin-token' },
+        body: JSON.stringify({ resourceType: 'video' }),
+      })
+    );
+    expect(videoRes.status).toBe(200);
+    const videoData = (await videoRes.json()) as {
+      folder: string;
+      resourceType: string;
+      timestamp: number;
+      signature: string;
+    };
+    expect(videoData.resourceType).toBe('video');
+    expect(videoData.folder).toBe('wr-smile-supplies/videos');
+    expect(videoData.signature).toBe(
+      createHash('sha1')
+        .update(`folder=${videoData.folder}&timestamp=${videoData.timestamp}secret_abc`)
+        .digest('hex')
+    );
   });
 
   it('rejects anonymous requests for Cloudinary upload signatures', async () => {
@@ -241,6 +264,10 @@ describe('Vercel serverless API handlers', () => {
                 fields: { name: { stringValue: 'Kitchen' } },
               },
               {
+                name: 'projects/wr-web-fec66/databases/(default)/documents/categories/cat_dup',
+                fields: { name: { stringValue: 'kitchen ' } },
+              },
+              {
                 name: 'projects/wr-web-fec66/databases/(default)/documents/categories/cat_1',
                 fields: { name: { stringValue: 'Electronics' } },
               },
@@ -262,6 +289,37 @@ describe('Vercel serverless API handlers', () => {
     expect(body.products[0]).not.toHaveProperty('supplierPrice');
     expect(body.products[0]).not.toHaveProperty('sourceUrl');
     expect(body.categories.map((c) => c.name)).toEqual(['Electronics', 'Kitchen']);
+  });
+
+  it('validates Google Apps Script webhooks and forwards verified sync events safely', async () => {
+    expect(() => assertSafeGoogleAppsScriptUrl('http://script.google.com/macros/s/abc/exec')).toThrow(/HTTPS/);
+    expect(() => assertSafeGoogleAppsScriptUrl('https://evil.example/hook')).toThrow(/script\.google\.com/);
+
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('identitytoolkit.googleapis.com')) {
+        return {
+          ok: true,
+          json: async () => ({ users: [{ localId: 'admin_1', email: 'admin@wrsmile.com', emailVerified: true }] }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await workspaceSyncPost(
+      new Request('https://smileandsupplies.vercel.app/api/workspace/sync', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'product.upsert',
+          webhookUrl: 'https://script.google.com/macros/s/test123/exec',
+          product: { id: 'p1', title: 'Drill' },
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe('https://script.google.com/macros/s/test123/exec');
   });
 });
 

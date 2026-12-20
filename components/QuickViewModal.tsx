@@ -2,15 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDrawer } from './useDrawer';
 import { useNavigate } from 'react-router-dom';
-import { X, Plus, Minus, ShoppingBag, ArrowRight, Tag, ShieldCheck, Truck, Zap, Heart } from 'lucide-react';
+import { X, Plus, Minus, ShoppingBag, ArrowRight, Tag, ShieldCheck, Truck, Zap, Heart, MessageCircle } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Product } from '../types';
-import { CURRENCY_SYMBOL } from '../constants';
+import { CURRENCY_SYMBOL, WHATSAPP_NUMBER } from '../constants';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import StudioFrame from './StudioFrame';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { getDiscountedUnitPrice, getVariantBasePrice } from '../utils/pricing';
+import { buildProductInquiryWhatsAppUrl, getProductStockSummary } from '../utils/stockDisplay';
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -50,6 +51,7 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
   const isOutOfStock = product.stock <= 0 || isAllSizesOut;
   const activeBasePrice = getVariantBasePrice(product, selectedSize || undefined);
   const discountPrice = Math.round(getDiscountedUnitPrice(activeBasePrice, product.discount));
+  const stockSummary = getProductStockSummary(product, selectedSize || undefined);
   const hasStudioFrame = product.studioFrame && product.studioFrame !== 'none';
 
   const handleAdd = () => {
@@ -164,15 +166,30 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                 </h2>
               </div>
 
-              <div className="flex items-baseline gap-3">
-                <span className="text-2xl font-black text-slate-900 dark:text-white">
-                  {CURRENCY_SYMBOL} {discountPrice.toLocaleString()}
-                </span>
-                {product.discount ? (
-                  <span className="text-sm text-slate-400 line-through">
-                    {CURRENCY_SYMBOL} {activeBasePrice.toLocaleString()}
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-3">
+                  <span className="text-2xl font-black text-slate-900 dark:text-white">
+                    {CURRENCY_SYMBOL} {discountPrice.toLocaleString()}
                   </span>
-                ) : null}
+                  {product.discount ? (
+                    <span className="text-sm text-slate-400 line-through">
+                      {CURRENCY_SYMBOL} {activeBasePrice.toLocaleString()}
+                    </span>
+                  ) : null}
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                    stockSummary.tone === 'out'
+                      ? 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/25'
+                      : stockSummary.tone === 'low'
+                        ? 'bg-red-500/15 text-red-600 dark:text-red-300 border-red-500/25'
+                        : stockSummary.tone === 'medium'
+                          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/25'
+                          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/25'
+                  }`}
+                >
+                  {stockSummary.badgeText}
+                </span>
               </div>
 
               <p className="text-sm text-slate-600 dark:text-gray-300 leading-relaxed line-clamp-3">
@@ -274,12 +291,12 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
             </div>
 
             <div className="pt-6 mt-6 border-t border-slate-200/80 dark:border-white/10 space-y-3">
-              {!isOutOfStock && (
+              {stockSummary.available ? (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-gray-400">
                     <span>Available stock</span>
-                    <span className={`font-bold ${product.stock <= 5 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                      {product.stock} left in stock
+                    <span className={`font-bold ${stockSummary.tone === 'low' || stockSummary.tone === 'medium' ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                      {stockSummary.detailText}
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
@@ -315,10 +332,28 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                     </button>
                   </div>
                 </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="rounded-xl bg-red-500/10 border border-red-500/25 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-300">
+                    {stockSummary.detailText}
+                  </div>
+                  <a
+                    href={buildProductInquiryWhatsAppUrl(WHATSAPP_NUMBER, product, {
+                      mode: 'restock',
+                      selectedSize: selectedSize || undefined,
+                      selectedColor: selectedColor || undefined,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-3 px-4 rounded-xl bg-[#25D366] text-white font-bold text-xs sm:text-sm hover:opacity-95 transition-opacity inline-flex items-center justify-center gap-2 shadow-md"
+                  >
+                    <MessageCircle size={15} /> Notify Me on WhatsApp When Restocked
+                  </a>
+                </div>
               )}
 
               <div className="flex items-center gap-2.5">
-                {!isOutOfStock && (
+                {stockSummary.available && (
                   <button
                     type="button"
                     disabled={Boolean(isSizeOut)}

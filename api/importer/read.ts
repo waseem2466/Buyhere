@@ -247,6 +247,23 @@ export function extractProductFromHtml(html: string, sourceUrl: string): Extract
     }
   };
 
+  let videoUrl = '';
+  const pushVideoUrl = (candidate?: string | null) => {
+    if (videoUrl || !candidate) return;
+    const abs = resolveAbsoluteUrl(candidate, sourceUrl);
+    if (!abs) return;
+    const lower = abs.toLowerCase();
+    if (
+      /\.(mp4|webm|mov|m4v|ogg)(\?|#|$)/i.test(lower) ||
+      lower.includes('youtube.com/') ||
+      lower.includes('youtube-nocookie.com/') ||
+      lower.includes('youtu.be/') ||
+      lower.includes('/video/upload/')
+    ) {
+      videoUrl = abs;
+    }
+  };
+
   // 1. JSON-LD Structured Product Data
   const jsonLdProducts: Array<Record<string, unknown>> = [];
   $('script[type="application/ld+json"]').each((_, el) => {
@@ -286,6 +303,17 @@ export function extractProductFromHtml(html: string, sourceUrl: string): Extract
       }
     };
     extractImgNode(prod.image);
+
+    const extractVideoNode = (vidVal: unknown) => {
+      if (typeof vidVal === 'string') pushVideoUrl(vidVal);
+      else if (Array.isArray(vidVal)) vidVal.forEach(extractVideoNode);
+      else if (vidVal && typeof vidVal === 'object') {
+        const obj = vidVal as Record<string, unknown>;
+        pushVideoUrl((obj.contentUrl as string) || (obj.embedUrl as string) || (obj.url as string));
+      }
+    };
+    extractVideoNode(prod.video);
+    extractVideoNode(prod.subjectOf);
 
     const offersRaw = prod.offers;
     const offerList = Array.isArray(offersRaw) ? offersRaw : offersRaw ? [offersRaw] : [];
@@ -391,6 +419,11 @@ export function extractProductFromHtml(html: string, sourceUrl: string): Extract
   $('meta[property="og:image"], meta[property="og:image:secure_url"], meta[name="twitter:image"]').each((_, el) => {
     const c = $(el).attr('content');
     if (c) ogImgs.push(c);
+  });
+  $(
+    'meta[property="og:video:secure_url"], meta[property="og:video:url"], meta[property="og:video"], meta[name="twitter:player:stream"]'
+  ).each((_, el) => {
+    pushVideoUrl($(el).attr('content'));
   });
 
   if (ogTitle || ogPrice.amount || ogImgs.length > 0) {
@@ -553,6 +586,18 @@ export function extractProductFromHtml(html: string, sourceUrl: string): Extract
     pushImage(src);
   });
 
+  // Extract product video (<video>, <source>, or embedded YouTube product demos)
+  $('video, video source').each((_, el) => {
+    const src = $(el).attr('src') || $(el).attr('data-src');
+    pushVideoUrl(src);
+  });
+  $('iframe[src]').each((_, el) => {
+    const src = $(el).attr('src') || $(el).attr('data-src');
+    if (src && /youtube\.com|youtube-nocookie\.com|youtu\.be/i.test(src)) {
+      pushVideoUrl(src);
+    }
+  });
+
   // Specifications tables / lists
   $(
     '.woocommerce-product-attributes tr, table[class*="spec"] tr, #productDetails_techSpec_section_1 tr, [class*="specification"] tr, table.table-striped tr, table.data-table tr, article table tr, main table tr'
@@ -694,6 +739,7 @@ export function extractProductFromHtml(html: string, sourceUrl: string): Extract
     description,
     images: cleanImages.length > 0 ? cleanImages : imageCandidates.map((c) => c.url).slice(0, 6),
     imageCandidates,
+    ...(videoUrl ? { videoUrl } : {}),
     originalPrice,
     discountPrice,
     currency,
