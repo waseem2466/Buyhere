@@ -89,7 +89,11 @@ export function getPublicFirestoreProjectId(): string {
   if (process.env.VERCEL_ENV === 'production') {
     return PRODUCTION_PROJECT_ID;
   }
-  if (process.env.PAYMENT_TEST_FIREBASE_PROJECT_ID === SANDBOX_PROJECT_ID) {
+  if (
+    process.env.PAYMENT_TEST_FIREBASE_PROJECT_ID === SANDBOX_PROJECT_ID ||
+    process.env.VERCEL_ENV === 'preview' ||
+    process.env.VERCEL_GIT_COMMIT_REF === 'paypal-sandbox'
+  ) {
     return SANDBOX_PROJECT_ID;
   }
   return (

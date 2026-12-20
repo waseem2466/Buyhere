@@ -10,6 +10,7 @@ afterEach(() => vi.unstubAllEnvs());
 it('blocks unconfigured or live preview/dev payment requests cleanly', () => {
   vi.stubEnv('VERCEL_ENV', 'preview');
   expect(() => assertSafePaymentEnvironment()).toThrow();
+  expect(getPublicFirestoreProjectId()).toBe('wr-smile-test');
 
   vi.stubEnv('VERCEL_ENV', 'development');
   expect(() => assertSafePaymentEnvironment()).toThrow();

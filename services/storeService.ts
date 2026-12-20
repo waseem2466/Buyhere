@@ -125,10 +125,15 @@ class StoreService {
     }
   }
 
+  private getCacheKey(base: string): string {
+    const projectId = (db as { app?: { options?: { projectId?: string } } })?.app?.options?.projectId;
+    return projectId ? `${base}_${projectId}` : base;
+  }
+
   // Products
   private getLocalProducts(): Product[] {
     try {
-      const local = localStorage.getItem('cached_products');
+      const local = localStorage.getItem(this.getCacheKey('cached_products'));
       if (local) {
         return JSON.parse(local);
       }
@@ -140,7 +145,7 @@ class StoreService {
 
   private saveLocalProducts(products: Product[]): void {
     try {
-      localStorage.setItem('cached_products', JSON.stringify(products));
+      localStorage.setItem(this.getCacheKey('cached_products'), JSON.stringify(products));
     } catch (e) {
       console.warn("Failed to serialize products to localStorage:", e instanceof Error ? e.message : String(e));
     }
@@ -171,7 +176,7 @@ class StoreService {
   /** Cached catalog only; do not substitute demo products. */
   getStoredProductsSync(options?: { includeDrafts?: boolean }): Product[] {
     try {
-      const raw = localStorage.getItem('cached_products');
+      const raw = localStorage.getItem(this.getCacheKey('cached_products'));
       if (!raw) return [];
       const data: unknown = JSON.parse(raw);
       if (!Array.isArray(data)) return [];
@@ -774,7 +779,7 @@ class StoreService {
   // Categories
   private getLocalCategories(): CategoryItem[] {
     try {
-      const local = localStorage.getItem('cached_categories');
+      const local = localStorage.getItem(this.getCacheKey('cached_categories'));
       if (local) {
         const parsed: CategoryItem[] = JSON.parse(local);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -789,7 +794,7 @@ class StoreService {
 
   private saveLocalCategories(categories: CategoryItem[]): void {
     try {
-      localStorage.setItem('cached_categories', JSON.stringify(categories));
+      localStorage.setItem(this.getCacheKey('cached_categories'), JSON.stringify(categories));
     } catch (e) {
       console.warn("Failed to serialize categories to localStorage:", e instanceof Error ? e.message : String(e));
     }
