@@ -4,6 +4,8 @@ import { Mail, Lock, User, ArrowRight, Loader, AlertCircle, Globe, ExternalLink,
 import { useAuth } from '../context/AuthContext';
 import { User as UserType } from '../types';
 import { APP_NAME, LOGO_URL } from '../constants';
+import { auth } from '../firebase';
+import { sendEmailVerification } from 'firebase/auth';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -11,6 +13,8 @@ const Login: React.FC = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [verifyAdminEmail, setVerifyAdminEmail] = useState(false);
+  const [verificationMessage, setVerificationMessage] = useState('');
   const [showDomainHelp, setShowDomainHelp] = useState(false);
   
   const [formData, setFormData] = useState({
@@ -26,7 +30,7 @@ const Login: React.FC = () => {
     // Robust check for unauthorized domain (covers code and message body)
     if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
       setShowDomainHelp(true);
-      return `Domain Authorization Error: The domain "${window.location.hostname}" is not allowed to use Google Login for this Firebase project.`;
+      return 'Google sign-in is temporarily unavailable. Please use email sign-in or contact support.';
     }
 
     if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') {
@@ -52,16 +56,31 @@ const Login: React.FC = () => {
   };
 
   const handleRedirect = (user: UserType) => {
-    if (user.role === 'admin' || user.email === 'admin@wrsmile.com') {
-      navigate('/admin');
-    } else {
-      navigate('/');
+    const email = user.email.toLowerCase();
+    const adminEmail = email === 'admin@wrsmile.com' || email === 'waseemkhan2466@gmail.com';
+    if (adminEmail && auth.currentUser && !auth.currentUser.emailVerified) {
+      setVerifyAdminEmail(true);
+      setError('Verify your admin email before accessing the admin console. After verifying, sign in again.');
+      return;
+    }
+    navigate(user.role === 'admin' ? '/admin' : '/');
+  };
+
+  const handleSendVerification = async () => {
+    try {
+      if (!auth.currentUser) throw new Error('Sign in again first.');
+      await sendEmailVerification(auth.currentUser);
+      setVerificationMessage('Verification email sent. Check your inbox and sign in again after verifying.');
+    } catch {
+      setVerificationMessage('Unable to send the verification email. Please try again later.');
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setVerifyAdminEmail(false);
+    setVerificationMessage('');
     setShowDomainHelp(false);
     
     try {
@@ -134,6 +153,8 @@ const Login: React.FC = () => {
                 <input 
                   type="text" 
                   placeholder="Full Name"
+                  aria-label="Full name"
+                  autoComplete="name"
                   className="w-full pl-12 pr-4 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white border border-gray-200 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
                   value={formData.name}
                   onChange={e => setFormData({...formData, name: e.target.value})}
@@ -147,6 +168,8 @@ const Login: React.FC = () => {
               <input 
                 type="email" 
                 placeholder="Email Address"
+                aria-label="Email address"
+                autoComplete="email"
                 className="w-full pl-12 pr-4 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white border border-gray-200 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
                 value={formData.email}
                 onChange={e => setFormData({...formData, email: e.target.value})}
@@ -159,6 +182,9 @@ const Login: React.FC = () => {
               <input 
                 type={showPassword ? 'text' : 'password'} 
                 placeholder="Password"
+                aria-label="Password"
+                autoComplete={isLogin ? "current-password" : "new-password"}
+                minLength={isLogin ? undefined : 6}
                 className="w-full pl-12 pr-12 py-3 rounded-xl bg-white/50 dark:bg-white/10 dark:text-white border border-gray-200 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
                 value={formData.password}
                 onChange={e => setFormData({...formData, password: e.target.value})}
@@ -176,57 +202,13 @@ const Login: React.FC = () => {
 
             {error && (
               <div className="animate-fade-in-up">
-                <div className="flex items-start gap-2 bg-red-50 dark:bg-red-900/20 p-3 rounded-lg text-red-600 dark:text-red-200 text-sm font-medium">
+                <div role="alert" className="flex items-start gap-2 bg-red-50 dark:bg-red-900/20 p-3 rounded-lg text-red-600 dark:text-red-200 text-sm font-medium">
                   <AlertCircle size={18} className="shrink-0 mt-0.5" />
                   <p>{error}</p>
                 </div>
+                {verifyAdminEmail && <div className="mt-3 text-sm"><button type="button" onClick={handleSendVerification} className="font-bold text-violet-600 dark:text-cyan-400 underline">Send verification email</button>{verificationMessage && <p role="status" className="mt-2 text-gray-600 dark:text-gray-300">{verificationMessage}</p>}</div>}
                 
-                {showDomainHelp && (
-                  <div className="mt-4 p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-xl text-sm border border-yellow-200 dark:border-yellow-800 text-left">
-                    <div className="flex items-center gap-2 font-bold text-yellow-800 dark:text-yellow-200 mb-2">
-                      <Globe size={16} /> Action Required
-                    </div>
-                    <p className="mb-2 text-gray-700 dark:text-gray-300">To enable Google Login, authorize these domains:</p>
-                    
-                    <div className="flex flex-col gap-2 mb-3">
-                      <div className="flex items-center gap-2">
-                          <span className="text-[10px] uppercase text-gray-500 w-16 tracking-wider font-bold">Current</span>
-                          <code className="flex-1 bg-white dark:bg-black/40 p-2 rounded border border-gray-200 dark:border-gray-700 font-mono text-xs select-all text-gray-800 dark:text-gray-200">
-                            {window.location.hostname}
-                          </code>
-                      </div>
-                      {window.location.hostname !== 'smileandsupplies.vercel.app' && (
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] uppercase text-gray-500 w-16 tracking-wider font-bold">Production</span>
-                            <code className="flex-1 bg-white dark:bg-black/40 p-2 rounded border border-gray-200 dark:border-gray-700 font-mono text-xs select-all text-gray-800 dark:text-gray-200">
-                                smileandsupplies.vercel.app
-                            </code>
-                          </div>
-                      )}
-                    </div>
 
-                    <ol className="list-decimal pl-4 space-y-1 text-gray-600 dark:text-gray-400 text-xs mb-4">
-                      <li>Go to <a href="https://console.firebase.google.com/project/wr-web-fec66/authentication/settings" target="_blank" rel="noopener noreferrer" className="text-purple-600 hover:underline inline-flex items-center">Firebase Console <ExternalLink size={10} className="ml-0.5"/></a></li>
-                      <li>Select project <b>wr-web-fec66</b></li>
-                      <li>Navigate to <b>Authentication</b> &gt; <b>Settings</b></li>
-                      <li>Click <b>Authorized Domains</b> &gt; <b>Add Domain</b></li>
-                      <li>Add the Current domain listed above.</li>
-                    </ol>
-
-                    <div className="mt-2 pt-3 border-t border-yellow-200 dark:border-yellow-800">
-                        <p className="text-xs text-yellow-800 dark:text-yellow-200 mb-2 font-semibold">
-                           Development Bypass
-                        </p>
-                        <button 
-                          type="button"
-                          onClick={handleDemoLogin}
-                          className="w-full py-2 bg-yellow-100 dark:bg-yellow-900/40 hover:bg-yellow-200 dark:hover:bg-yellow-900/60 text-yellow-800 dark:text-yellow-200 rounded-lg text-xs font-bold border border-yellow-300 dark:border-yellow-700 flex items-center justify-center gap-2 transition-colors"
-                        >
-                           Skip & Continue as Demo User <ArrowRight size={12} />
-                        </button>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
@@ -235,7 +217,7 @@ const Login: React.FC = () => {
               disabled={loading}
               className="w-full py-4 bg-gradient-to-r from-violet-600 to-cyan-500 text-white rounded-xl font-bold shadow-lg hover:shadow-violet-500/30 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:hover:translate-y-0"
             >
-              {loading ? <Loader className="animate-spin" size={20} /> : (
+              {loading ? <><Loader className="animate-spin" size={20} /><span role="status">Please wait...</span></> : (
                 <>
                   {isLogin ? 'Sign In' : 'Sign Up'} <ArrowRight size={20} />
                 </>
@@ -268,6 +250,7 @@ const Login: React.FC = () => {
             <p className="text-sm text-gray-600 dark:text-gray-400">
               {isLogin ? "Don't have an account? " : "Already have an account? "}
               <button 
+                type="button"
                 onClick={() => { setIsLogin(!isLogin); setError(''); setShowDomainHelp(false); }}
                 className="text-violet-600 dark:text-cyan-400 font-bold hover:underline"
               >

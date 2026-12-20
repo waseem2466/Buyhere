@@ -88,7 +88,7 @@ export const authService = {
       // Hardcoded admin overrides (Case-insensitive check)
       const lowercaseEmail = email?.toLowerCase();
       if (lowercaseEmail === 'admin@wrsmile.com' || lowercaseEmail === 'waseemkhan2466@gmail.com') {
-        role = 'admin';
+        role = fbUser.emailVerified ? 'admin' : 'customer';
       }
 
       return {
@@ -112,7 +112,7 @@ export const authService = {
 
       // Determine role: specific emails are admin (Case-insensitive check)
       const lowercaseEmail = email?.toLowerCase();
-      const role = (lowercaseEmail === 'admin@wrsmile.com' || lowercaseEmail === 'waseemkhan2466@gmail.com') ? 'admin' : 'customer';
+      const role = fbUser.emailVerified && (lowercaseEmail === 'admin@wrsmile.com' || lowercaseEmail === 'waseemkhan2466@gmail.com') ? 'admin' : 'customer';
 
       const newUser: User = {
         uid: fbUser.uid,
@@ -155,7 +155,7 @@ export const authService = {
         } else {
           // New Google user - Create Firestore Doc (Case-insensitive check)
           const lowercaseEmail = fbUser.email?.toLowerCase();
-          if (lowercaseEmail === 'admin@wrsmile.com' || lowercaseEmail === 'waseemkhan2466@gmail.com') {
+          if (fbUser.emailVerified && (lowercaseEmail === 'admin@wrsmile.com' || lowercaseEmail === 'waseemkhan2466@gmail.com')) {
             role = 'admin';
           }
           
@@ -175,7 +175,7 @@ export const authService = {
       // Enforce admin check (Case-insensitive check)
       const finalLowercaseEmail = fbUser.email?.toLowerCase();
       if (finalLowercaseEmail === 'admin@wrsmile.com' || finalLowercaseEmail === 'waseemkhan2466@gmail.com') {
-        role = 'admin';
+        role = fbUser.emailVerified ? 'admin' : 'customer';
       }
 
       return {

@@ -6,6 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createPaymentIntent, getFirestoreAdminToken } from './_firestoreAdmin.js';
 import type { Product } from '../../types.js';
 import { assertSafePaymentEnvironment } from './_environment.js';
+import { verifyOptionalFirebaseUserEmail } from './_firebaseAuth.js';
 import { getVariantBasePrice } from '../../utils/pricing.js';
 
 interface CreateOrderBody {
@@ -51,10 +52,11 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ error: 'Unable to verify the cart. Please refresh and try again.' }, { status: 400 });
     }
 
-    const [{ rate: lkrPerUsd, source: fxSource }, accessToken, firestoreToken] = await Promise.all([
+    const [{ rate: lkrPerUsd, source: fxSource }, accessToken, firestoreToken, verifiedUserEmail] = await Promise.all([
       getLiveLkrPerUsd(),
       getPayPalAccessToken(),
       getFirestoreAdminToken(),
+      verifyOptionalFirebaseUserEmail(request),
     ]);
     const amountUsd = Math.max(0.01, totalLkr / lkrPerUsd).toFixed(2);
 
@@ -105,6 +107,7 @@ export async function POST(request: Request): Promise<Response> {
       capabilityHash: createHash('sha256').update(capability).digest('hex'),
       expectedUsd: amountUsd, totalLkr, items: verifiedItems,
       customerName: customer.name.trim(), customerPhone: customer.phone.trim(), shippingAddress: customer.address.trim(),
+      ...(verifiedUserEmail ? { userEmail: verifiedUserEmail } : {}),
       couponCode: code, createdAt: new Date().toISOString(),
     }, firestoreToken);
 

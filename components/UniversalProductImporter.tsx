@@ -91,6 +91,25 @@ async function getAdminAuthHeaders(): Promise<Record<string, string>> {
   }
 }
 
+/** Map import row/log statuses to consistent emerald/amber/red/slate badge utility classes. */
+function getImportStatusBadgeClasses(status: string): string {
+  switch (status) {
+    case 'published':
+    case 'ready':
+    case 'extracted':
+      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+    case 'duplicate':
+    case 'draft':
+      return 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+    case 'blocked':
+    case 'failed':
+    case 'error':
+      return 'bg-red-500/15 text-red-600 dark:text-red-400';
+    default:
+      return 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-gray-300';
+  }
+}
+
 const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
   categories,
   existingProducts,
@@ -116,7 +135,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
   const [reviewCategory, setReviewCategory] = useState('');
   const [reviewDescription, setReviewDescription] = useState('');
   const [draftCaption, setDraftCaption] = useState('');
-  const [reviewStock, setReviewStock] = useState<number>(10);
+  const [reviewStock, setReviewStock] = useState<number>(0);
   const [reviewSizes, setReviewSizes] = useState('');
   const [reviewColors, setReviewColors] = useState('');
   const [reviewMaterials, setReviewMaterials] = useState('');
@@ -163,12 +182,6 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
       .then((fx) => setLiveLkrPerUsd(fx.rate))
       .catch(() => {});
   }, []);
-
-  useEffect(() => {
-    if (!bulkCategory && categoryNames.length > 0) {
-      setBulkCategory(categoryNames[0]);
-    }
-  }, [bulkCategory, categoryNames]);
 
   const loadImportLogs = async () => {
     setLoadingLogs(true);
@@ -225,7 +238,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
     setReviewBrand(data.brand || '');
     setReviewCategory(mapToStoreCategory(data.category, categoryNames, data.title));
     setReviewDescription(data.description || data.title || '');
-    setReviewStock(data.stock !== null ? data.stock : 10);
+    setReviewStock(data.stock !== null && data.stock !== undefined ? data.stock : 0);
     setReviewSizes(data.sizes.join(', '));
     setReviewColors(data.colors.join(', '));
     setReviewMaterials('');
@@ -307,7 +320,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
       colors: [],
       sizes: [],
       variations: [],
-      stock: 10,
+      stock: null,
       stockText: '',
       rating: null,
       reviewCount: null,
@@ -679,9 +692,14 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
           .map((u) => u.trim())
           .filter(Boolean)
       )
-    ).slice(0, 25);
+    );
 
     if (rawUrls.length === 0) return;
+    if (rawUrls.length > 25) {
+      setActionBanner({ type: 'error', text: `This importer accepts up to 25 links per batch. You supplied ${rawUrls.length}; split them into smaller batches so no products are skipped.` });
+      return;
+    }
+    setActionBanner(null);
 
     const initialRows: BulkQueueRow[] = rawUrls.map((url, idx) => ({
       id: `bulk_${Date.now()}_${idx}`,
@@ -822,7 +840,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
           description: (row.extracted?.description || row.title).slice(0, 5000),
           price_retail: Math.max(1, Math.round(row.sellingPriceLkr)),
           discount: 0,
-          stock: row.extracted?.stock !== null && row.extracted?.stock !== undefined ? row.extracted.stock : 10,
+          stock: row.extracted?.stock !== null && row.extracted?.stock !== undefined ? row.extracted.stock : 0,
           category: row.category || categoryNames[0] || 'Electronics',
           images: hostedImages.length > 0 ? hostedImages : ['https://res.cloudinary.com/wrsmile/image/upload/f_auto,q_auto,w_800/v1775821064/WR_s_1_1_vvwqdl.png'],
           featured: false,
@@ -868,23 +886,24 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
   };
 
   return (
-    <div className="p-3 sm:p-8 space-y-6 animate-fade-in-up">
+    <div className="p-3 sm:p-8 space-y-5 sm:space-y-6 animate-fade-in-up">
       {/* Header Banner */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-gray-200/70 dark:border-white/10">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/15 border border-violet-500/25 text-violet-700 dark:text-violet-300 text-[11px] font-bold uppercase tracking-wider mb-2">
-            <Globe size={13} /> WR Smile &amp; Supplies · Simplifying life, one smile at a time.
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 sm:pb-6 border-b border-gray-200/70 dark:border-white/10">
+        <div className="min-w-0">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/15 border border-violet-500/25 text-violet-700 dark:text-violet-300 text-[11px] font-bold uppercase tracking-wider mb-2 max-w-full">
+            <Globe size={13} className="shrink-0" />
+            <span className="truncate">WR Smile &amp; Supplies · Simplifying life, one smile at a time.</span>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
             Universal Product Importer
           </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
             Import product details from a supplier link, review them, and set your own selling price. Some websites may block automatic import.
           </p>
         </div>
 
         {/* Sub-mode Switcher */}
-        <div className="flex flex-wrap gap-2 bg-white/60 dark:bg-white/5 p-1.5 rounded-2xl border border-gray-200 dark:border-white/10 w-fit">
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 bg-white/60 dark:bg-white/5 p-1.5 rounded-2xl border border-gray-200 dark:border-white/10 w-full sm:w-fit shrink-0">
           {[
             { id: 'single' as const, label: 'Single URL', Icon: LinkIcon },
             { id: 'bulk' as const, label: 'Bulk Import', Icon: Layers },
@@ -894,13 +913,14 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
               key={id}
               type="button"
               onClick={() => setSubMode(id)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-2.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 subMode === id
                   ? 'bg-gradient-to-r from-violet-600 to-cyan-500 text-white shadow-md'
                   : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10'
               }`}
             >
-              <Icon size={14} /> {label}
+              <Icon size={14} className="shrink-0" />
+              <span className="truncate">{label}</span>
             </button>
           ))}
         </div>
@@ -940,12 +960,12 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
       {/* ==================== MODE 1: SINGLE URL IMPORT ==================== */}
       {subMode === 'single' && (
         <div className="space-y-6">
-          <form onSubmit={handleReadSingleProduct} className="glass-card p-5 rounded-2xl space-y-3">
+          <form onSubmit={handleReadSingleProduct} className="glass-card p-4 sm:p-5 rounded-2xl space-y-3">
             <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               Supplier / External Product URL
             </label>
             <div className="flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-1">
+              <div className="relative flex-1 min-w-0">
                 <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={17} />
                 <input
                   type="url"
@@ -959,7 +979,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
               <button
                 type="submit"
                 disabled={readingUrl}
-                className="px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-white font-bold text-sm hover:opacity-95 transition-opacity inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                className="w-full sm:w-auto shrink-0 px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-white font-bold text-sm hover:opacity-95 transition-opacity inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
               >
                 {readingUrl ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
                 {readingUrl ? 'Reading Product...' : 'Read Product'}
@@ -990,7 +1010,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
             {showHtmlPaste && (
               <div className="pt-3 border-t border-gray-200/70 dark:border-white/10 space-y-2.5">
                 <p className="text-xs text-gray-600 dark:text-gray-300">
-                  If a store rate-limits cloud servers (HTTP 429), open the product page in your browser, press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+U</kbd> → <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+A</kbd> → <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+C</kbd>, paste the HTML here, and extract instantly:
+                  If a store rate-limits cloud servers (HTTP 429), open the page in your browser, copy its source HTML (desktop: <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+U</kbd> → <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+A</kbd> → <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-mono text-[10px]">Ctrl+C</kbd>; mobile: share/view source), paste it here, and extract instantly:
                 </p>
                 <textarea
                   rows={4}
@@ -1022,7 +1042,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                   <p className="text-xs mt-1">{readError}</p>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2 pl-7">
+              <div className="flex flex-wrap gap-2 pl-0 sm:pl-7">
                 <button
                   type="button"
                   onClick={() => setShowHtmlPaste(true)}
@@ -1093,10 +1113,10 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                 </div>
               )}
 
-              <div className="grid lg:grid-cols-12 gap-6">
+              <div className="grid lg:grid-cols-12 gap-5 sm:gap-6">
                 {/* Left Column: Image Importer & Gallery Editor */}
-                <div className="lg:col-span-5 space-y-4">
-                  <div className="p-5 rounded-2xl bg-white/70 dark:bg-white/5 border border-gray-200 dark:border-white/10 space-y-4">
+                <div className="lg:col-span-5 min-w-0 space-y-4">
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white/70 dark:bg-white/5 border border-gray-200 dark:border-white/10 space-y-4">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
                         <ImageIcon size={16} className="text-violet-500" />
@@ -1141,7 +1161,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         value={customReplaceUrl}
                         onChange={(e) => setCustomReplaceUrl(e.target.value)}
                         placeholder="Paste clean image URL to add/replace..."
-                        className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-xs text-gray-900 dark:text-white outline-none"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-xs text-gray-900 dark:text-white outline-none"
                       />
                       <button
                         type="button"
@@ -1154,7 +1174,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                           ]);
                           setCustomReplaceUrl('');
                         }}
-                        className="px-3 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
+                        className="shrink-0 px-3 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
                       >
                         Add URL
                       </button>
@@ -1211,7 +1231,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                                 </span>
                               )}
                             </div>
-                            <div className="flex flex-wrap gap-1.5 mt-1.5">
+                            <div className="flex flex-wrap gap-1.5 mt-2">
                               {idx !== 0 && (
                                 <button
                                   type="button"
@@ -1221,7 +1241,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                                       return [picked, ...prev.filter((_, i) => i !== idx)];
                                     })
                                   }
-                                  className="text-[10px] font-bold text-violet-600 dark:text-cyan-400 hover:underline"
+                                  className="px-2 py-1 rounded-lg bg-violet-500/10 text-[11px] font-bold text-violet-600 dark:text-cyan-400 hover:bg-violet-500/20 cursor-pointer"
                                 >
                                   Make Main
                                 </button>
@@ -1230,17 +1250,17 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                                 type="button"
                                 disabled={img.importing}
                                 onClick={() => setCroppingIndex(idx)}
-                                className="text-[10px] font-bold text-slate-600 dark:text-gray-300 hover:underline inline-flex items-center gap-0.5"
+                                className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-white/10 text-[11px] font-bold text-slate-700 dark:text-gray-200 hover:bg-slate-200 dark:hover:bg-white/20 inline-flex items-center gap-1 cursor-pointer"
                               >
-                                <Crop size={10} /> Crop
+                                <Crop size={11} /> Crop
                               </button>
                               <button
                                 type="button"
                                 disabled={img.importing}
                                 onClick={() => uploadSingleImageToCloudinary(idx, { removeBackground: true })}
-                                className="text-[10px] font-bold text-fuchsia-600 dark:text-fuchsia-400 hover:underline inline-flex items-center gap-0.5"
+                                className="px-2 py-1 rounded-lg bg-fuchsia-500/10 text-[11px] font-bold text-fuchsia-600 dark:text-fuchsia-400 hover:bg-fuchsia-500/20 inline-flex items-center gap-1 cursor-pointer"
                               >
-                                <Wand2 size={10} /> {img.importing ? 'Working...' : 'Remove BG'}
+                                <Wand2 size={11} /> {img.importing ? 'Working...' : 'Remove BG'}
                               </button>
                               <button
                                 type="button"
@@ -1248,9 +1268,9 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                                   setReplaceTargetIdx(idx);
                                   replaceFileInputRef.current?.click();
                                 }}
-                                className="text-[10px] font-bold text-slate-600 dark:text-gray-300 hover:underline inline-flex items-center gap-0.5"
+                                className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-white/10 text-[11px] font-bold text-slate-700 dark:text-gray-200 hover:bg-slate-200 dark:hover:bg-white/20 inline-flex items-center gap-1 cursor-pointer"
                               >
-                                <Upload size={10} /> Replace
+                                <Upload size={11} /> Replace
                               </button>
                             </div>
                           </div>
@@ -1396,7 +1416,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                 </div>
 
                 {/* Right Column: Editable Admin Product Review */}
-                <div className="lg:col-span-7 p-6 rounded-2xl bg-white/75 dark:bg-white/5 border border-gray-200 dark:border-white/10 space-y-5">
+                <div className="lg:col-span-7 min-w-0 p-4 sm:p-6 rounded-2xl bg-white/75 dark:bg-white/5 border border-gray-200 dark:border-white/10 space-y-5">
                   <div className="flex items-center justify-between">
                     <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
                       <FileText size={16} className="text-violet-500" /> Admin Product Review
@@ -1576,9 +1596,9 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                       </button>
                     </div>
                     {reviewSpecs.length > 0 && (
-                      <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                      <div className="space-y-2 sm:space-y-1.5 max-h-56 sm:max-h-40 overflow-y-auto pr-1">
                         {reviewSpecs.map((sp, i) => (
-                          <div key={i} className="grid grid-cols-11 gap-2 items-center">
+                          <div key={i} className="flex flex-col sm:grid sm:grid-cols-11 gap-2 sm:items-center p-2 sm:p-0 rounded-xl sm:rounded-none bg-slate-50/70 sm:bg-transparent dark:bg-white/[0.03] sm:dark:bg-transparent">
                             <input
                               type="text"
                               value={sp.label}
@@ -1588,26 +1608,29 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                                   prev.map((row, idx) => (idx === i ? { ...row, label: e.target.value } : row))
                                 )
                               }
-                              className="col-span-4 px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-xs"
+                              className="w-full sm:col-span-4 px-2.5 py-2 sm:py-1.5 rounded-lg bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-xs"
                             />
-                            <input
-                              type="text"
-                              value={sp.value}
-                              placeholder="Spec value"
-                              onChange={(e) =>
-                                setReviewSpecs((prev) =>
-                                  prev.map((row, idx) => (idx === i ? { ...row, value: e.target.value } : row))
-                                )
-                              }
-                              className="col-span-6 px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-xs"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setReviewSpecs((prev) => prev.filter((_, idx) => idx !== i))}
-                              className="col-span-1 text-red-400 hover:text-red-600 flex justify-center"
-                            >
-                              <Trash2 size={13} />
-                            </button>
+                            <div className="flex items-center gap-2 sm:contents">
+                              <input
+                                type="text"
+                                value={sp.value}
+                                placeholder="Spec value"
+                                onChange={(e) =>
+                                  setReviewSpecs((prev) =>
+                                    prev.map((row, idx) => (idx === i ? { ...row, value: e.target.value } : row))
+                                  )
+                                }
+                                className="flex-1 min-w-0 sm:col-span-6 px-2.5 py-2 sm:py-1.5 rounded-lg bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 text-xs"
+                              />
+                              <button
+                                type="button"
+                                aria-label="Remove specification"
+                                onClick={() => setReviewSpecs((prev) => prev.filter((_, idx) => idx !== i))}
+                                className="shrink-0 sm:col-span-1 p-1.5 sm:p-0 text-red-400 hover:text-red-600 flex justify-center"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -1615,12 +1638,12 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                   </div>
 
                   {/* Required Review Action Buttons */}
-                  <div className="pt-4 border-t border-gray-200/70 dark:border-white/10 flex flex-wrap gap-2.5">
+                  <div className="pt-4 border-t border-gray-200/70 dark:border-white/10 grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-2.5">
                     <button
                       type="button"
                       disabled={importingAllImages || savingProduct}
                       onClick={handleImportAllSelectedImages}
-                      className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                      className="px-3.5 sm:px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                     >
                       <Download size={14} /> Import Product
                     </button>
@@ -1631,7 +1654,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         setIsEditingReview(true);
                         titleInputRef.current?.focus();
                       }}
-                      className="px-4 py-2.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white/70 dark:bg-white/5 text-gray-800 dark:text-gray-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3.5 sm:px-4 py-2.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white/70 dark:bg-white/5 text-gray-800 dark:text-gray-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Edit3 size={14} /> Edit Product
                     </button>
@@ -1642,7 +1665,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         setReplaceTargetIdx(0);
                         replaceFileInputRef.current?.click();
                       }}
-                      className="px-4 py-2.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white/70 dark:bg-white/5 text-gray-800 dark:text-gray-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3.5 sm:px-4 py-2.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white/70 dark:bg-white/5 text-gray-800 dark:text-gray-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Upload size={14} /> Replace Image
                     </button>
@@ -1651,7 +1674,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                       type="button"
                       disabled={savingProduct}
                       onClick={() => handleSaveSingleProduct('draft')}
-                      className="px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                      className="px-3.5 sm:px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                     >
                       <Save size={14} /> {savingProduct ? 'Saving...' : 'Save as Draft'}
                     </button>
@@ -1660,7 +1683,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                       type="button"
                       disabled={savingProduct}
                       onClick={() => handleSaveSingleProduct('published')}
-                      className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-violet-500/20 disabled:opacity-50 cursor-pointer"
+                      className="col-span-2 sm:col-span-1 px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-lg shadow-violet-500/20 disabled:opacity-50 cursor-pointer"
                     >
                       <Send size={14} /> {savingProduct ? 'Publishing...' : 'Publish Product'}
                     </button>
@@ -1668,7 +1691,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                     <button
                       type="button"
                       onClick={handleCancelReview}
-                      className="px-4 py-2.5 rounded-xl border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-xs font-bold cursor-pointer ml-auto"
+                      className="col-span-2 sm:col-span-1 sm:ml-auto px-4 py-2.5 rounded-xl border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-xs font-bold cursor-pointer text-center"
                     >
                       Cancel
                     </button>
@@ -1683,7 +1706,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
       {/* ==================== MODE 2: BULK PRODUCT IMPORT ==================== */}
       {subMode === 'bulk' && (
         <div className="space-y-6">
-          <div className="glass-card p-6 rounded-2xl space-y-4">
+          <div className="glass-card p-4 sm:p-6 rounded-2xl space-y-4">
             <div className="grid md:grid-cols-3 gap-4">
               <div className="md:col-span-2">
                 <label className="block text-xs font-bold uppercase text-gray-500 dark:text-gray-400 mb-1.5">
@@ -1708,6 +1731,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                     onChange={(e) => setBulkCategory(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/15 text-xs font-semibold text-gray-900 dark:text-white"
                   >
+                    <option value="">Automatically suggest for each product</option>
                     {(categoryNames.length > 0 ? categoryNames : ['Electronics']).map((c) => (
                       <option key={c} value={c}>
                         {c}
@@ -1802,7 +1826,110 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-gray-200 dark:border-white/10">
+              {/* Mobile Cards for Bulk Import Queue */}
+              <div className="md:hidden space-y-3">
+                {bulkRows.map((row) => (
+                  <div
+                    key={row.id}
+                    className="p-3.5 rounded-2xl bg-white/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 space-y-3"
+                  >
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        disabled={row.status !== 'ready' && row.status !== 'duplicate'}
+                        checked={row.selectedForPublish}
+                        onChange={(e) =>
+                          setBulkRows((prev) =>
+                            prev.map((r) =>
+                              r.id === row.id ? { ...r, selectedForPublish: e.target.checked } : r
+                            )
+                          )
+                        }
+                        className="mt-1 accent-violet-600 rounded shrink-0"
+                      />
+                      {row.images[0] && (
+                        <img
+                          src={row.images[0]}
+                          alt=""
+                          className="w-11 h-11 rounded-xl object-cover shrink-0 bg-white"
+                          referrerPolicy="no-referrer"
+                        />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <input
+                          type="text"
+                          value={row.title}
+                          onChange={(e) =>
+                            setBulkRows((prev) =>
+                              prev.map((r) => (r.id === row.id ? { ...r, title: e.target.value } : r))
+                            )
+                          }
+                          className="font-semibold text-xs text-gray-900 dark:text-white bg-transparent border-b border-transparent focus:border-violet-500 outline-none w-full"
+                        />
+                        <p className="text-[10px] text-gray-400 truncate mt-0.5">{row.url}</p>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${getImportStatusBadgeClasses(row.status)}`}
+                          >
+                            {row.status}
+                          </span>
+                          {row.duplicateInfo && (
+                            <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                              {row.duplicateInfo}
+                            </span>
+                          )}
+                        </div>
+                        {row.error && <p className="text-[10px] text-red-500 mt-1">{row.error}</p>}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gray-200/70 dark:border-white/10 text-xs">
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">
+                          Category
+                        </label>
+                        <select
+                          value={row.category}
+                          onChange={(e) =>
+                            setBulkRows((prev) =>
+                              prev.map((r) => (r.id === row.id ? { ...r, category: e.target.value } : r))
+                            )
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/15 text-xs"
+                        >
+                          {(categoryNames.length > 0 ? categoryNames : ['Electronics']).map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">
+                          My Selling ({CURRENCY_SYMBOL}) · Sup {row.supplierPriceLkr.toLocaleString()}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={row.sellingPriceLkr}
+                          onChange={(e) =>
+                            setBulkRows((prev) =>
+                              prev.map((r) =>
+                                r.id === row.id
+                                  ? { ...r, sellingPriceLkr: Math.max(0, Number(e.target.value) || 0) }
+                                  : r
+                              )
+                            )
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 border border-gray-200 dark:border-white/15 font-bold text-xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto rounded-2xl border border-gray-200 dark:border-white/10">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-gray-50 dark:bg-white/5 text-gray-500 dark:text-gray-400 uppercase text-[10px]">
                     <tr>
@@ -1867,15 +1994,7 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
                         </td>
                         <td className="p-3">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                              row.status === 'published' || row.status === 'ready'
-                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                : row.status === 'duplicate' || row.status === 'draft'
-                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                  : row.status === 'blocked' || row.status === 'failed'
-                                    ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                                    : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-gray-300'
-                            }`}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${getImportStatusBadgeClasses(row.status)}`}
                           >
                             {row.status}
                           </span>
@@ -1946,57 +2065,93 @@ const UniversalProductImporter: React.FC<UniversalProductImporterProps> = ({
               No product import logs recorded yet.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-gray-200 dark:border-white/10">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-gray-50 dark:bg-white/5 text-gray-500 dark:text-gray-400 uppercase text-[10px]">
-                  <tr>
-                    <th className="p-3">Time</th>
-                    <th className="p-3">Product / URL</th>
-                    <th className="p-3">Method</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3">Selling Price</th>
-                    <th className="p-3">Details</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200/70 dark:divide-white/10">
-                  {importLogs.map((log) => (
-                    <tr key={log.id}>
-                      <td className="p-3 whitespace-nowrap text-gray-500 dark:text-gray-400">
-                        {new Date(log.createdAt).toLocaleString()}
-                      </td>
-                      <td className="p-3 max-w-xs">
+            <>
+              {/* Mobile Cards for Import History */}
+              <div className="md:hidden space-y-3">
+                {importLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="p-3.5 rounded-2xl bg-white/80 dark:bg-white/5 border border-gray-200 dark:border-white/10 space-y-2 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
                         <p className="font-semibold text-gray-900 dark:text-white truncate">
                           {log.productTitle || log.domain}
                         </p>
                         <p className="text-[10px] text-gray-400 truncate">{log.url}</p>
-                      </td>
-                      <td className="p-3 font-mono uppercase text-[10px] text-gray-600 dark:text-gray-300">
-                        {log.extractionMethod || '—'}
-                      </td>
-                      <td className="p-3">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                            log.status === 'published' || log.status === 'extracted'
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                              : log.status === 'draft' || log.status === 'duplicate'
-                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                : 'bg-red-500/15 text-red-600 dark:text-red-400'
-                          }`}
-                        >
-                          {log.status}
+                      </div>
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${getImportStatusBadgeClasses(log.status)}`}
+                      >
+                        {log.status}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-gray-200/60 dark:border-white/10 text-[11px]">
+                      <span className="text-gray-500 dark:text-gray-400">
+                        {new Date(log.createdAt).toLocaleString()}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 font-mono uppercase text-[10px] text-gray-600 dark:text-gray-300">
+                          {log.extractionMethod || '—'}
                         </span>
-                      </td>
-                      <td className="p-3 font-semibold text-gray-900 dark:text-white">
-                        {log.sellingPrice ? `${CURRENCY_SYMBOL} ${log.sellingPrice.toLocaleString()}` : '—'}
-                      </td>
-                      <td className="p-3 text-gray-600 dark:text-gray-300 max-w-sm">
-                        {log.message || '—'}
-                      </td>
+                        <span className="font-bold text-gray-900 dark:text-white">
+                          {log.sellingPrice ? `${CURRENCY_SYMBOL} ${log.sellingPrice.toLocaleString()}` : '—'}
+                        </span>
+                      </div>
+                    </div>
+                    {log.message && (
+                      <p className="text-[11px] text-gray-600 dark:text-gray-300">{log.message}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto rounded-2xl border border-gray-200 dark:border-white/10">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-gray-50 dark:bg-white/5 text-gray-500 dark:text-gray-400 uppercase text-[10px]">
+                    <tr>
+                      <th className="p-3">Time</th>
+                      <th className="p-3">Product / URL</th>
+                      <th className="p-3">Method</th>
+                      <th className="p-3">Status</th>
+                      <th className="p-3">Selling Price</th>
+                      <th className="p-3">Details</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200/70 dark:divide-white/10">
+                    {importLogs.map((log) => (
+                      <tr key={log.id}>
+                        <td className="p-3 whitespace-nowrap text-gray-500 dark:text-gray-400">
+                          {new Date(log.createdAt).toLocaleString()}
+                        </td>
+                        <td className="p-3 max-w-xs">
+                          <p className="font-semibold text-gray-900 dark:text-white truncate">
+                            {log.productTitle || log.domain}
+                          </p>
+                          <p className="text-[10px] text-gray-400 truncate">{log.url}</p>
+                        </td>
+                        <td className="p-3 font-mono uppercase text-[10px] text-gray-600 dark:text-gray-300">
+                          {log.extractionMethod || '—'}
+                        </td>
+                        <td className="p-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${getImportStatusBadgeClasses(log.status)}`}
+                          >
+                            {log.status}
+                          </span>
+                        </td>
+                        <td className="p-3 font-semibold text-gray-900 dark:text-white">
+                          {log.sellingPrice ? `${CURRENCY_SYMBOL} ${log.sellingPrice.toLocaleString()}` : '—'}
+                        </td>
+                        <td className="p-3 text-gray-600 dark:text-gray-300 max-w-sm">
+                          {log.message || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}

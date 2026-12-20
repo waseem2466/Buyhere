@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useDrawer } from './useDrawer';
 import { X, Heart, ShoppingBag, Trash2, ArrowRight } from 'lucide-react';
 import { useWishlist } from '../context/WishlistContext';
 import { useCart } from '../context/CartContext';
@@ -12,20 +13,28 @@ import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 const WishlistSidebar: React.FC = () => {
   const { wishlistIds, isWishlistOpen, toggleWishlistDrawer, removeFromWishlist, clearWishlist } = useWishlist();
   const { addToCart } = useCart();
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[]>(() => storeService.getStoredProductsSync());
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const panelRef = useDrawer(isWishlistOpen, () => toggleWishlistDrawer(false));
 
   useEffect(() => {
     if (!isWishlistOpen) return;
-    setLoading(true);
+    if (products.length === 0) setLoading(true);
+    setLoadError(false);
     storeService
-      .getProducts()
-      .then(setProducts)
+      .getProductsWithStatus()
+      .then((result) => {
+        setProducts(result.products);
+        setLoadError(result.source !== 'live');
+      })
       .catch((err) => {
+        setLoadError(true);
         console.error('Wishlist load failed:', err instanceof Error ? err.message : String(err));
       })
       .finally(() => setLoading(false));
-  }, [isWishlistOpen]);
+  }, [isWishlistOpen, retry]);
 
   const savedProducts = useMemo(() => {
     if (wishlistIds.length === 0) return [];
@@ -54,10 +63,10 @@ const WishlistSidebar: React.FC = () => {
         onClick={() => toggleWishlistDrawer(false)}
       />
 
-      <div className="relative w-full max-w-md h-full glass-panel border-l border-white/40 shadow-2xl flex flex-col animate-slide-in-right">
-        <div className="p-6 flex items-center justify-between border-b border-gray-200/30 dark:border-gray-700/30">
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="wishlist-title" tabIndex={-1} className="relative w-full max-w-md h-full glass-panel border-l border-white/40 shadow-2xl flex flex-col animate-slide-in-right">
+        <div className="p-4 sm:p-6 flex items-center justify-between border-b border-gray-200/30 dark:border-gray-700/30">
           <div>
-            <h2 className="text-2xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
+            <h2 id="wishlist-title" className="text-2xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
               <Heart size={20} className="text-rose-500 fill-rose-500" />
               Saved Items
               {wishlistIds.length > 0 && (
@@ -80,7 +89,8 @@ const WishlistSidebar: React.FC = () => {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          {loadError && savedProducts.length > 0 && <div role="status" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100">Showing saved product information. Prices and availability may have changed. <button type="button" onClick={() => setRetry(n => n + 1)} className="font-bold underline">Try again</button></div>}
           {wishlistIds.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-gray-500 dark:text-gray-400 gap-4 text-center">
               <Heart className="w-16 h-16 opacity-25 text-rose-500" />
@@ -104,6 +114,10 @@ const WishlistSidebar: React.FC = () => {
                 <div key={i} className="h-24 rounded-2xl bg-slate-200/70 dark:bg-white/5 animate-pulse" />
               ))}
             </div>
+          ) : loadError && savedProducts.length === 0 ? (
+            <div role="alert" className="text-center py-12 text-gray-600 dark:text-gray-300"><p>We couldn't load your saved items. Please try again.</p><button type="button" onClick={() => setRetry(n => n + 1)} className="mt-4 px-5 py-2 rounded-xl bg-violet-600 text-white font-bold">Try again</button></div>
+          ) : savedProducts.length === 0 ? (
+            <p className="text-center py-12 text-gray-500">Your saved products are no longer available in the catalog.</p>
           ) : (
             savedProducts.map((item) => {
               const finalPrice = item.discount
@@ -114,6 +128,7 @@ const WishlistSidebar: React.FC = () => {
                 item.sizes.filter((s) => s.trim() !== '').length > 0 &&
                 item.sizes.filter((s) => s.trim() !== '').every((sz) => item.outOfStockSizes?.includes(sz));
               const outOfStock = item.stock <= 0 || isAllSizesOut;
+              const hasOptions = [item.sizes, item.colors, item.materials].some(options => options?.some(option => option.trim()));
 
               return (
                 <div key={item.id} className="flex gap-4 p-4 glass-card rounded-2xl">
@@ -151,7 +166,9 @@ const WishlistSidebar: React.FC = () => {
                     </div>
 
                     <div className="flex items-center justify-between gap-2 mt-3">
-                      <button
+                      {hasOptions && !outOfStock ? (
+                        <Link to={`/product/${item.slug}`} onClick={() => toggleWishlistDrawer(false)} className="flex-1 py-2 px-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold text-center">Choose options</Link>
+                      ) : <button
                         type="button"
                         disabled={Boolean(outOfStock)}
                         onClick={() => handleMoveToBag(item)}
@@ -159,7 +176,7 @@ const WishlistSidebar: React.FC = () => {
                       >
                         <ShoppingBag size={13} />
                         {outOfStock ? 'Sold Out' : 'Move to Bag'}
-                      </button>
+                      </button>}
                       <button
                         type="button"
                         onClick={() => removeFromWishlist(item.id)}

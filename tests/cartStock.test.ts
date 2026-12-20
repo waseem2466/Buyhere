@@ -3,6 +3,7 @@ import { CartItem, Product } from '../types';
 import {
   clampCartItemsToLiveStock,
   computeProductStockDeductions,
+  findInvalidCartOptions,
   getAvailableProductStock,
   getMaxAllowedQtyForLine,
   validateCartStock,
@@ -88,4 +89,12 @@ describe('cartStock helpers', () => {
       expect.objectContaining({ id: 'b', stock: 0 }),
     ]);
   });
+  it('flags removed or newly required variant selections', () => {
+    const product = makeProduct({ sizes: ['4ft'], colors: ['Green'] });
+    const removed = { ...product, qty: 1, selectedSize: '6ft', selectedColor: 'Green' };
+    const missing = { ...product, qty: 1, selectedSize: '4ft' };
+    const valid = { ...product, qty: 1, selectedSize: '4ft', selectedColor: 'Green' };
+    expect(findInvalidCartOptions([removed, missing, valid], [product])).toEqual([removed, missing]);
+  });
+
 });

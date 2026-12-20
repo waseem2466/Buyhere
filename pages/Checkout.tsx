@@ -1,25 +1,27 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Send, MapPin, CheckCircle2, ExternalLink, CreditCard, Banknote, QrCode, ShieldCheck, AlertCircle, Tag, Copy, Check, Printer } from 'lucide-react';
+import { ShoppingBag, ChevronDown, Send, MapPin, CheckCircle2, ExternalLink, CreditCard, Banknote, QrCode, ShieldCheck, AlertCircle, Tag, Copy, Check, Printer } from 'lucide-react';
 import { PayPalScriptProvider } from '@paypal/react-paypal-js';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { CURRENCY_SYMBOL, WHATSAPP_NUMBER, PAYPAL_CLIENT_ID, DEFAULT_LKR_PER_USD } from '../constants';
 import { storeService } from '../services/storeService';
+import { auth } from '../firebase';
 import { StoreSettings, Coupon } from '../types';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import LuxuryPaymentCardPanel from '../components/LuxuryPaymentCardPanel';
 import { fetchLiveLkrPerUsd } from '../utils/fx';
-import { getCartLineKey, StockValidationIssue, validateCartStock } from '../utils/cartStock';
+import { findInvalidCartOptions, getCartLineKey, StockValidationIssue, validateCartStock } from '../utils/cartStock';
 import {
   calculateCouponDiscount,
+  findChangedCartPrices,
   calculateFinalTotalLkr,
   convertLkrToUsd,
   getDiscountedUnitPrice,
 } from '../utils/pricing';
 
 const Checkout: React.FC = () => {
-  const { cart, cartTotal, clearCart, syncCartStock } = useCart();
+  const { cart, cartTotal, clearCart, syncCartStock, syncCartPrices, toggleCart } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -27,8 +29,32 @@ const Checkout: React.FC = () => {
   const [liveProducts, setLiveProducts] = useState<import('../types').Product[]>([]);
   const [stockIssues, setStockIssues] = useState<StockValidationIssue[]>([]);
   const [stockError, setStockError] = useState('');
+  const [priceChanged, setPriceChanged] = useState(false);
   const [paymentMode, setPaymentMode] = useState<'cod' | 'lanka_qr' | 'paypal'>('cod');
   const [paypalError, setPaypalError] = useState('');
+  const [pendingPayPalRecovery, setPendingPayPalRecovery] = useState<{
+    orderID: string;
+    capability: string;
+    approved: boolean;
+  } | null>(() => {
+    try {
+      const raw = sessionStorage.getItem('wr_pending_paypal_checkout');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { orderID?: string; capability?: string; approved?: boolean; createdAt?: number };
+      if (
+        parsed.approved &&
+        parsed.orderID &&
+        parsed.capability &&
+        parsed.createdAt &&
+        Date.now() - parsed.createdAt < 30 * 60 * 1000
+      ) {
+        return { orderID: parsed.orderID, capability: parsed.capability, approved: true };
+      }
+    } catch {
+      // Ignore invalid session recovery state
+    }
+    return null;
+  });
   const paypalCapabilityRef = useRef('');
   const [liveLkrPerUsd, setLiveLkrPerUsd] = useState<number>(DEFAULT_LKR_PER_USD);
   const [fxSource, setFxSource] = useState<'live' | 'fallback'>('fallback');
@@ -41,6 +67,7 @@ const Checkout: React.FC = () => {
     paypalCaptureId?: string;
     amountUsd?: string;
     storeOrderId?: string;
+    orderSaved: boolean;
     customerName: string;
     shippingAddress: string;
     createdAt: string;
@@ -66,10 +93,11 @@ const Checkout: React.FC = () => {
       .then(setSettings)
       .catch(err => console.error("Checkout: failed to fetch settings:", err instanceof Error ? err.message : String(err)));
 
-    storeService.getProducts()
-      .then((products) => {
-        setLiveProducts(products);
-        const check = validateCartStock(latestStateRef.current.cart, products);
+    storeService.getProductsWithStatus()
+      .then((result) => {
+        if (result.source !== 'live') return;
+        setLiveProducts(result.products);
+        const check = validateCartStock(latestStateRef.current.cart, result.products);
         setStockIssues(check.issues);
       })
       .catch(() => {
@@ -176,9 +204,9 @@ const Checkout: React.FC = () => {
           </div>
           <div>
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-              {orderConfirmation.paymentMethod === 'paypal' ? 'Payment Successful & Order Confirmed' : 'Order Placed'}
+              {orderConfirmation.paymentMethod === 'paypal' ? 'Payment Successful' : 'Your order request is ready'}
             </h2>
-            <div className="flex items-center justify-center gap-2 mt-2">
+            {orderConfirmation.orderSaved && <div className="flex items-center justify-center gap-2 mt-2">
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 Reference ID: <span className="font-mono font-semibold text-purple-500">{orderConfirmation.orderId}</span>
               </p>
@@ -198,7 +226,7 @@ const Checkout: React.FC = () => {
               >
                 {copiedOrderId ? <><Check size={12} className="text-emerald-500" /> Copied</> : <><Copy size={12} /> Copy</>}
               </button>
-            </div>
+            </div>}
             {orderConfirmation.paypalCaptureId && (
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 PayPal Transaction: <span className="font-mono">{orderConfirmation.paypalCaptureId}</span>
@@ -206,7 +234,7 @@ const Checkout: React.FC = () => {
               </p>
             )}
             <p className="text-lg font-bold text-gray-900 dark:text-white mt-3">
-              Total: {CURRENCY_SYMBOL} {orderConfirmation.total.toLocaleString()}
+              Items total: {CURRENCY_SYMBOL} {orderConfirmation.total.toLocaleString()}
             </p>
           </div>
 
@@ -232,8 +260,12 @@ const Checkout: React.FC = () => {
 
           <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed print:hidden">
             {orderConfirmation.paymentMethod === 'paypal'
-              ? 'Your PayPal payment is confirmed. You can optionally send a copy of your receipt to our WhatsApp team.'
-              : 'Tap below to send your order details directly to our WhatsApp team to confirm delivery.'}
+              ? orderConfirmation.orderSaved
+                ? 'Your PayPal payment is confirmed. You can optionally send a copy of your receipt to our WhatsApp team.'
+                : 'Your payment was captured, but the order could not be saved. Please send this receipt to our WhatsApp team and keep your transaction ID.'
+              : orderConfirmation.orderSaved
+                ? 'Send your order details on WhatsApp to request confirmation. Your bag will remain available until you clear it.'
+                : 'Your request was not saved online. Send it on WhatsApp to reach the store; your bag will remain available.'}
           </p>
           <a
             href={orderConfirmation.whatsappUrl}
@@ -251,13 +283,13 @@ const Checkout: React.FC = () => {
             >
               <Printer size={14} /> Print Receipt
             </button>
-            <button
+            {orderConfirmation.orderSaved && <button
               type="button"
               onClick={() => navigate(`/track-order?id=${encodeURIComponent(orderConfirmation.orderId)}`)}
               className="py-3 px-4 rounded-xl border border-gray-200 dark:border-white/10 text-xs font-bold text-purple-600 dark:text-purple-400 hover:bg-white/10 transition-colors"
             >
               Track Order
-            </button>
+            </button>}
             {user && (
               <button
                 type="button"
@@ -307,9 +339,10 @@ const Checkout: React.FC = () => {
       .join(', ');
 
     let createdOrder: { id: string } | null = paymentMeta.storeOrderId ? { id: paymentMeta.storeOrderId } : null;
+    let orderSaved = Boolean(paymentMeta.storeOrderId);
     try {
       if (!createdOrder) {
-      createdOrder = await storeService.createOrder({
+      const result = await storeService.createOrder({
         items: snap.cart,
         total: snap.finalTotal,
         customerName: snap.formData.name,
@@ -324,12 +357,14 @@ const Checkout: React.FC = () => {
         paypalOrderId: paymentMeta.paypalOrderId,
         paypalCaptureId: paymentMeta.paypalCaptureId,
       });
+      createdOrder = result;
+      orderSaved = result.persisted;
       }
     } catch (orderError) {
       console.warn("Could not save order details to database (operating in offline/resilient fallback mode):", orderError instanceof Error ? orderError.message : String(orderError));
     }
 
-    if (createdOrder && snap.settings?.whatsappWebhookEnabled && snap.settings?.whatsappWebhookUrl) {
+    if (orderSaved && createdOrder && snap.settings?.whatsappWebhookEnabled && snap.settings?.whatsappWebhookUrl) {
       try {
         await fetch(snap.settings.whatsappWebhookUrl, {
           method: 'POST',
@@ -348,44 +383,74 @@ const Checkout: React.FC = () => {
       if (item.selectedMaterial) variantSpecs.push(`Mat: ${item.selectedMaterial}`);
       const variantStr = variantSpecs.length > 0 ? ` (${variantSpecs.join(', ')})` : '';
       const unitPrice = getDiscountedUnitPrice(item.price_retail, item.discount);
-      return `• ${item.title}${variantStr} (x${item.qty}) - ${CURRENCY_SYMBOL} ${Math.round(unitPrice * item.qty).toLocaleString()}`;
-    }).join('%0a');
-
-    let couponMessagePart = '';
-    if (snap.appliedCoupon) {
-      couponMessagePart = `*Subtotal:* ${CURRENCY_SYMBOL} ${Math.round(snap.cartTotal).toLocaleString()}%0a` +
-        `*Coupon Code:* ${snap.appliedCoupon.code} (-${CURRENCY_SYMBOL} ${Math.round(snap.discountAmount).toLocaleString()})%0a`;
-    }
+      return `- ${item.title}${variantStr} (x${item.qty}) - ${CURRENCY_SYMBOL} ${Math.round(unitPrice * item.qty).toLocaleString()}`;
+    }).join('\n');
 
     const paymentLine = paymentMeta.paymentMethod === 'paypal'
-      ? `*Payment:* Paid via Card / PayPal (${paymentMeta.paypalCaptureId || paymentMeta.paypalOrderId || 'COMPLETED'})%0a`
+      ? `*Payment:* Paid via Card / PayPal (${paymentMeta.paypalCaptureId || paymentMeta.paypalOrderId || 'COMPLETED'})`
       : paymentMode === 'lanka_qr'
-        ? `*Payment:* Lanka QR / Instant Bank Transfer (via WhatsApp)%0a`
-        : `*Payment:* Cash on Delivery%0a`;
-
-    const orderRefLine = createdOrder?.id ? `*Order ID:* ${createdOrder.id}%0a` : '';
-    const message = `*New Order Request* 🛍️%0a%0a` +
-      orderRefLine +
-      paymentLine +
-      `*Customer:* ${encodeURIComponent(snap.formData.name.trim())}%0a` +
-      `*Phone:* ${encodeURIComponent(snap.formData.phone.trim())}%0a` +
-      `*Address:* ${encodeURIComponent(fullAddress)}%0a%0a` +
-      `*Items:*%0a${itemsList}%0a%0a` +
-      couponMessagePart +
-      `*Total:* ${CURRENCY_SYMBOL} ${snap.finalTotal.toLocaleString()}`;
-
+        ? '*Payment:* Lanka QR / Bank Transfer (via WhatsApp)'
+        : '*Payment:* Cash on Delivery';
+    const message = [
+      '*New Order Request*',
+      orderSaved && createdOrder?.id ? `*Order ID:* ${createdOrder.id}` : '',
+      paymentLine,
+      `*Customer:* ${snap.formData.name.trim()}`,
+      `*Phone:* ${snap.formData.phone.trim()}`,
+      `*Address:* ${fullAddress}`,
+      '', '*Items:*', itemsList, '',
+      ...(snap.appliedCoupon ? [
+        `*Subtotal:* ${CURRENCY_SYMBOL} ${Math.round(snap.cartTotal).toLocaleString()}`,
+        `*Coupon Code:* ${snap.appliedCoupon.code} (-${CURRENCY_SYMBOL} ${Math.round(snap.discountAmount).toLocaleString()})`,
+      ] : []),
+      `*Items total (delivery not included):* ${CURRENCY_SYMBOL} ${snap.finalTotal.toLocaleString()}`,
+    ].filter((line, index) => line !== '' || index > 4).join('\n');
     const targetWhatsapp = snap.settings?.whatsappNumber || WHATSAPP_NUMBER;
-    const whatsappUrl = `https://wa.me/${targetWhatsapp}?text=${message}`;
+    const whatsappUrl = `https://wa.me/${targetWhatsapp}?text=${encodeURIComponent(message)}`;
 
     const receiptItems = snap.cart.map((item) => {
       const unitPrice = getDiscountedUnitPrice(item.price_retail, item.discount);
       return { title: item.title, qty: item.qty, subtotal: Math.round(unitPrice * item.qty) };
     });
 
-    clearCart();
+    if (paymentMeta.paymentMethod === 'paypal') {
+      try {
+        sessionStorage.removeItem('wr_pending_paypal_checkout');
+      } catch {
+        // Ignore sessionStorage failures
+      }
+      setPendingPayPalRecovery(null);
+      if (paymentMeta.storeOrderId) {
+        try {
+          const existing = JSON.parse(localStorage.getItem('cached_orders') || '[]');
+          const nextOrder = {
+            id: paymentMeta.storeOrderId,
+            userEmail: snap.user?.email,
+            items: snap.cart,
+            total: snap.finalTotal,
+            customerName: snap.formData.name.trim(),
+            customerPhone: snap.formData.phone.trim(),
+            shippingAddress: fullAddress,
+            status: 'confirmed',
+            createdAt: new Date().toISOString(),
+            couponCode: snap.appliedCoupon?.code || undefined,
+            paymentMethod: 'paypal',
+            paymentStatus: 'paid',
+            paypalOrderId: paymentMeta.paypalOrderId,
+            paypalCaptureId: paymentMeta.paypalCaptureId,
+          };
+          const filtered = Array.isArray(existing) ? existing.filter((o: any) => o?.id !== paymentMeta.storeOrderId) : [];
+          localStorage.setItem('cached_orders', JSON.stringify([nextOrder, ...filtered]));
+        } catch {
+          // Ignore local cache quota failures
+        }
+      }
+      clearCart();
+    }
     setLoading(false);
     setOrderConfirmation({
-      orderId: createdOrder?.id || (paymentMeta.paypalOrderId || 'WHATSAPP-ORDER'),
+      orderId: orderSaved ? (createdOrder?.id || paymentMeta.paypalOrderId || '') : '',
+      orderSaved,
       whatsappUrl,
       total: snap.finalTotal,
       paymentMethod: paymentMeta.paymentMethod,
@@ -397,38 +462,50 @@ const Checkout: React.FC = () => {
       items: receiptItems,
     });
 
-    if (paymentMeta.paymentMethod === 'cod') {
-      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
-    }
   };
 
   const verifyLiveStockBeforeCheckout = async (): Promise<boolean> => {
     setStockError('');
+    setPriceChanged(false);
     try {
-      const freshProducts = await storeService.getProducts();
+      const result = await storeService.getProductsWithStatus();
+      if (result.source !== 'live') {
+        setStockIssues([]);
+        setStockError('We could not check current stock. Please check your connection and try again.');
+        return false;
+      }
+      const freshProducts = result.products;
       setLiveProducts(freshProducts);
+      const missing = latestStateRef.current.cart.filter(item => !freshProducts.some(product => product.id === item.id));
+      if (missing.length) {
+        setStockIssues([]);
+        setStockError(`These items are no longer available: ${missing.map(item => item.title).join(', ')}. Please remove them from your bag.`);
+        return false;
+      }
+      const invalidOptions = findInvalidCartOptions(latestStateRef.current.cart, freshProducts);
+      if (invalidOptions.length) {
+        setStockIssues([]);
+        setStockError(`Product options changed for: ${invalidOptions.map(item => item.title).join(', ')}. Please remove these items and choose the available options again.`);
+        return false;
+      }
+      const changedPrices = findChangedCartPrices(latestStateRef.current.cart, freshProducts);
+      if (changedPrices.length) {
+        setStockIssues([]);
+        setPriceChanged(true);
+        setStockError(`The price changed for: ${changedPrices.map(item => item.title).join(', ')}. Update your bag and review the new total before ordering.`);
+        return false;
+      }
       const check = validateCartStock(latestStateRef.current.cart, freshProducts);
       setStockIssues(check.issues);
       if (!check.valid) {
-        const summary = check.issues
-          .map((i) =>
-            i.availableStock <= 0
-              ? `${i.title} (out of stock)`
-              : `${i.title} (only ${i.availableStock} available)`
-          )
-          .join(', ');
+        const summary = check.issues.map(i => i.availableStock <= 0 ? `${i.title} (out of stock)` : `${i.title} (only ${i.availableStock} available)`).join(', ');
         setStockError(`Stock changed for: ${summary}. Please adjust your bag before placing the order.`);
         return false;
       }
       return true;
     } catch {
-      const fallbackCheck = validateCartStock(latestStateRef.current.cart, liveProducts);
-      setStockIssues(fallbackCheck.issues);
-      if (!fallbackCheck.valid) {
-        setStockError('One or more items in your bag exceed available stock. Please adjust quantities.');
-        return false;
-      }
-      return true;
+      setStockError('We could not check current stock. Please check your connection and try again.');
+      return false;
     }
   };
 
@@ -450,12 +527,28 @@ const Checkout: React.FC = () => {
 
   return (
     <div className="pt-6 md:pt-8 pb-20 px-4 sm:px-6 max-w-7xl mx-auto min-h-screen">
-      <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-10 text-center">Checkout</h1>
+      <header className="mb-7 sm:mb-10 max-w-3xl">
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-violet-600 dark:text-cyan-300">Your order</p>
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900 dark:text-white">Checkout</h1>
+        <p className="mt-2 text-sm sm:text-base text-gray-600 dark:text-gray-300">Review your items, add your delivery details, and choose how to pay.</p>
+      </header>
 
-      <div className="grid md:grid-cols-2 gap-12">
+      <details className="group md:hidden mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-white/70 dark:border-white/10 dark:bg-white/5">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-bold text-slate-900 dark:text-white">
+          <span className="flex items-center gap-2"><ShoppingBag size={17} className="text-violet-500" /> Review items <span className="text-slate-500 dark:text-slate-400">({cart.reduce((count, item) => count + item.qty, 0)})</span></span>
+          <span className="flex items-center gap-2">{CURRENCY_SYMBOL} {finalTotal.toLocaleString()} <ChevronDown size={16} className="text-slate-500 transition-transform group-open:rotate-180" /></span>
+        </summary>
+        <div className="space-y-3 border-t border-slate-200/80 p-4 dark:border-white/10">
+          {cart.map(item => <div key={getCartLineKey(item)} className="flex justify-between gap-3 text-sm text-slate-600 dark:text-slate-300"><span className="min-w-0 break-words">{item.title} × {item.qty}</span><span className="shrink-0 font-semibold">{CURRENCY_SYMBOL} {(getDiscountedUnitPrice(item.price_retail, item.discount) * item.qty).toLocaleString()}</span></div>)}
+          <p className="text-xs text-slate-500 dark:text-slate-400">Delivery is confirmed separately.</p>
+          <div className="flex flex-wrap gap-4 text-xs font-bold"><a href="#order-summary" className="text-violet-600 dark:text-cyan-400 underline">View totals &amp; promo code</a><button type="button" onClick={() => toggleCart(true)} className="text-violet-600 dark:text-cyan-400 underline">Edit bag</button></div>
+        </div>
+      </details>
+
+      <div className="grid md:grid-cols-2 gap-6 lg:gap-10">
         {/* Order Summary */}
-        <div className="glass-card p-8 rounded-3xl h-fit order-2 md:order-1">
-          <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-6">Order Summary</h2>
+        <div id="order-summary" className="glass-card p-5 sm:p-8 rounded-3xl h-fit order-2 md:order-1 scroll-mt-28 md:sticky md:top-28">
+          <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-cyan-400">Your selection</p><h2 className="mt-1 text-xl font-bold text-gray-800 dark:text-gray-100">Order summary</h2></div><button type="button" onClick={() => toggleCart(true)} className="text-sm font-bold text-violet-600 dark:text-cyan-400 hover:underline">Edit bag</button></div>
           <div className="space-y-4 max-h-96 overflow-y-auto pr-2 custom-scrollbar">
             {cart.map(item => {
               const uniqueKey = getCartLineKey(item);
@@ -505,7 +598,8 @@ const Checkout: React.FC = () => {
             <div className="flex gap-2">
               <input 
                 type="text" 
-                placeholder="e.g. WELCOME10"
+                placeholder="Enter promo code"
+                aria-label="Promo code"
                 value={couponCodeInput}
                 onChange={(e) => {
                   setCouponCodeInput(e.target.value);
@@ -533,8 +627,8 @@ const Checkout: React.FC = () => {
                 </button>
               )}
             </div>
-            {couponError && <p className="text-red-500 text-xs font-semibold mt-2">{couponError}</p>}
-            {couponSuccess && <p className="text-green-600 dark:text-green-400 text-xs font-bold mt-2">{couponSuccess}</p>}
+            {couponError && <p role="alert" className="text-red-500 text-xs font-semibold mt-2">{couponError}</p>}
+            {couponSuccess && <p role="status" className="text-green-600 dark:text-green-400 text-xs font-bold mt-2">{couponSuccess}</p>}
           </div>
 
           <div className="mt-6 pt-6 border-t border-gray-200/50 dark:border-gray-700/50 space-y-2">
@@ -552,21 +646,22 @@ const Checkout: React.FC = () => {
               <span>Shipping</span>
               <span className="text-green-600 dark:text-green-400 font-medium">Calculated via WhatsApp</span>
             </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Delivery charges are confirmed separately and are not included in the items total.</p>
             <div className="flex justify-between text-2xl font-bold text-gray-900 dark:text-white pt-4 border-t border-gray-100 dark:border-zinc-800">
-              <span>Total</span>
+              <span>Items total</span>
               <span>{CURRENCY_SYMBOL} {finalTotal.toLocaleString()}</span>
             </div>
           </div>
         </div>
 
         {/* Form */}
-        <div className="glass-panel p-8 rounded-3xl order-1 md:order-2">
+        <div className="glass-panel p-5 sm:p-8 rounded-3xl order-1 md:order-2">
           <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-6 flex items-center gap-2">
-            <MapPin className="text-purple-600 dark:text-purple-400" /> Delivery Details
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10"><MapPin size={20} className="text-purple-600 dark:text-purple-400" /></span> Delivery details
           </h2>
 
           {(stockError || stockIssues.length > 0) && (
-            <div className="mb-6 p-4 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-800 dark:text-amber-200 space-y-2.5">
+            <div role="alert" className="mb-6 p-4 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-800 dark:text-amber-200 space-y-2.5">
               <div className="flex items-start gap-2 font-semibold">
                 <AlertCircle size={16} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                 <span>
@@ -574,7 +669,10 @@ const Checkout: React.FC = () => {
                     `Stock updated for ${stockIssues.map((i) => `${i.title} (${i.availableStock} left)`).join(', ')}.`}
                 </span>
               </div>
-              {liveProducts.length > 0 && (
+              {priceChanged && liveProducts.length > 0 && (
+                <button type="button" onClick={() => { syncCartPrices(liveProducts); setPriceChanged(false); setStockError(''); }} className="px-3.5 py-1.5 rounded-xl bg-amber-600 text-white font-bold text-xs hover:bg-amber-700">Update prices</button>
+              )}
+              {stockIssues.length > 0 && liveProducts.length > 0 && (
                 <button
                   type="button"
                   onClick={() => {
@@ -592,9 +690,11 @@ const Checkout: React.FC = () => {
           
           <form onSubmit={handleWhatsAppCheckout} className="space-y-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Full Name</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2" htmlFor="checkout-name">Full Name</label>
               <input 
                 required 
+                id="checkout-name"
+                autoComplete="name"
                 name="name"
                 value={formData.name}
                 onChange={handleInputChange}
@@ -605,10 +705,13 @@ const Checkout: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Phone Number</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2" htmlFor="checkout-phone">Phone Number</label>
               <input 
                 required 
+                id="checkout-phone"
+                autoComplete="tel"
                 name="phone"
+                inputMode="tel"
                 value={formData.phone}
                 onChange={handleInputChange}
                 type="tel" 
@@ -619,10 +722,12 @@ const Checkout: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-4">
                <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">City</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2" htmlFor="checkout-city">City</label>
                 <input 
                   required 
-                  name="city"
+                  id="checkout-city"
+                autoComplete="address-level2"
+                name="city"
                   value={formData.city}
                   onChange={handleInputChange}
                   type="text" 
@@ -631,9 +736,11 @@ const Checkout: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Postal Code</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2" htmlFor="checkout-postalCode">Postal Code (optional)</label>
                 <input 
-                  name="postalCode"
+                  id="checkout-postalCode"
+                autoComplete="postal-code"
+                name="postalCode"
                   value={formData.postalCode}
                   onChange={handleInputChange}
                   type="text" 
@@ -644,9 +751,11 @@ const Checkout: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Address</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2" htmlFor="checkout-address">Address</label>
               <textarea 
                 required 
+                id="checkout-address"
+                autoComplete="street-address"
                 name="address"
                 value={formData.address}
                 onChange={handleInputChange}
@@ -659,9 +768,10 @@ const Checkout: React.FC = () => {
             {/* Payment Method Selector */}
             <div className="pt-2 space-y-3">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Payment Method</label>
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <button
                   type="button"
+                  aria-pressed={paymentMode === 'cod'}
                   onClick={() => { setPaymentMode('cod'); setPaypalError(''); }}
                   className={`p-3 rounded-2xl border text-left transition-all flex flex-col gap-1.5 ${
                     paymentMode === 'cod'
@@ -677,6 +787,7 @@ const Checkout: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={paymentMode === 'lanka_qr'}
                   onClick={() => { setPaymentMode('lanka_qr'); setPaypalError(''); }}
                   className={`p-3 rounded-2xl border text-left transition-all flex flex-col gap-1.5 ${
                     paymentMode === 'lanka_qr'
@@ -692,6 +803,7 @@ const Checkout: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={paymentMode === 'paypal'}
                   onClick={() => { setPaymentMode('paypal'); setPaypalError(''); }}
                   className={`p-3 rounded-2xl border text-left transition-all flex flex-col gap-1.5 ${
                     paymentMode === 'paypal'
@@ -737,7 +849,7 @@ const Checkout: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                    Place your order below to receive our official **Lanka QR / Bank Transfer** details directly on WhatsApp for priority dispatch of <strong>{CURRENCY_SYMBOL} {finalTotal.toLocaleString()}</strong>.
+                    Place your order below to receive our official Lanka QR / Bank Transfer details directly on WhatsApp for priority dispatch of <strong>{CURRENCY_SYMBOL} {finalTotal.toLocaleString()}</strong>.
                   </p>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
                     <ShieldCheck size={13} className="text-emerald-500 shrink-0" /> Same-day verification via WhatsApp (+94 71 933 6848)
@@ -759,9 +871,79 @@ const Checkout: React.FC = () => {
             ) : (
               <div className="space-y-4">
                 {paypalError && (
-                  <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400 flex items-start gap-2">
-                    <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                    <span>{paypalError}</span>
+                  <div role="alert" className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400 space-y-2.5">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                      <span>{paypalError}</span>
+                    </div>
+                  </div>
+                )}
+
+                {pendingPayPalRecovery && (
+                  <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200 space-y-2.5">
+                    <p className="font-bold">
+                      Pending PayPal Order #{pendingPayPalRecovery.orderID}
+                    </p>
+                    <p>
+                      If you already approved this payment in PayPal and the confirmation screen was interrupted, click below to safely verify &amp; complete the same order without double-charging.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={async () => {
+                          setLoading(true);
+                          setPaypalError('');
+                          try {
+                            const res = await fetch('/api/paypal/capture-order', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                orderID: pendingPayPalRecovery.orderID,
+                                capability: pendingPayPalRecovery.capability,
+                              }),
+                            });
+                            const capture = await res.json();
+                            if (!res.ok || capture.status !== 'COMPLETED') {
+                              if (res.status === 400 || res.status === 403) {
+                                sessionStorage.removeItem('wr_pending_paypal_checkout');
+                                setPendingPayPalRecovery(null);
+                              }
+                              throw new Error(capture.error || 'Could not recover PayPal confirmation.');
+                            }
+                            await finalizeOrder({
+                              paymentMethod: 'paypal',
+                              paymentStatus: 'paid',
+                              paypalOrderId: pendingPayPalRecovery.orderID,
+                              paypalCaptureId: capture.captureId,
+                              amountUsd: capture.amount?.value || estimatedUsd,
+                              storeOrderId: capture.storeOrderId,
+                            });
+                          } catch (err) {
+                            setLoading(false);
+                            setPaypalError(err instanceof Error ? err.message : 'Unable to recover order.');
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700 disabled:opacity-50"
+                      >
+                        {loading ? 'Verifying...' : 'Retry Confirming Order'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => {
+                          try {
+                            sessionStorage.removeItem('wr_pending_paypal_checkout');
+                          } catch {
+                            // Ignore
+                          }
+                          setPendingPayPalRecovery(null);
+                        }}
+                        className="px-3 py-2 rounded-lg border border-amber-400/50 text-amber-800 dark:text-amber-200 font-semibold"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -799,9 +981,18 @@ const Checkout: React.FC = () => {
                           throw new Error(msg);
                         }
                         const snap = latestStateRef.current;
+                        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+                        if (auth.currentUser) {
+                          try {
+                            const idToken = await auth.currentUser.getIdToken();
+                            if (idToken) headers.Authorization = `Bearer ${idToken}`;
+                          } catch {
+                            // Continue guest/checkout flow if token lookup fails
+                          }
+                        }
                         const res = await fetch('/api/paypal/create-order', {
                           method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
+                          headers,
                           body: JSON.stringify({
                             totalLkr: snap.finalTotal,
                             items: snap.cart.map(item => ({ productId: item.id, quantity: item.qty, size: item.selectedSize || undefined, color: item.selectedColor || undefined, material: item.selectedMaterial || undefined })),
@@ -818,18 +1009,48 @@ const Checkout: React.FC = () => {
                         }
                         if (typeof data.capability !== 'string') throw new Error('Payment authorization unavailable.');
                         paypalCapabilityRef.current = data.capability;
+                        try {
+                          sessionStorage.setItem(
+                            'wr_pending_paypal_checkout',
+                            JSON.stringify({
+                              orderID: data.id,
+                              capability: data.capability,
+                              approved: false,
+                              createdAt: Date.now(),
+                            })
+                          );
+                        } catch {
+                          // Ignore sessionStorage unavailability
+                        }
                         return data.id;
                       }}
                       onApprovePayPalOrder={async (orderID: string) => {
                         setLoading(true);
+                        const cap = paypalCapabilityRef.current;
+                        const recoveryRecord = { orderID, capability: cap, approved: true, createdAt: Date.now() };
+                        try {
+                          sessionStorage.setItem('wr_pending_paypal_checkout', JSON.stringify(recoveryRecord));
+                        } catch {
+                          // Ignore sessionStorage errors
+                        }
+                        let allowRecovery = true;
                         try {
                           const res = await fetch('/api/paypal/capture-order', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ orderID, capability: paypalCapabilityRef.current }),
+                            body: JSON.stringify({ orderID, capability: cap }),
                           });
                           const capture = await res.json();
                           if (!res.ok || capture.status !== 'COMPLETED') {
+                            if (res.status >= 400 && res.status < 500) {
+                              allowRecovery = false;
+                              try {
+                                sessionStorage.removeItem('wr_pending_paypal_checkout');
+                              } catch {
+                                // Ignore
+                              }
+                              setPendingPayPalRecovery(null);
+                            }
                             throw new Error(capture.error || 'Payment capture failed.');
                           }
                           await finalizeOrder({
@@ -842,6 +1063,9 @@ const Checkout: React.FC = () => {
                           });
                         } catch (err) {
                           setLoading(false);
+                          if (allowRecovery) {
+                            setPendingPayPalRecovery({ orderID, capability: cap, approved: true });
+                          }
                           setPaypalError(err instanceof Error ? err.message : 'Payment capture failed. Please try again.');
                         }
                       }}

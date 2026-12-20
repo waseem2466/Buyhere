@@ -15,8 +15,11 @@ const Profile: React.FC = () => {
   const navigate = useNavigate();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [ordersSource, setOrdersSource] = useState<'live' | 'cache' | 'unavailable'>('live');
+  const [ordersRetry, setOrdersRetry] = useState(0);
   const [activeTab, setActiveTab] = useState<Tab>('orders');
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
+  const [addressError, setAddressError] = useState('');
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [addressForm, setAddressForm] = useState({
     label: 'Home',
@@ -33,26 +36,41 @@ const Profile: React.FC = () => {
   }, [user, authLoading, navigate]);
 
   useEffect(() => {
+    let active = true;
+    setOrders([]);
+    setAddresses([]);
+    setAddressError('');
+    setLoadingOrders(Boolean(user?.email));
     if (user?.email) {
-      storeService.getUserOrders(user.email).then(data => {
-        setOrders(data);
-        setLoadingOrders(false);
-      });
+      storeService.getUserOrdersWithStatus(user.email)
+        .then(result => { if (active) { setOrders(result.orders); setOrdersSource(result.source); } })
+        .catch(() => { if (active) { setOrders([]); setOrdersSource('unavailable'); } })
+        .finally(() => { if (active) setLoadingOrders(false); });
     }
     if (user?.uid) {
       try {
         const saved = localStorage.getItem(`wr_addresses_${user.uid}`);
-        if (saved) setAddresses(JSON.parse(saved));
+        const parsed: unknown = saved ? JSON.parse(saved) : [];
+        if (Array.isArray(parsed)) setAddresses(parsed.filter((item): item is SavedAddress =>
+          item && typeof item.id === 'string' && typeof item.address === 'string' && typeof item.city === 'string'
+        ));
       } catch {
-        setAddresses([]);
+        setAddressError('Saved addresses could not be read on this device.');
       }
     }
-  }, [user]);
+    return () => { active = false; };
+  }, [user?.uid, user?.email, ordersRetry]);
 
-  const persistAddresses = (next: SavedAddress[]) => {
-    setAddresses(next);
-    if (user?.uid) {
+  const persistAddresses = (next: SavedAddress[]): boolean => {
+    if (!user?.uid) return false;
+    try {
       localStorage.setItem(`wr_addresses_${user.uid}`, JSON.stringify(next));
+      setAddresses(next);
+      setAddressError('');
+      return true;
+    } catch {
+      setAddressError('Your address could not be saved on this device. Check your browser storage settings and try again.');
+      return false;
     }
   };
 
@@ -67,7 +85,7 @@ const Profile: React.FC = () => {
       postalCode: addressForm.postalCode.trim() || undefined,
       isDefault: addresses.length === 0,
     };
-    persistAddresses([...addresses, newAddr]);
+    if (!persistAddresses([...addresses, newAddr])) return;
     setAddressForm({ label: 'Home', phone: '', address: '', city: '', postalCode: '' });
     setShowAddressForm(false);
   };
@@ -161,9 +179,16 @@ const Profile: React.FC = () => {
              <div className="space-y-6 animate-fade-in-up">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Order History</h2>
                 
+                {!loadingOrders && ordersSource === 'cache' && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">Showing saved order history. Statuses may have changed. <button type="button" onClick={() => setOrdersRetry(n => n + 1)} className="font-bold underline">Try again</button></p>}
                 {loadingOrders ? (
                   <div className="space-y-4">
                     {[1, 2].map(i => <div key={i} className="h-40 glass-card rounded-2xl animate-pulse"></div>)}
+                  </div>
+                ) : ordersSource === 'unavailable' ? (
+                  <div role="alert" className="glass-panel p-10 rounded-3xl text-center text-gray-700 dark:text-gray-200">
+                    <p className="font-semibold">We couldn't load your order history.</p>
+                    <p className="mt-2 text-sm">Please check your connection and try again.</p>
+                    <button type="button" onClick={() => setOrdersRetry(n => n + 1)} className="mt-4 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white">Try again</button>
                   </div>
                 ) : orders.length === 0 ? (
                   <div className="glass-panel p-16 rounded-3xl text-center text-gray-500 dark:text-gray-400 border border-dashed border-gray-300 dark:border-gray-700">
@@ -257,14 +282,18 @@ const Profile: React.FC = () => {
                   </button>
                 </div>
 
+                <p className="text-sm text-gray-600 dark:text-gray-300">Addresses are saved in this browser on this device and can be used to fill checkout details.</p>
+                {addressError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{addressError}</p>}
                 {showAddressForm && (
                   <form onSubmit={handleAddAddress} className="glass-panel p-6 rounded-2xl space-y-4">
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">Label</label>
+                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5" htmlFor="address-label">Label</label>
                         <input
                           required
                           type="text"
+                          id="address-label"
+                          autoComplete="off"
                           value={addressForm.label}
                           onChange={(e) => setAddressForm({ ...addressForm, label: e.target.value })}
                           placeholder="Home / Office"
@@ -272,10 +301,12 @@ const Profile: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">Phone</label>
+                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5" htmlFor="address-phone">Phone</label>
                         <input
                           required
                           type="tel"
+                          id="address-phone"
+                          autoComplete="tel"
                           value={addressForm.phone}
                           onChange={(e) => setAddressForm({ ...addressForm, phone: e.target.value })}
                           placeholder="071 933 6848"
@@ -284,11 +315,13 @@ const Profile: React.FC = () => {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">Street Address</label>
+                      <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5" htmlFor="address-address">Street Address</label>
                       <input
                         required
                         type="text"
-                        value={addressForm.address}
+                        id="address-address"
+                          autoComplete="street-address"
+                          value={addressForm.address}
                         onChange={(e) => setAddressForm({ ...addressForm, address: e.target.value })}
                         placeholder="No. 12, Main Street"
                         className="w-full px-3.5 py-2.5 rounded-xl bg-white/60 dark:bg-white/10 dark:text-white border border-gray-200 dark:border-white/10 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
@@ -296,10 +329,12 @@ const Profile: React.FC = () => {
                     </div>
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">City</label>
+                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5" htmlFor="address-city">City</label>
                         <input
                           required
                           type="text"
+                          id="address-city"
+                          autoComplete="address-level2"
                           value={addressForm.city}
                           onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
                           placeholder="Colombo"
@@ -307,9 +342,11 @@ const Profile: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5">Postal Code</label>
+                        <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-1.5" htmlFor="address-postalCode">Postal Code (optional)</label>
                         <input
                           type="text"
+                          id="address-postalCode"
+                          autoComplete="postal-code"
                           value={addressForm.postalCode}
                           onChange={(e) => setAddressForm({ ...addressForm, postalCode: e.target.value })}
                           placeholder="10000"

@@ -12,6 +12,7 @@ import {
   PieChart as ReChartsPieChart, Pie
 } from 'recharts';
 import { storeService } from '../services/storeService';
+import { auth } from '../firebase';
 import { Product, Order, StoreSettings, Coupon, CategoryItem } from '../types';
 import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES, DEFAULT_LKR_PER_USD } from '../constants';
 import { useAuth } from '../context/AuthContext';
@@ -686,13 +687,13 @@ const Admin: React.FC = () => {
   const COLORS = ['#8B5CF6', '#EC4899', '#3B82F6', '#10B981', '#F59E0B', '#EF4444'];
 
   return (
-    <div className="pt-24 pb-20 px-6 max-w-7xl mx-auto min-h-screen">
-      <div className="mb-10">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-6 font-sans">Admin Control Center</h1>
+    <div className="pt-4 sm:pt-8 pb-20 px-3 sm:px-6 max-w-7xl mx-auto min-h-screen">
+      <div className="mb-6 sm:mb-8">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-4 sm:mb-6 font-sans">Admin Control Center</h1>
         
         {/* Glass Pill Tabs */}
-        <div className="overflow-x-auto pb-2 no-scrollbar">
-          <div className="flex gap-1.5 p-1.5 bg-white/60 dark:bg-white/5 rounded-2xl w-fit min-w-max border border-slate-200/80 dark:border-white/10 backdrop-blur-xl shadow-sm">
+        <div>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap gap-1.5 p-1.5 bg-white/60 dark:bg-white/5 rounded-2xl w-full sm:w-fit border border-slate-200/80 dark:border-white/10 backdrop-blur-xl shadow-sm">
             {([
               { id: 'dashboard', label: 'Analytics Info', Icon: BarChart3 },
               { id: 'products', label: `Products (${products.length})`, Icon: Package },
@@ -708,7 +709,7 @@ const Admin: React.FC = () => {
                   key={id}
                   type="button"
                   onClick={() => setActiveTab(id)}
-                  className={`relative px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors flex items-center gap-2 cursor-pointer ${
+                  className={`relative px-3 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors flex items-center justify-center sm:justify-start gap-2 cursor-pointer ${id === 'settings' ? 'col-span-2 sm:col-span-1' : ''} ${
                     isActive
                       ? 'text-white'
                       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-white/5'
@@ -721,9 +722,9 @@ const Admin: React.FC = () => {
                       className="absolute inset-0 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 shadow-md shadow-violet-500/20"
                     />
                   )}
-                  <span className="relative z-10 inline-flex items-center gap-2">
-                    <Icon size={16} />
-                    <span>{label}</span>
+                  <span className="relative z-10 inline-flex items-center gap-2 min-w-0">
+                    <Icon size={15} className="shrink-0" />
+                    <span className="truncate">{label}</span>
                   </span>
                 </button>
               );
@@ -734,7 +735,7 @@ const Admin: React.FC = () => {
 
       <div className="glass-panel rounded-2xl overflow-hidden min-h-[500px]">
         {activeTab === 'dashboard' && (
-          <div className="p-8 space-y-8 animate-fade-in-up">
+          <div className="p-4 sm:p-8 space-y-6 sm:space-y-8 animate-fade-in-up">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -946,7 +947,7 @@ const Admin: React.FC = () => {
         )}
 
         {activeTab === 'products' && (
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             <div className="flex flex-col sm:flex-row justify-between mb-6 gap-4">
               <div className="relative w-full sm:w-80">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
@@ -992,7 +993,100 @@ const Admin: React.FC = () => {
                 </button>
               </div>
             </div>
-            <div className="overflow-x-auto">
+            {/* Mobile Cards for Products */}
+            <div className="md:hidden space-y-3">
+              {products
+                .filter((p) => {
+                  const q = productSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    p.title.toLowerCase().includes(q) ||
+                    p.category.toLowerCase().includes(q) ||
+                    p.slug.toLowerCase().includes(q)
+                  );
+                })
+                .map((p) => (
+                  <div key={p.id} className="p-3.5 rounded-2xl bg-white/80 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-gray-800 overflow-hidden border border-gray-200 dark:border-gray-700 shrink-0">
+                        <img src={optimizeCloudinaryUrl(p.images[0], { width: 120 })} alt={p.title} className="w-full h-full object-cover" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-sm text-gray-900 dark:text-white line-clamp-2">{p.title}</p>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className="text-xs text-gray-500 dark:text-gray-400">{p.category}</span>
+                          {p.status === 'draft' && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                              DRAFT
+                            </span>
+                          )}
+                          {p.discount ? (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300">
+                              <Tag size={10} /> {p.discount}% OFF
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-200/60 dark:border-white/10">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-gray-900 dark:text-white">
+                          {CURRENCY_SYMBOL} {p.price_retail.toLocaleString()}
+                        </span>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${p.stock < 10 ? 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300' : 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-300'}`}>
+                          {p.stock} units
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {p.status === 'draft' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await storeService.updateProduct({ ...p, status: 'published' });
+                              loadData();
+                            }}
+                            className="px-2.5 py-1 text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 rounded-lg cursor-pointer"
+                          >
+                            Publish
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(buildProductSocialCaption(p));
+                              setCopiedShareId(p.id);
+                              setTimeout(() => setCopiedShareId((prev) => (prev === p.id ? null : prev)), 1800);
+                            } catch {}
+                          }}
+                          aria-label={`Share ${p.title}`}
+                          className="p-2 text-cyan-600 dark:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-900/30 rounded-lg"
+                        >
+                          {copiedShareId === p.id ? <Check size={16} className="text-emerald-500" /> : <Share2 size={16} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(p)}
+                          aria-label={`Edit ${p.title}`}
+                          className="p-2 text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/30 rounded-lg"
+                        >
+                          <Edit size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(p.id)}
+                          aria-label={`Delete ${p.title}`}
+                          className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg"
+                        >
+                          <Trash size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full">
                 <thead className="text-left bg-gray-50/50 dark:bg-white/5 text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider">
                   <tr>
@@ -1039,7 +1133,7 @@ const Admin: React.FC = () => {
                                </span>
                              ) : null}
                              {p.outOfStockSizes && p.outOfStockSizes.length > 0 ? (
-                               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 dark:bg-red-950/20 text-red-650 dark:text-red-400">
+                               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400">
                                  <AlertTriangle size={10} /> Sold out: {p.outOfStockSizes.join(', ')}
                                </span>
                              ) : null}
@@ -1117,7 +1211,7 @@ const Admin: React.FC = () => {
         )}
 
         {activeTab === 'orders' && (
-           <div className="p-6">
+           <div className="p-4 sm:p-6">
              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-6">
                <h2 className="text-lg font-bold text-gray-900 dark:text-white">Recent Orders ({orders.length})</h2>
                <div className="flex flex-wrap items-center gap-2.5">
@@ -1160,7 +1254,7 @@ const Admin: React.FC = () => {
                    .map(order => (
                    <div key={order.id} className="bg-white dark:bg-white/5 border border-gray-100 dark:border-gray-700/50 rounded-xl overflow-hidden transition-all hover:shadow-md">
                      <div 
-                        className="p-5 flex flex-wrap justify-between items-center cursor-pointer"
+                        className="p-4 sm:p-5 flex flex-col sm:flex-row sm:flex-wrap sm:justify-between sm:items-center gap-3 cursor-pointer"
                         onClick={() => toggleOrderExpand(order.id)}
                       >
                        <div className="flex gap-4 items-center">
@@ -1188,7 +1282,7 @@ const Admin: React.FC = () => {
                          </div>
                        </div>
                        
-                       <div className="flex items-center gap-6 mt-4 sm:mt-0">
+                       <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6">
                          <div className="text-right">
                            <p className="font-bold text-gray-900 dark:text-white">{CURRENCY_SYMBOL} {order.total.toLocaleString()}</p>
                            <p className="text-xs text-gray-500">{order.items.length} items</p>
@@ -1220,7 +1314,7 @@ const Admin: React.FC = () => {
                               <h4 className="text-xs uppercase text-gray-500 dark:text-gray-400 font-bold mb-3 tracking-wider">Delivery Details</h4>
                               <div className="space-y-2 text-sm">
                                 <p className="flex justify-between"><span className="text-gray-500">Phone:</span> <span className="font-medium text-gray-900 dark:text-white">{order.customerPhone}</span></p>
-                                <p className="flex justify-between"><span className="text-gray-500">Address:</span> <span className="font-medium text-gray-900 dark:text-white text-right">{order.shippingAddress || 'N/A'}</span></p>
+                                <p className="flex justify-between gap-3"><span className="text-gray-500 shrink-0">Address:</span> <span className="font-medium text-gray-900 dark:text-white text-right break-words">{order.shippingAddress || 'N/A'}</span></p>
                                 {order.userEmail && <p className="flex justify-between"><span className="text-gray-500">User Email:</span> <span className="font-medium text-gray-900 dark:text-white">{order.userEmail}</span></p>}
                                 {order.couponCode && (
                                   <p className="flex justify-between text-green-600 dark:text-green-400 font-bold"><span className="text-gray-500">Promo Code:</span> <span>{order.couponCode} (-{CURRENCY_SYMBOL} {(order.couponDiscount || 0).toLocaleString()})</span></p>
@@ -1233,7 +1327,7 @@ const Admin: React.FC = () => {
                                 {order.items.map((item, idx) => (
                                   <li key={idx} className="flex justify-between items-center text-sm p-2 hover:bg-gray-50 dark:hover:bg-white/5 rounded-lg transition-colors">
                                     <div className="flex items-center gap-3">
-                                       <img src={item.images[0]} alt="" className="w-8 h-8 rounded object-cover bg-gray-200" />
+                                       <img src={item.images[0]} alt="" className="w-8 h-8 rounded object-cover bg-gray-200 shrink-0" />
                                        <span className="text-gray-700 dark:text-gray-200">{item.title} <span className="text-gray-400 text-xs">x{item.qty}</span></span>
                                     </div>
                                     <span className="font-medium text-gray-900 dark:text-white">{CURRENCY_SYMBOL} {(item.price_retail * item.qty).toLocaleString()}</span>
@@ -1253,8 +1347,8 @@ const Admin: React.FC = () => {
       </div>
 
         {activeTab === 'settings' && (
-          <div className="p-8 space-y-8 animate-fade-in-up">
-            <div className="border-b border-gray-150 dark:border-gray-800 pb-5">
+          <div className="p-4 sm:p-8 space-y-6 sm:space-y-8 animate-fade-in-up">
+            <div className="border-b border-gray-200 dark:border-gray-800 pb-5">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
                 <Settings className="text-purple-600 dark:text-purple-400" size={22} />
                 WhatsApp Agent & Automation Settings
@@ -1395,7 +1489,7 @@ const Admin: React.FC = () => {
         )}
 
         {activeTab === 'categories' && (
-          <div className="p-8 space-y-8 animate-fade-in-up">
+          <div className="p-4 sm:p-8 space-y-6 sm:space-y-8 animate-fade-in-up">
             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 border-b border-gray-200 dark:border-gray-800 pb-5">
               <div>
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -1477,8 +1571,8 @@ const Admin: React.FC = () => {
         )}
 
         {activeTab === 'coupons' && (
-          <div className="p-8 space-y-8 animate-fade-in-up">
-            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 border-b border-gray-150 dark:border-gray-800 pb-5">
+          <div className="p-4 sm:p-8 space-y-6 sm:space-y-8 animate-fade-in-up">
+            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 border-b border-gray-200 dark:border-gray-800 pb-5">
               <div>
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
                   <Tag className="text-purple-600 dark:text-purple-400" size={22} />
@@ -1497,7 +1591,7 @@ const Admin: React.FC = () => {
             </div>
 
             {coupons.length === 0 ? (
-              <div className="text-center py-12 px-4 rounded-xl border border-dashed border-gray-205 dark:border-gray-800 bg-gray-50/50 dark:bg-white/5">
+              <div className="text-center py-12 px-4 rounded-xl border border-dashed border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-white/5">
                 <Tag size={40} className="mx-auto text-gray-400/50 mb-3" />
                 <p className="font-bold text-sm text-gray-900 dark:text-white">No promo codes yet</p>
                 <p className="text-xs text-gray-400 mt-1 mb-4">Create your first promo code to incentivize checkout transactions.</p>
@@ -1509,10 +1603,51 @@ const Admin: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              {/* Mobile Cards for Promo Coupons */}
+              <div className="md:hidden space-y-3">
+                {coupons.map((coupon) => (
+                  <div key={coupon.id} className="p-4 rounded-2xl bg-white/80 dark:bg-white/5 border border-gray-200/80 dark:border-white/10 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-gray-900 dark:text-white bg-purple-50 dark:bg-purple-950/20 px-2.5 py-1 rounded-md text-xs font-mono tracking-wider border border-purple-100 dark:border-purple-900/10">
+                        {coupon.code}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCouponToggleActive(coupon)}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-colors cursor-pointer capitalize ${coupon.isActive ? 'bg-green-100/60 dark:bg-green-950/20 text-green-700 dark:text-green-400 border-green-200/50 dark:border-green-900/25' : 'bg-gray-100/60 dark:bg-zinc-800 text-gray-500 border-gray-200 dark:border-zinc-700'}`}
+                      >
+                        {coupon.isActive ? 'Active' : 'Inactive'}
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300">
+                      <span>Discount: <strong className="text-gray-900 dark:text-white">{coupon.type === 'percent' ? `${coupon.value}%` : `${CURRENCY_SYMBOL} ${coupon.value.toLocaleString()}`}</strong></span>
+                      <span>Min Spend: <strong className="text-gray-900 dark:text-white">{coupon.minSpend ? `${CURRENCY_SYMBOL} ${coupon.minSpend.toLocaleString()}` : 'None'}</strong></span>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-200/60 dark:border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => openCouponEditModal(coupon)}
+                        className="px-3 py-1.5 bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 rounded-lg text-xs font-bold cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCouponDelete(coupon.id)}
+                        className="px-3 py-1.5 bg-red-50 dark:bg-red-950/20 text-red-500 rounded-lg text-xs font-bold cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm text-gray-600 dark:text-gray-300">
                   <thead>
-                    <tr className="border-b border-gray-150 dark:border-gray-800 text-xs font-bold text-gray-400 uppercase tracking-wider">
+                    <tr className="border-b border-gray-200 dark:border-gray-800 text-xs font-bold text-gray-400 uppercase tracking-wider">
                       <th className="py-3.5 px-4">Coupon Code</th>
                       <th className="py-3.5 px-4">Type</th>
                       <th className="py-3.5 px-4">Value</th>
@@ -1523,7 +1658,7 @@ const Admin: React.FC = () => {
                   </thead>
                   <tbody>
                     {coupons.map((coupon) => (
-                      <tr key={coupon.id} className="border-b border-gray-100 dark:border-zinc-850 hover:bg-gray-50/50 dark:hover:bg-zinc-850/20 transition-colors">
+                      <tr key={coupon.id} className="border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50/50 dark:hover:bg-zinc-800/40 transition-colors">
                         <td className="py-4 px-4">
                           <span className="font-bold text-gray-900 dark:text-white bg-purple-50 dark:bg-purple-950/20 px-2.5 py-1 rounded-md text-xs font-mono tracking-wider border border-purple-100 dark:border-purple-900/10">
                             {coupon.code}
@@ -1542,7 +1677,7 @@ const Admin: React.FC = () => {
                             className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-colors cursor-pointer capitalize ${
                               coupon.isActive 
                                 ? 'bg-green-100/60 dark:bg-green-950/20 text-green-700 dark:text-green-400 border-green-200/50 dark:border-green-900/25' 
-                                : 'bg-gray-100/60 dark:bg-zinc-800 text-gray-500 border-gray-250 dark:border-zinc-700'
+                                : 'bg-gray-100/60 dark:bg-zinc-800 text-gray-500 border-gray-200 dark:border-zinc-700'
                             }`}
                           >
                             {coupon.isActive ? 'Active' : 'Inactive'}
@@ -1552,7 +1687,7 @@ const Admin: React.FC = () => {
                           <div className="flex items-center justify-end gap-1">
                             <button 
                               onClick={() => openCouponEditModal(coupon)}
-                              className="p-1 px-2.5 hover:bg-gray-150 dark:hover:bg-zinc-800 text-purple-600 dark:text-purple-400 rounded-lg text-xs font-bold transition-all cursor-pointer"
+                              className="p-1 px-2.5 hover:bg-gray-100 dark:hover:bg-zinc-800 text-purple-600 dark:text-purple-400 rounded-lg text-xs font-bold transition-all cursor-pointer"
                             >
                               Edit
                             </button>
@@ -1569,6 +1704,7 @@ const Admin: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         )}

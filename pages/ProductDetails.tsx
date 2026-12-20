@@ -23,7 +23,7 @@ import { getDiscountedUnitPrice, getVariantBasePrice } from '../utils/pricing';
 const ProductDetails: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { addToCart } = useCart();
+  const { addToCart, toggleCart } = useCart();
   const { isWishlisted, toggleWishlist, recentlyViewedIds, recordProductView } = useWishlist();
   const { user, isAdmin } = useAuth();
   
@@ -60,7 +60,7 @@ const ProductDetails: React.FC = () => {
     setActiveImage(0);
     setQty(1);
 
-    const cachedCatalog = storeService.getCachedProductsSync();
+    const cachedCatalog = storeService.getStoredProductsSync();
     const cachedMatch = cachedCatalog.find(p => p.slug === slug);
     if (cachedMatch) {
       setProduct(cachedMatch);
@@ -74,6 +74,9 @@ const ProductDetails: React.FC = () => {
       setSelectedMaterial(cachedMatch.materials?.[0] || '');
       setLoading(false);
     } else {
+      setSelectedSize('');
+      setSelectedColor('');
+      setSelectedMaterial('');
       setProduct(null);
       setLoading(true);
     }
@@ -86,21 +89,16 @@ const ProductDetails: React.FC = () => {
         if (data) {
             recordProductView(data.id);
             const availableSizes = data.sizes?.filter(s => !data.outOfStockSizes?.includes(s)) || [];
-            if (availableSizes.length > 0) {
-              setSelectedSize(availableSizes[0]);
-            } else if (data.sizes && data.sizes.length > 0) {
-              setSelectedSize(data.sizes[0]);
-            } else {
-              setSelectedSize('');
-            }
-            setSelectedColor(data.colors && data.colors.length > 0 ? data.colors[0] : '');
-            setSelectedMaterial(data.materials && data.materials.length > 0 ? data.materials[0] : '');
+            setSelectedSize(current => cachedMatch && availableSizes.includes(current) ? current : availableSizes[0] || data.sizes?.[0] || '');
+            setSelectedColor(current => cachedMatch && data.colors?.includes(current) ? current : data.colors?.[0] || '');
+            setSelectedMaterial(current => cachedMatch && data.materials?.includes(current) ? current : data.materials?.[0] || '');
 
           Promise.all([
-            storeService.getProducts(),
+            storeService.getProductsWithStatus(),
             storeService.getReviews(data.id),
-          ]).then(([all, prodReviews]) => {
+          ]).then(([catalog, prodReviews]) => {
             if (cancelled) return;
+            const all = catalog.products;
             setAllCatalog(all);
             setReviews(prodReviews);
             const related = all
@@ -287,10 +285,11 @@ const ProductDetails: React.FC = () => {
         <span className="text-gray-900 dark:text-white font-semibold truncate max-w-[200px] sm:max-w-xs">{product.title}</span>
       </nav>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-2 gap-6 md:gap-12 min-w-0">
+      <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-2 gap-5 md:gap-10 lg:gap-14 min-w-0">
         {/* Gallery */}
         <div className="space-y-4 min-w-0">
-          <div className="aspect-square max-h-[min(78vw,340px)] md:max-h-none rounded-3xl overflow-hidden glass-card p-0 bg-white/50 dark:bg-white/5 relative">
+          <div className="aspect-square max-h-[min(88vw,420px)] md:max-h-none rounded-[2rem] overflow-hidden glass-card p-0 bg-gradient-to-br from-violet-50 via-white to-cyan-50 dark:from-slate-800 dark:via-slate-900 dark:to-violet-950 relative shadow-xl shadow-violet-950/5">
+            <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-violet-300/50 dark:text-violet-300/20"><ShoppingBag size={72} strokeWidth={1} /></div>
             {hasStudioFrame ? (
               <StudioFrame 
                 src={optimizeCloudinaryUrl(product.images?.[activeImage] || product.images?.[0] || '', { width: 1200 })} 
@@ -302,13 +301,15 @@ const ProductDetails: React.FC = () => {
               />
             ) : (
               <img 
+                onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }}
+                onLoad={(event) => { event.currentTarget.style.visibility = 'visible'; }}
                 src={optimizeCloudinaryUrl(product.images?.[activeImage] || product.images?.[0] || '', { width: 1200 })} 
                 alt={product.title} 
-                className="w-full h-full object-contain rounded-2xl shadow-sm"
+                className="relative w-full h-full object-contain rounded-2xl"
               />
             )}
           </div>
-          <div className="flex gap-2 sm:gap-4 overflow-x-auto max-w-full pb-2">
+          {(product.images?.length || 0) > 1 && <div className="flex gap-2 sm:gap-4 overflow-x-auto max-w-full pb-2" aria-label="Product images">
             {(product.images || []).map((img, idx) => (
               <button 
                 key={idx}
@@ -320,11 +321,11 @@ const ProductDetails: React.FC = () => {
                 <img src={optimizeCloudinaryUrl(img, { width: 200 })} alt="" className="w-full h-full object-cover" />
               </button>
             ))}
-          </div>
+          </div>}
         </div>
 
         {/* Info */}
-        <div className="glass-panel p-4 sm:p-8 rounded-3xl h-fit animate-fade-in-up min-w-0">
+        <div className="glass-panel p-5 sm:p-8 lg:p-9 rounded-[2rem] h-fit animate-fade-in-up min-w-0 shadow-xl shadow-violet-950/5">
           <div className="flex justify-between items-start mb-4">
             <span className="bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-3 py-1 rounded-full text-sm font-bold uppercase tracking-wide">
               {product.category}
@@ -334,6 +335,7 @@ const ProductDetails: React.FC = () => {
                 type="button"
                 onClick={() => toggleWishlist(product.id)}
                 aria-label={isWishlisted(product.id) ? 'Remove from saved items' : 'Save to wishlist'}
+                aria-pressed={isWishlisted(product.id)}
                 className={`p-2 rounded-full border transition-all ${
                   isWishlisted(product.id)
                     ? 'bg-rose-500 text-white border-rose-500'
@@ -416,7 +418,7 @@ const ProductDetails: React.FC = () => {
             </div>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-3 break-words [overflow-wrap:anywhere]">{product.title}</h1>
+          <h1 className="text-[1.8rem] sm:text-3xl md:text-4xl font-extrabold tracking-tight leading-tight text-gray-900 dark:text-white mb-3 break-words [overflow-wrap:anywhere]">{product.title}</h1>
 
           {averageRating && (
             <a
@@ -452,9 +454,7 @@ const ProductDetails: React.FC = () => {
             ) : null}
           </div>
 
-          <p className="text-gray-600 dark:text-gray-300 leading-relaxed mb-8 text-base sm:text-lg whitespace-pre-line break-words [overflow-wrap:anywhere]">
-            {product.description}
-          </p>
+
 
           <div className="space-y-6 pt-6 border-t border-gray-200/50 dark:border-gray-700/50">
             {/* COLOR VARIANT PICKER */}
@@ -466,6 +466,7 @@ const ProductDetails: React.FC = () => {
                     <button
                       key={colour}
                       type="button"
+                      aria-pressed={selectedColor === colour}
                       onClick={() => setSelectedColor(colour)}
                       className={`px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all ${
                         selectedColor === colour 
@@ -492,6 +493,7 @@ const ProductDetails: React.FC = () => {
                         key={sz}
                         type="button"
                         disabled={isSizeOutOfStock}
+                        aria-pressed={selectedSize === sz}
                         onClick={() => setSelectedSize(sz)}
                         className={`px-4 py-2 rounded-xl text-sm font-bold border-2 transition-all relative ${
                           isSizeOutOfStock
@@ -523,6 +525,7 @@ const ProductDetails: React.FC = () => {
                     <button
                       key={mat}
                       type="button"
+                      aria-pressed={selectedMaterial === mat}
                       onClick={() => setSelectedMaterial(mat)}
                       className={`px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all ${
                         selectedMaterial === mat 
@@ -540,16 +543,20 @@ const ProductDetails: React.FC = () => {
             {/* Quantity */}
             <div className="flex flex-wrap items-center gap-3 sm:gap-6 pt-2">
               <span className="font-medium text-gray-700 dark:text-gray-300">Quantity</span>
-              <div className="flex items-center gap-4 bg-white/60 dark:bg-white/10 rounded-xl px-4 py-2 border border-white dark:border-gray-600">
+              <div className="flex items-center gap-4 bg-white/60 dark:bg-white/10 rounded-xl px-4 py-2 border border-slate-200 dark:border-gray-600">
                 <button 
+                  aria-label="Decrease quantity"
+                  type="button"
                   onClick={() => setQty(Math.max(1, qty - 1))}
-                  disabled={product.stock <= 0}
+                  disabled={product.stock <= 0 || qty <= 1}
                   className="p-1 hover:text-purple-600 dark:hover:text-purple-400 dark:text-gray-200 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   <Minus size={18} />
                 </button>
                 <span className="font-bold text-lg w-8 text-center text-gray-900 dark:text-white">{product.stock <= 0 ? 0 : qty}</span>
                 <button 
+                  aria-label="Increase quantity"
+                  type="button"
                   onClick={() => setQty(Math.min(product.stock, qty + 1))}
                   disabled={product.stock <= 0 || qty >= product.stock}
                   className="p-1 hover:text-purple-600 dark:hover:text-purple-400 dark:text-gray-200 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
@@ -591,6 +598,7 @@ const ProductDetails: React.FC = () => {
                   type="button"
                   onClick={() => {
                     addToCart(product, qty, selectedSize || undefined, selectedColor || undefined, selectedMaterial || undefined);
+                    toggleCart(false);
                     navigate('/checkout');
                   }}
                   className="px-6 py-4 rounded-xl font-bold text-base bg-gradient-to-r from-violet-600 to-cyan-500 text-white shadow-xl hover:opacity-95 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
@@ -601,20 +609,29 @@ const ProductDetails: React.FC = () => {
             </div>
 
             {/* Store Assurance Bar */}
-            <div className="grid grid-cols-3 gap-2 pt-3 border-t border-gray-200/50 dark:border-white/10 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3 border-t border-gray-200/50 dark:border-white/10 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
               <div className="flex items-center gap-1.5 rounded-xl bg-white/50 dark:bg-white/5 px-2.5 py-2 border border-gray-200/60 dark:border-white/10">
                 <Truck size={14} className="text-cyan-500 shrink-0" />
                 <span className="truncate">1–4 Day Courier</span>
               </div>
               <div className="flex items-center gap-1.5 rounded-xl bg-white/50 dark:bg-white/5 px-2.5 py-2 border border-gray-200/60 dark:border-white/10">
                 <ShieldCheck size={14} className="text-emerald-500 shrink-0" />
-                <span className="truncate">Quality Verified</span>
+                <span>Shop with support</span>
               </div>
               <div className="flex items-center gap-1.5 rounded-xl bg-white/50 dark:bg-white/5 px-2.5 py-2 border border-gray-200/60 dark:border-white/10">
                 <Banknote size={14} className="text-violet-500 shrink-0" />
-                <span className="truncate">COD &amp; PayPal</span>
+                <span>Payment options</span>
               </div>
             </div>
+
+          {product.description && (
+            <section aria-labelledby="product-description-heading" className="mt-7 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/65 dark:bg-white/[0.04] p-5 sm:p-6">
+              <h2 id="product-description-heading" className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">Product details</h2>
+              <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-base whitespace-pre-line break-words [overflow-wrap:anywhere]">
+                {product.description}
+              </p>
+            </section>
+          )}
 
             {(product.brand || product.sku || (product.specs && product.specs.length > 0)) && (
               <div className="mt-5 pt-4 border-t border-gray-200/50 dark:border-white/10 space-y-3">
@@ -813,9 +830,11 @@ const ProductDetails: React.FC = () => {
       })()}
 
       {/* Sticky Mobile Purchase Bar */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 px-4 py-3 bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl border-t border-slate-200 dark:border-white/10 shadow-[0_-10px_30px_rgba(0,0,0,0.2)] flex items-center justify-between gap-3">
+      <div style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 px-4 py-3 bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl border-t border-slate-200 dark:border-white/10 shadow-[0_-10px_30px_rgba(0,0,0,0.2)] flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{product.title}</p>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{[selectedSize, selectedColor, selectedMaterial, `Qty ${qty}`].filter(Boolean).join(' · ')}</p>
           <p className="text-sm font-black text-purple-600 dark:text-cyan-400">
             {CURRENCY_SYMBOL} {discountPrice.toLocaleString()}
           </p>
@@ -824,6 +843,7 @@ const ProductDetails: React.FC = () => {
           <button
             type="button"
             disabled={isVariantUnavailable}
+            aria-label="Add selected item to bag"
             onClick={() => addToCart(product, qty, selectedSize || undefined, selectedColor || undefined, selectedMaterial || undefined)}
             className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold disabled:opacity-40"
           >
@@ -834,6 +854,7 @@ const ProductDetails: React.FC = () => {
             disabled={isVariantUnavailable}
             onClick={() => {
               addToCart(product, qty, selectedSize || undefined, selectedColor || undefined, selectedMaterial || undefined);
+              toggleCart(false);
               navigate('/checkout');
             }}
             className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 text-white text-xs font-bold disabled:opacity-40"

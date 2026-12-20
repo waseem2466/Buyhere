@@ -14,7 +14,9 @@ import {
   convertSupplierCurrencyToLkr,
   detectSuspiciousImageUrl,
   findDuplicateProduct,
+  mapToStoreCategory,
 } from '../utils/importer';
+import { DEFAULT_CATEGORIES } from '../constants';
 import { Product } from '../types';
 
 describe('Universal Product Importer security & SSRF protection', () => {
@@ -85,6 +87,26 @@ describe('Universal Product Importer security & SSRF protection', () => {
 });
 
 describe('Universal Product Importer extraction cascade & helpers', () => {
+  it('suggests existing store categories without matching partial words', () => {
+    const categories = DEFAULT_CATEGORIES.map(category => category.name);
+    expect(mapToStoreCategory('', categories, 'Leather wallet')).toBe('Wallets');
+    expect(mapToStoreCategory('', categories, 'Cordless drill')).toBe('Power Tools');
+    expect(mapToStoreCategory('', categories, 'Baby stroller')).toBe('Baby Items');
+    expect(mapToStoreCategory('', categories, 'Kitchen pan')).toBe('Kitchen');
+    expect(mapToStoreCategory('', categories, 'Wireless headphones')).toBe('Tech & Gadgets');
+  });
+  it('keeps imported description paragraphs and list items as safe text', () => {
+    const result = extractProductFromHtml(`
+      <h1>Sample product</h1>
+      <div class="full-description"><p>Made for everyday use with a comfortable fit.</p>
+      <ul><li>Lightweight material</li><li>Easy to clean</li></ul>
+      <script>unwanted content</script></div>
+    `, 'https://example.com/product');
+    expect(result.description).toContain('comfortable fit.\n\n');
+    expect(result.description).toContain('• Lightweight material\n• Easy to clean');
+    expect(result.description).not.toContain('unwanted content');
+    expect(result.description).not.toContain('<');
+  });
   it('extracts full structured product data from JSON-LD and excludes watermark/logo images by default', () => {
     const html = `
       <!doctype html>
@@ -133,6 +155,8 @@ describe('Universal Product Importer extraction cascade & helpers', () => {
     expect(extracted.originalPrice).toBe(29500);
     expect(extracted.discountPrice).toBe(24500);
     expect(extracted.currency).toBe('LKR');
+    expect(extracted.stock).toBeNull();
+    expect(extracted.stockText).toBe('In Stock');
     expect(extracted.rating).toBe(4.8);
     expect(extracted.reviewCount).toBe(64);
     expect(extracted.colors).toEqual(['Matte Black', 'Brushed Steel']);
@@ -204,7 +228,7 @@ describe('Universal Product Importer extraction cascade & helpers', () => {
         ok: true,
         status: 200,
         json: async () => ({
-          users: [{ localId: 'admin_uid', email: 'admin@wrsmile.com' }],
+          users: [{ localId: 'admin_uid', email: 'admin@wrsmile.com', emailVerified: true }],
         }),
       })
     );

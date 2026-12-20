@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import { metric } from '@vercel/functions';
+import { verifyAdminFirebaseToken } from '../importer/_security.js';
 
 interface SignRequestBody {
   folder?: string;
@@ -9,6 +10,8 @@ export async function POST(request: Request): Promise<Response> {
   const startedAt = performance.now();
 
   try {
+    const admin = await verifyAdminFirebaseToken(request);
+    if (!admin.ok) return Response.json({ error: admin.error }, { status: admin.status });
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
     const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
     const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();

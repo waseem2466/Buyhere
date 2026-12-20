@@ -41,6 +41,21 @@ function cleanText(raw: string | undefined | null): string {
     .trim();
 }
 
+function cleanDescription(raw: string | undefined | null): string {
+  if (!raw) return '';
+  const fragment = cheerio.load(raw, {}, false);
+  fragment('script, style, iframe, noscript, svg').remove();
+  fragment('br').replaceWith('\n');
+  fragment('li').prepend('• ').append('\n');
+  fragment('p, div, section, h1, h2, h3, h4, tr').append('\n\n');
+  return fragment.root().text()
+    .replace(/\r\n?/g, '\n')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function parsePriceValue(raw: unknown): { amount: number | null; currency?: string } {
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
     return { amount: Math.round(raw * 100) / 100 };
@@ -112,7 +127,7 @@ function normalizeAvailability(raw?: string): { stock: number | null; text: stri
   if (clean.includes('instock') || clean.includes('in stock') || clean.includes('available')) {
     const qtyMatch = clean.match(/(\d+)\s*(?:left|available|in stock|units|pcs)/i);
     return {
-      stock: qtyMatch ? Math.max(1, Number(qtyMatch[1])) : 10,
+      stock: qtyMatch ? Math.max(0, Number(qtyMatch[1])) : null,
       text: qtyMatch ? `In Stock (${qtyMatch[1]} available)` : 'In Stock',
     };
   }
@@ -250,7 +265,7 @@ export function extractProductFromHtml(html: string, sourceUrl: string): Extract
     primaryMethod = 'json-ld';
     const prod = jsonLdProducts[0];
     if (typeof prod.name === 'string') title = cleanText(prod.name);
-    if (typeof prod.description === 'string') description = cleanText(prod.description);
+    if (typeof prod.description === 'string') description = cleanDescription(prod.description);
     if (typeof prod.sku === 'string') sku = cleanText(prod.sku);
     else if (typeof prod.mpn === 'string') sku = cleanText(prod.mpn);
     else if (typeof prod.productID === 'string') sku = cleanText(prod.productID);
@@ -459,15 +474,15 @@ export function extractProductFromHtml(html: string, sourceUrl: string): Extract
 
   if (!description || description.length < 25) {
     const descCandidates = [
-      $('.woocommerce-product-details__short-description').text(),
-      $('#product_description').next('p').text(),
-      $('.full-description').text(),
-      $('.short-description').text(),
-      $('[class*="product-description"] p').text(),
-      $('[id*="description"]:not(h1,h2,h3,h4)').first().text(),
+      $('.woocommerce-product-details__short-description').first().html(),
+      $('#product_description').next('p').html(),
+      $('.full-description').first().html(),
+      $('.short-description').first().html(),
+      $('[class*="product-description"]').first().html(),
+      $('[id*="description"]:not(h1,h2,h3,h4)').first().html(),
     ];
     for (const candidate of descCandidates) {
-      const cleaned = cleanText(candidate);
+      const cleaned = cleanDescription(candidate);
       if (cleaned.length >= 25 && !/^product description$/i.test(cleaned)) {
         description = cleaned.slice(0, 3000);
         break;

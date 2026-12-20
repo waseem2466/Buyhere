@@ -15,9 +15,10 @@ service cloud.firestore {
     // Admin override validated securely via verified login emails
     function isAdmin() {
       return isSignedIn() && 
-             (request.auth.token.email == 'Waseemkhan2466@gmail.com' || 
-              request.auth.token.email == 'waseemkhan2466@gmail.com' || 
-              request.auth.token.email == 'admin@wrsmile.com' || 
+             ((request.auth.token.get('email_verified', false) == true &&
+               (request.auth.token.email == 'Waseemkhan2466@gmail.com' ||
+                request.auth.token.email == 'waseemkhan2466@gmail.com' ||
+                request.auth.token.email == 'admin@wrsmile.com')) ||
               exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
@@ -49,7 +50,9 @@ service cloud.firestore {
              data.status is string && (data.status == 'pending' || data.status == 'confirmed' || data.status == 'shipped' || data.status == 'delivered') &&
              data.createdAt is string &&
              (!data.keys().hasAll(['couponCode']) || (data.couponCode is string && data.couponCode.size() <= 100)) &&
-             (!data.keys().hasAll(['couponDiscount']) || data.couponDiscount is int) &&
+             (!data.keys().hasAll(['couponDiscount']) || (data.couponDiscount is int && data.couponDiscount >= 0)) &&
+             (!data.keys().hasAll(['userEmail']) || (data.userEmail is string && data.userEmail.size() <= 150)) &&
+             (!data.keys().hasAll(['stockDeducted']) || data.stockDeducted is bool) &&
              (!data.keys().hasAll(['paymentMethod']) || (data.paymentMethod == 'cod' || data.paymentMethod == 'paypal')) &&
              (!data.keys().hasAll(['paymentStatus']) || (data.paymentStatus == 'unpaid' || data.paymentStatus == 'paid')) &&
              (!data.keys().hasAll(['paypalOrderId']) || (data.paypalOrderId is string && data.paypalOrderId.size() <= 100)) &&
@@ -173,10 +176,12 @@ service cloud.firestore {
     // User Profile collection rule permissions
     match /users/{userId} {
       allow read: if isAdmin() || (isSignedIn() && userId == request.auth.uid);
-      allow create: if (isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) && 
-                       (incoming().role == 'customer' || incoming().email == 'admin@wrsmile.com' || incoming().email == 'Waseemkhan2466@gmail.com' || incoming().email == 'waseemkhan2466@gmail.com'));
-      allow update: if (isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) && 
-                       incoming().role == existing().role); // Cannot escalation-hack own roles
+      allow create: if isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) &&
+                    incoming().uid == request.auth.uid && incoming().email == request.auth.token.email &&
+                    (incoming().role == 'customer' || isAdmin());
+      allow update: if (isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) &&
+                       incoming().uid == existing().uid && incoming().email == existing().email &&
+                       incoming().role == existing().role); // Cannot escalate role or alter identity fields
       allow delete: if isAdmin();
     }
 

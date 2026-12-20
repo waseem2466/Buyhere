@@ -73,6 +73,7 @@ export async function POST(request: Request): Promise<Response> {
     const saved = await createOrderRecord(`paypal_${orderID}`, {
       items: intent.items, total: intent.totalLkr, customerName: intent.customerName, customerPhone: intent.customerPhone,
       shippingAddress: intent.shippingAddress, status: 'confirmed', createdAt: intent.createdAt,
+      ...(typeof intent.userEmail === 'string' && intent.userEmail ? { userEmail: intent.userEmail } : {}),
       couponCode: intent.couponCode || undefined, paymentMethod: 'paypal', paymentStatus: 'paid',
       paypalOrderId: orderID, paypalCaptureId: capture.id,
     }, firestoreToken);

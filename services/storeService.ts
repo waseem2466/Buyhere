@@ -92,6 +92,39 @@ async function runWithTimeout<T>(
 }
 
 class StoreService {
+  private inflightPublicCatalog: Promise<{ products: Product[]; source: 'live' | 'cache' | 'unavailable' }> | null = null;
+  private inflightCategories: Promise<CategoryItem[]> | null = null;
+  private recentEdgeCategories: { data: CategoryItem[]; fetchedAt: number } | null = null;
+
+  private async fetchEdgeCatalogSnapshot(): Promise<{ products: Product[]; categories: CategoryItem[] } | null> {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return null;
+    try {
+      const res = await fetch('/api/catalog', {
+        signal: AbortSignal.timeout(2000),
+        headers: { Accept: 'application/json' },
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) return null;
+
+      const payload = (await res.json()) as { products?: unknown; categories?: unknown };
+      if (!Array.isArray(payload.products)) return null;
+
+      const products = (payload.products as Product[]).map((p) => this.normalizeProduct(p));
+      const categories = Array.isArray(payload.categories)
+        ? ([...payload.categories] as CategoryItem[]).sort((a, b) => a.name.localeCompare(b.name))
+        : [];
+
+      if (products.length > 0) this.saveLocalProducts(products);
+      if (categories.length > 0) {
+        this.saveLocalCategories(categories);
+        this.recentEdgeCategories = { data: categories, fetchedAt: Date.now() };
+      }
+      return { products, categories };
+    } catch {
+      return null;
+    }
+  }
+
   // Products
   private getLocalProducts(): Product[] {
     try {
@@ -135,55 +168,143 @@ class StoreService {
     return options?.includeDrafts ? list : list.filter((p) => p.status !== 'draft');
   }
 
-  async getProducts(options?: { includeDrafts?: boolean }): Promise<Product[]> {
+  /** Cached catalog only; do not substitute demo products. */
+  getStoredProductsSync(options?: { includeDrafts?: boolean }): Product[] {
     try {
-      const fetchPromise = (async () => {
-        const querySnapshot = await getDocs(collection(db, 'products'));
-        const products: Product[] = [];
-        querySnapshot.forEach((doc) => {
-          products.push(this.normalizeProduct({ id: doc.id, ...doc.data() } as Product));
-        });
+      const raw = localStorage.getItem('cached_products');
+      if (!raw) return [];
+      const data: unknown = JSON.parse(raw);
+      if (!Array.isArray(data)) return [];
+      const products = (data as Product[]).map((p) => this.normalizeProduct(p));
+      return options?.includeDrafts ? products : products.filter((p) => p.status !== 'draft');
+    } catch {
+      return [];
+    }
+  }
 
-        if (products.length === 0) {
-          return await this.seedProducts();
-        }
-        return products;
+  async getProducts(options?: { includeDrafts?: boolean }): Promise<Product[]> {
+    const result = await this.getProductsWithStatus(options);
+    return result.source === 'unavailable' ? this.getCachedProductsSync(options) : result.products;
+  }
+
+  async getProductsWithStatus(options?: { includeDrafts?: boolean }): Promise<{ products: Product[]; source: 'live' | 'cache' | 'unavailable' }> {
+    const runFetch = async (): Promise<{ products: Product[]; source: 'live' | 'cache' | 'unavailable' }> => {
+      const filterVisible = (items: Product[]) =>
+        options?.includeDrafts ? items : items.filter((p) => p.status !== 'draft');
+
+      const firestoreFetch = (async () => {
+        const snapshot = await getDocs(collection(db, 'products'));
+        const products: Product[] = [];
+        snapshot.forEach((doc) => products.push(this.normalizeProduct({ id: doc.id, ...doc.data() } as Product)));
+        return { products, fromCache: snapshot.metadata.fromCache };
       })();
 
-      const products = await runWithTimeout(fetchPromise, 2500);
-      this.saveLocalProducts(products);
-      return options?.includeDrafts ? products : products.filter((p) => p.status !== 'draft');
-    } catch (error) {
-      console.warn("Firestore: getProducts failed or timed out. Falling back to local/cached data.", error instanceof Error ? error.message : String(error));
-      return this.getCachedProductsSync(options);
+      const timedFirestore = runWithTimeout(firestoreFetch, 2500);
+
+      try {
+        if (!options?.includeDrafts && typeof window !== 'undefined') {
+          const edgePromise = this.fetchEdgeCatalogSnapshot();
+          const firstWinner = await Promise.race([
+            edgePromise.then((snap) => (snap ? ({ kind: 'edge' as const, snap }) : null)),
+            timedFirestore.then((res) => ({ kind: 'firestore' as const, res })),
+          ]);
+
+          if (firstWinner?.kind === 'edge') {
+            // Keep Firestore cache synced in background and prevent unhandled rejection if blocked
+            void timedFirestore
+              .then((res) => {
+                if (!res.fromCache && res.products.length > 0) this.saveLocalProducts(res.products);
+              })
+              .catch(() => undefined);
+            return { products: filterVisible(firstWinner.snap.products), source: 'live' };
+          }
+          if (firstWinner?.kind === 'firestore') {
+            const { res } = firstWinner;
+            if (!res.fromCache) this.saveLocalProducts(res.products);
+            const products = filterVisible(res.products);
+            if (res.fromCache && products.length === 0) {
+              const stored = this.getStoredProductsSync(options);
+              return { products: stored, source: stored.length ? 'cache' : 'unavailable' };
+            }
+            return { products, source: res.fromCache ? 'cache' : 'live' };
+          }
+        }
+
+        const result = await timedFirestore;
+        if (!result.fromCache) this.saveLocalProducts(result.products);
+        const products = filterVisible(result.products);
+        if (result.fromCache && products.length === 0) {
+          const stored = this.getStoredProductsSync(options);
+          return { products: stored, source: stored.length ? 'cache' : 'unavailable' };
+        }
+        return { products, source: result.fromCache ? 'cache' : 'live' };
+      } catch (error) {
+        console.warn('Firestore: catalog unavailable.', error instanceof Error ? error.message : String(error));
+        const products = this.getStoredProductsSync(options);
+        return { products, source: products.length ? 'cache' : 'unavailable' };
+      }
+    };
+
+    if (!options?.includeDrafts && typeof window !== 'undefined') {
+      if (!this.inflightPublicCatalog) {
+        this.inflightPublicCatalog = runFetch().finally(() => {
+          this.inflightPublicCatalog = null;
+        });
+      }
+      return this.inflightPublicCatalog;
     }
+
+    return runFetch();
   }
 
   async getProductBySlug(slug: string): Promise<Product | undefined> {
     const candidates = getCandidateProductSlugs(slug);
     const canonicalSlug = getCanonicalProductSlug(slug);
+    const findInList = (list: Product[]) =>
+      list.find(p => p.status !== 'draft' && (p.slug === canonicalSlug || candidates.includes(p.slug)));
+    const findStored = () => findInList(this.getStoredProductsSync());
     try {
       const fetchPromise = (async () => {
-        const q =
-          candidates.length === 1
-            ? query(collection(db, 'products'), where("slug", "==", candidates[0]))
-            : query(collection(db, 'products'), where("slug", "in", candidates));
-        const querySnapshot = await getDocs(q);
-        if (!querySnapshot.empty) {
-          const doc = querySnapshot.docs[0];
-          const normalized = this.normalizeProduct({ id: doc.id, ...doc.data() } as Product);
-          if (normalized.status !== 'draft') {
-            return normalized;
-          }
-        }
-        return undefined;
+        const q = candidates.length === 1
+          ? query(collection(db, 'products'), where('slug', '==', candidates[0]))
+          : query(collection(db, 'products'), where('slug', 'in', candidates));
+        const snapshot = await getDocs(q);
+        const doc = snapshot.docs[0];
+        const product = doc ? this.normalizeProduct({ id: doc.id, ...doc.data() } as Product) : undefined;
+        return { product: product?.status === 'draft' ? undefined : product, fromCache: snapshot.metadata.fromCache };
       })();
 
-      const product = await runWithTimeout(fetchPromise, 2500);
-      return product || this.getCachedProductsSync().find(p => p.slug === canonicalSlug || candidates.includes(p.slug));
+      const timedFirestore = runWithTimeout(fetchPromise, 2500);
+      if (typeof window !== 'undefined') {
+        const edgePromise = this.fetchEdgeCatalogSnapshot();
+        const firstWinner = await Promise.race([
+          edgePromise.then((snap) => (snap ? ({ kind: 'edge' as const, snap }) : null)),
+          timedFirestore.then((res) => ({ kind: 'firestore' as const, res })),
+        ]);
+
+        if (firstWinner?.kind === 'edge') {
+          void timedFirestore.catch(() => undefined);
+          return findInList(firstWinner.snap.products);
+        }
+        if (firstWinner?.kind === 'firestore') {
+          const { res } = firstWinner;
+          if (res.product) return res.product;
+          if (!res.fromCache) return undefined;
+          const cached = findStored();
+          if (cached) return cached;
+          throw new Error('Product unavailable offline');
+        }
+      }
+
+      const result = await timedFirestore;
+      if (result.product) return result.product;
+      if (!result.fromCache) return undefined;
+      const cached = findStored();
+      if (cached) return cached;
+      throw new Error('Product unavailable offline');
     } catch (error) {
-      console.warn(`Firestore: getProductBySlug failed/timed out for slug: ${slug}. Falling back to cached products.`, error instanceof Error ? error.message : String(error));
-      const cached = this.getCachedProductsSync().find(p => p.slug === canonicalSlug || candidates.includes(p.slug));
+      console.warn('Firestore: product details unavailable.', error instanceof Error ? error.message : String(error));
+      const cached = findStored();
       if (cached) return cached;
       throw new Error('Unable to load this product right now. Please check your connection and try again.');
     }
@@ -306,7 +427,7 @@ class StoreService {
     }
   }
 
-  async createOrder(order: Omit<Order, 'id' | 'createdAt'>): Promise<Order> {
+  async createOrder(order: Omit<Order, 'id' | 'createdAt'>): Promise<Order & { persisted: boolean }> {
     const cleanOrder: Omit<Order, 'id' | 'createdAt'> = {
       items: order.items,
       total: Math.round(order.total),
@@ -346,11 +467,11 @@ class StoreService {
 
       const created = await runWithTimeout(addPromise, 2500);
       this.saveLocalOrders([created]);
-      return created;
+      return { ...created, persisted: true };
     } catch (error) {
       console.warn("Firestore: createOrder failed or timed out. Operates in elegant offline checkout mode.", error instanceof Error ? error.message : String(error));
       this.saveLocalOrders([mockOrder]);
-      return mockOrder;
+      return { ...mockOrder, persisted: false };
     }
   }
 
@@ -376,23 +497,30 @@ class StoreService {
   }
 
   async getUserOrders(email: string): Promise<Order[]> {
+    return (await this.getUserOrdersWithStatus(email)).orders;
+  }
+
+  async getUserOrdersWithStatus(email: string): Promise<{ orders: Order[]; source: 'live' | 'cache' | 'unavailable' }> {
     try {
       const fetchPromise = (async () => {
-        const q = query(collection(db, 'orders'), where("userEmail", "==", email));
-        const querySnapshot = await getDocs(q);
+        const q = query(collection(db, 'orders'), where('userEmail', '==', email));
+        const snapshot = await getDocs(q);
         const orders: Order[] = [];
-        querySnapshot.forEach((doc) => {
-          orders.push({ id: doc.id, ...doc.data() } as Order);
-        });
-        return orders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        snapshot.forEach((doc) => orders.push({ id: doc.id, ...doc.data() } as Order));
+        orders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return { orders, fromCache: snapshot.metadata.fromCache };
       })();
-
-      const orders = await runWithTimeout(fetchPromise, 1500);
-      this.saveLocalOrders(orders);
-      return orders;
+      const result = await runWithTimeout(fetchPromise, 1500);
+      if (!result.fromCache) this.saveLocalOrders(result.orders);
+      if (result.fromCache && result.orders.length === 0) {
+        const stored = this.getLocalOrders(email);
+        return { orders: stored, source: stored.length ? 'cache' : 'unavailable' };
+      }
+      return { orders: result.orders, source: result.fromCache ? 'cache' : 'live' };
     } catch (error) {
-      console.warn(`Firestore: getUserOrders failed/timed out for ${email}. Falling back to local storage.`, error instanceof Error ? error.message : String(error));
-      return this.getLocalOrders(email);
+      console.warn('Firestore: order history unavailable.', error instanceof Error ? error.message : String(error));
+      const orders = this.getLocalOrders(email);
+      return { orders, source: orders.length ? 'cache' : 'unavailable' };
     }
   }
 
@@ -696,26 +824,38 @@ class StoreService {
   }
 
   async getCategories(): Promise<CategoryItem[]> {
-    try {
-      const fetchPromise = (async () => {
-        const querySnapshot = await getDocs(collection(db, 'categories'));
-        const list: CategoryItem[] = [];
-        querySnapshot.forEach((d) => {
-          list.push({ id: d.id, ...d.data() } as CategoryItem);
-        });
-        if (list.length === 0) {
-          return await this.seedCategories();
-        }
-        return list.sort((a, b) => a.name.localeCompare(b.name));
-      })();
-
-      const categories = await runWithTimeout(fetchPromise, 1500);
-      this.saveLocalCategories(categories);
-      return categories;
-    } catch (error) {
-      console.warn("Firestore: getCategories failed/timed out. Using cached/default categories.", error instanceof Error ? error.message : String(error));
-      return this.getLocalCategories();
+    if (this.recentEdgeCategories && Date.now() - this.recentEdgeCategories.fetchedAt < 10_000) {
+      return this.recentEdgeCategories.data;
     }
+    if (this.inflightCategories) return this.inflightCategories;
+
+    const task = (async () => {
+      try {
+        const fetchPromise = (async () => {
+          const querySnapshot = await getDocs(collection(db, 'categories'));
+          const list: CategoryItem[] = [];
+          querySnapshot.forEach((d) => {
+            list.push({ id: d.id, ...d.data() } as CategoryItem);
+          });
+          if (list.length === 0) {
+            return auth.currentUser ? await this.seedCategories() : DEFAULT_CATEGORIES;
+          }
+          return list.sort((a, b) => a.name.localeCompare(b.name));
+        })();
+
+        const categories = await runWithTimeout(fetchPromise, 1500);
+        this.saveLocalCategories(categories);
+        return categories;
+      } catch (error) {
+        console.warn("Firestore: getCategories failed/timed out. Using cached/default categories.", error instanceof Error ? error.message : String(error));
+        return this.getLocalCategories();
+      } finally {
+        this.inflightCategories = null;
+      }
+    })();
+
+    this.inflightCategories = task;
+    return task;
   }
 
   async addCategory(category: Omit<CategoryItem, 'id' | 'createdAt'>): Promise<CategoryItem> {

@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, Sparkles, Wrench, Headphones, Truck, QrCode, CreditCard,
-  Banknote, Clock, ChevronLeft, ChevronRight, Plus, Check, ShieldCheck,
+  Banknote, Clock, ChevronLeft, ChevronRight, Plus, ShieldCheck,
   RotateCcw, Tag, MapPin, MessageCircle, ShoppingBag, Utensils
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -50,7 +50,7 @@ const TRUST_TICKER_ITEMS = [
 ] as const;
 
 const Home: React.FC = () => {
-  const initialProducts = storeService.getCachedProductsSync();
+  const initialProducts = storeService.getStoredProductsSync();
   const initialFeatured = initialProducts.filter(p => p.featured);
   const [allProducts, setAllProducts] = useState<Product[]>(initialProducts);
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>(
@@ -59,34 +59,42 @@ const Home: React.FC = () => {
   const [categories, setCategories] = useState<CategoryItem[]>(() => uniqueCategories(storeService.getCachedCategoriesSync()));
   const [selectedHomeCategory, setSelectedHomeCategory] = useState<string>('All');
   const [loading, setLoading] = useState(initialProducts.length === 0);
+  const [catalogSource, setCatalogSource] = useState<'live' | 'cache' | 'unavailable'>(initialProducts.length ? 'cache' : 'live');
+  const [catalogRetry, setCatalogRetry] = useState(0);
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [isSpotlightPaused, setIsSpotlightPaused] = useState(false);
-  const [spotlightAdded, setSpotlightAdded] = useState(false);
   const [selectedZone, setSelectedZone] = useState<string>('colombo');
   const navigate = useNavigate();
   const { addToCart } = useCart();
   const { recentlyViewedIds } = useWishlist();
 
   useEffect(() => {
+    let active = true;
     const loadData = async () => {
       try {
-        const [products, cats] = await Promise.all([
-          storeService.getProducts(),
+        const [result, cats] = await Promise.all([
+          storeService.getProductsWithStatus(),
           storeService.getCategories(),
         ]);
-        setAllProducts(products);
+        if (!active) return;
+        setCatalogSource(result.source);
+        setAllProducts(result.products);
         setCategories(uniqueCategories(cats));
-        // Filter featured products or get the first 6
-        const featured = products.filter(p => p.featured);
-        setFeaturedProducts(featured.length > 0 ? featured.slice(0, 6) : products.slice(0, 6));
+        const featured = result.products.filter(p => p.featured);
+        setFeaturedProducts(featured.length > 0 ? featured.slice(0, 6) : result.products.slice(0, 6));
+        setSpotlightIndex(0);
       } catch (error) {
-        console.error("Error loading products:", error instanceof Error ? error.message : String(error));
+        if (!active) return;
+        setCatalogSource('unavailable');
+        console.error('Error loading products:', error instanceof Error ? error.message : String(error));
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-    loadData();
-  }, []);
+    if (allProducts.length === 0) setLoading(true);
+    void loadData();
+    return () => { active = false; };
+  }, [catalogRetry]);
 
   useEffect(() => {
     if (featuredProducts.length <= 1 || isSpotlightPaused) return;
@@ -97,19 +105,17 @@ const Home: React.FC = () => {
   }, [featuredProducts.length, isSpotlightPaused]);
 
   const spotlightProduct = featuredProducts[spotlightIndex] || null;
+  const spotlightUnavailable = Boolean(spotlightProduct && (spotlightProduct.stock <= 0 ||
+    (spotlightProduct.sizes?.some(size => size.trim()) && spotlightProduct.sizes.filter(size => size.trim()).every(size => spotlightProduct.outOfStockSizes?.includes(size)))));
   const activeZone = DELIVERY_ZONES.find((z) => z.id === selectedZone) || DELIVERY_ZONES[0];
 
   const handleSpotlightQuickAdd = (product: Product) => {
-    const availableSizes = product.sizes?.filter(s => s.trim() !== '' && !product.outOfStockSizes?.includes(s)) || [];
-    addToCart(
-      product,
-      1,
-      availableSizes[0] || product.sizes?.[0] || undefined,
-      product.colors?.[0] || undefined,
-      product.materials?.[0] || undefined
-    );
-    setSpotlightAdded(true);
-    setTimeout(() => setSpotlightAdded(false), 1300);
+    if (product.stock <= 0) return;
+    if (product.sizes?.some(s => s.trim()) || product.colors?.length || product.materials?.length) {
+      navigate(`/product/${product.slug}`);
+      return;
+    }
+    addToCart(product, 1);
   };
 
   const filteredHomeProducts = useMemo(() => {
@@ -168,63 +174,58 @@ const Home: React.FC = () => {
         
         {/* HERO SECTION */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-14 sm:pb-20 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          <div className="home-liquid-intro lg:col-span-6 space-y-6 sm:space-y-7 animate-fade-in min-w-0">
+          <div className="home-liquid-intro lg:col-span-6 space-y-4 sm:space-y-7 animate-fade-in min-w-0">
             {/* Editorial Status Pill */}
             <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/80 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-slate-700 dark:text-slate-200 shadow-sm backdrop-blur-xl max-w-full">
               <span className="flex h-2 w-2 relative shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-              <span className="truncate">Curated in Sri Lanka · Island-Wide Dispatch</span>
+              <span>Sri Lanka · Island-wide delivery</span>
             </div>
 
             {/* Editorial Luxury Headline */}
-            <div className="space-y-4 home-reveal">
-              <h1 className="text-4xl sm:text-5xl xl:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.03em] text-slate-900 dark:text-white">
-                Curated Goods.
+            <div className="space-y-3 sm:space-y-4 home-reveal">
+              <h1 className="text-[2.25rem] sm:text-5xl xl:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.04em] text-slate-900 dark:text-white">
+                Everyday finds.
                 <span className="block mt-1 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 dark:from-white dark:via-violet-300 dark:to-cyan-300 text-transparent bg-clip-text">
-                  Elevated Living.
+                  Made for you.
                 </span>
               </h1>
 
               <p className="text-slate-600 dark:text-gray-300/90 text-base sm:text-lg leading-relaxed max-w-lg">
-                Pro-grade power tools, smart electronics, genuine leathercraft, footwear &amp; modern home essentials — inspected for quality and delivered to your door.
+                Discover thoughtful finds for your everyday, selected to bring a little more ease and inspiration to your life.
               </p>
             </div>
 
             {/* Minimal Quick Department Links */}
             <div className="flex flex-wrap gap-2">
-              {[
-                { label: 'Power Tools', Icon: Wrench },
-                { label: 'Tech & Gadgets', Icon: Headphones },
-                { label: 'Kitchen', Icon: Utensils },
-                { label: 'Hand Bags', Icon: ShoppingBag },
-              ].map(({ label, Icon }) => (
+              {categories.slice(0, 4).map((category) => (
                 <button
-                  key={label}
+                  key={category.id}
                   type="button"
-                  onClick={() => handleCategoryClick(label)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/70 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-gray-200 hover:border-violet-400/60 hover:text-violet-600 dark:hover:text-cyan-300 transition-all backdrop-blur-md"
+                  onClick={() => handleCategoryClick(category.name)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-white/70 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-gray-200 hover:border-violet-400/60 hover:text-violet-600 dark:hover:text-cyan-300 transition-all backdrop-blur-md"
                 >
-                  <Icon size={12} className="opacity-80" />
-                  <span>{label}</span>
+                  <CategoryIcon icon={category.icon} name={category.name} size={13} />
+                  <span>{category.name}</span>
                 </button>
               ))}
             </div>
 
             {/* Primary & Secondary CTAs */}
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-1">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 pt-1">
               <Link 
                 to="/shop" 
-                className="home-primary-cta group/cta px-7 py-3.5 sm:py-4 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-bold hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 shadow-2xl shadow-violet-500/15 flex items-center gap-2.5 text-sm sm:text-base"
+                className="home-primary-cta group/cta px-7 py-3.5 sm:py-4 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-bold hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 shadow-2xl shadow-violet-500/15 flex items-center justify-center gap-2.5 text-sm sm:text-base"
               >
-                <span>Explore Collection</span>
+                <span>Shop the collection</span>
                 <ArrowRight size={17} className="group-hover/cta:translate-x-1 transition-transform" />
               </Link>
 
               <a 
                 href="#categories" 
-                className="px-6 py-3.5 sm:py-4 rounded-2xl border border-slate-200 dark:border-white/15 bg-white/75 dark:bg-white/[0.04] backdrop-blur-xl hover:bg-white dark:hover:bg-white/10 transition-all font-semibold text-sm sm:text-base text-slate-800 dark:text-gray-100"
+                className="px-6 py-3.5 sm:py-4 rounded-2xl border border-slate-200 dark:border-white/15 bg-white/75 dark:bg-white/[0.04] backdrop-blur-xl hover:bg-white dark:hover:bg-white/10 transition-all font-semibold text-sm sm:text-base text-center text-slate-800 dark:text-gray-100"
               >
                 Browse Departments
               </a>
@@ -233,16 +234,16 @@ const Home: React.FC = () => {
             {/* Architectural Unified Metrics Strip */}
             <div className="grid grid-cols-3 divide-x divide-slate-200/80 dark:divide-white/10 rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 backdrop-blur-xl overflow-hidden shadow-sm">
               <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
-                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">5K+</p>
-                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider truncate">Curated Goods</p>
+                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{allProducts.length || '—'}</p>
+                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider">Products</p>
               </div>
               <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
-                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">2K+</p>
-                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider truncate">Happy Buyers</p>
+                <p className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{categories.length || '—'}</p>
+                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider">Departments</p>
               </div>
               <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 min-w-0">
-                <p className="text-lg sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-violet-600 to-cyan-500 dark:from-violet-300 dark:to-cyan-300 text-transparent bg-clip-text">1–4d</p>
-                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider truncate">Island Courier</p>
+                <p className="text-lg sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-violet-600 to-cyan-500 dark:from-violet-300 dark:to-cyan-300 text-transparent bg-clip-text">LK</p>
+                <p className="text-slate-500 dark:text-gray-400 mt-0.5 text-[10px] sm:text-[11px] uppercase font-semibold tracking-wider">Island-wide</p>
               </div>
             </div>
           </div>
@@ -291,6 +292,8 @@ const Home: React.FC = () => {
                               src={optimizeCloudinaryUrl(item.images[0], { width: 1100 })}
                               alt={item.title}
                               loading={idx < 2 ? 'eager' : 'lazy'}
+                              decoding="async"
+                              fetchPriority={idx === 0 ? 'high' : 'auto'}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                             />
                           )}
@@ -367,7 +370,7 @@ const Home: React.FC = () => {
                             </span>
                           ) : null}
                           <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300/90 ml-auto sm:ml-2">
-                            {spotlightProduct.stock > 0 ? 'In Stock' : 'Sold Out'}
+                            {spotlightUnavailable ? 'Sold Out' : 'In Stock'}
                           </span>
                         </div>
                       </div>
@@ -376,14 +379,11 @@ const Home: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleSpotlightQuickAdd(spotlightProduct)}
-                          className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                            spotlightAdded
-                              ? 'bg-emerald-500 text-white'
-                              : 'bg-white text-slate-950 hover:bg-cyan-300'
-                          }`}
+                          disabled={spotlightUnavailable}
+                          className="px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all bg-white text-slate-950 hover:bg-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed"
                         >
-                          {spotlightAdded ? <Check size={14} /> : <Plus size={14} />}
-                          <span>{spotlightAdded ? 'Added' : 'Add to Bag'}</span>
+                          <Plus size={14} />
+                          <span>{spotlightUnavailable ? 'Sold Out' : (spotlightProduct.sizes?.some(s => s.trim()) || spotlightProduct.colors?.length || spotlightProduct.materials?.length) ? 'Choose Options' : 'Add to Bag'}</span>
                         </button>
                         <Link
                           to={`/product/${spotlightProduct.slug}`}
@@ -416,10 +416,13 @@ const Home: React.FC = () => {
                 </>
               ) : (
                 <>
+                  <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_25%_20%,rgba(139,92,246,0.52),transparent_48%),radial-gradient(ellipse_at_75%_60%,rgba(6,182,212,0.34),transparent_45%),linear-gradient(135deg,#1e1b4b,#0f172a_60%,#312e81)]" />
+                  <div aria-hidden="true" className="absolute left-[18%] top-[14%] h-[56%] w-[64%] rounded-[40%] border border-white/20 rotate-[-18deg] shadow-[0_0_100px_rgba(139,92,246,0.25)]" />
                   <img
                     src="https://images.unsplash.com/photo-1523381210434-271e8be1f52b?q=80&w=1200&auto=format&fit=crop"
                     alt="WR Smile & Supplies Featured Collection"
-                    className="w-full h-full object-cover filter brightness-90 group-hover:scale-105 transition-transform duration-700 ease-out"
+                    onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }}
+                    className="relative w-full h-full object-cover filter brightness-90 group-hover:scale-105 transition-transform duration-700 ease-out"
                   />
                   <div className="absolute bottom-5 inset-x-5 bg-black/55 backdrop-blur-2xl rounded-2xl p-5 border border-white/15 shadow-2xl">
                     <div className="flex items-center justify-between gap-4">
@@ -470,7 +473,7 @@ const Home: React.FC = () => {
               </div>
               <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">Shop by Category</h2>
               <p className="text-slate-600 dark:text-gray-400 mt-1.5 text-sm">
-                Explore our signature collections across hardware, tech, fashion, and home essentials.
+                Explore the collections and find something that feels just right for you.
               </p>
             </div>
 
@@ -483,14 +486,14 @@ const Home: React.FC = () => {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             {featuredHomeCategories.map((category) => {
               const count = categoryCounts[categoryKey(category.name)] || 0;
               return (
-                <div
+                <Link
                   key={category.id}
-                  onClick={() => handleCategoryClick(category.name)}
-                  className="group relative p-6 rounded-3xl bg-white/80 dark:bg-white/[0.035] border border-slate-200/90 dark:border-white/10 hover:border-violet-400/70 dark:hover:border-white/25 backdrop-blur-xl hover:-translate-y-1.5 hover:bg-white dark:hover:bg-white/[0.06] transition-all duration-300 cursor-pointer overflow-hidden shadow-sm hover:shadow-2xl"
+                  to={`/shop?category=${encodeURIComponent(category.name)}`}
+                  className="group relative p-4 sm:p-6 rounded-3xl bg-white/80 dark:bg-white/[0.035] border border-slate-200/90 dark:border-white/10 hover:border-violet-400/70 dark:hover:border-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 backdrop-blur-xl hover:-translate-y-1.5 hover:bg-white dark:hover:bg-white/[0.06] transition-all duration-300 overflow-hidden shadow-sm hover:shadow-2xl"
                 >
                   {/* Subtle Ambient Corner Sheen */}
                   <div className={`absolute -top-8 -right-8 w-32 h-32 bg-gradient-to-br ${category.gradient || 'from-violet-500/20 to-cyan-500/20'} blur-2xl rounded-full opacity-50 group-hover:opacity-95 transition-opacity`} />
@@ -504,7 +507,7 @@ const Home: React.FC = () => {
                     </span>
                   </div>
 
-                  <h3 className="relative text-lg font-bold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-cyan-300 transition-colors">
+                  <h3 className="relative text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-cyan-300 transition-colors">
                     {category.name}
                   </h3>
                   <p className="relative text-slate-600 dark:text-gray-400 text-xs mt-1.5 leading-relaxed line-clamp-2">
@@ -514,7 +517,7 @@ const Home: React.FC = () => {
                     <span>Explore Collection</span>
                     <ArrowRight size={13} className="group-hover:translate-x-1 transition-transform" />
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>
@@ -552,6 +555,7 @@ const Home: React.FC = () => {
                   <button
                     key={tab.name}
                     onClick={() => setSelectedHomeCategory(tab.name)}
+                    aria-pressed={isActive}
                     className={`relative px-4 py-2 rounded-full text-xs font-semibold tracking-wide flex items-center gap-1.5 transition-colors duration-200 outline-none cursor-pointer ${
                       isActive
                         ? 'text-white dark:text-slate-950'
@@ -575,11 +579,18 @@ const Home: React.FC = () => {
             </div>
           </div>
 
+          {!loading && catalogSource === 'cache' && <p role="status" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">Showing saved products. Prices and availability may have changed. <button type="button" onClick={() => setCatalogRetry(n => n + 1)} className="font-bold underline">Try again</button></p>}
           {loading ? (
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-8">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="h-96 rounded-[2.5rem] bg-slate-200/70 dark:bg-neutral-900 border border-slate-200 dark:border-white/5 animate-pulse"></div>
               ))}
+            </div>
+          ) : catalogSource === 'unavailable' ? (
+            <div role="alert" className="text-center py-16 px-6 bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-[32px]">
+              <p className="text-slate-700 dark:text-gray-200 text-lg font-semibold">We couldn't load products right now.</p>
+              <p className="mt-2 text-sm text-slate-500 dark:text-gray-400">Please check your connection and try again.</p>
+              <button type="button" onClick={() => setCatalogRetry(n => n + 1)} className="mt-5 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-bold text-white">Try again</button>
             </div>
           ) : filteredHomeProducts.length === 0 ? (
             <div className="text-center py-20 px-6 bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-[32px] backdrop-blur-2xl">
@@ -614,7 +625,7 @@ const Home: React.FC = () => {
 
         {/* RECENTLY VIEWED PRODUCTS */}
         {recentlyViewedProducts.length > 0 && (
-          <section className="max-w-7xl mx-auto px-6 pb-20">
+          <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-14 sm:pb-20">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-10 gap-3">
               <div>
                 <div className="text-sm font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase mb-1.5 flex items-center gap-1.5">
