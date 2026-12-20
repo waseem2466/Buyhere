@@ -18,26 +18,34 @@ interface FirestoreDocument {
   fields?: {
     title?: { stringValue?: string };
     slug?: { stringValue?: string };
+    description?: { stringValue?: string };
+    category?: { stringValue?: string };
     createdAt?: { stringValue?: string };
     status?: { stringValue?: string };
+    stock?: { integerValue?: string; doubleValue?: number };
+    price_retail?: { integerValue?: string; doubleValue?: number };
+    discount?: { integerValue?: string; doubleValue?: number };
+    images?: { arrayValue?: { values?: Array<{ stringValue?: string }> } };
   };
-}
-
-function slugifyTitle(value: string): string {
-  return (
-    value
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 100)
-      .replace(/-+$/g, '') || 'product'
-  );
 }
 
 interface FirestoreListResponse {
   documents?: FirestoreDocument[];
   nextPageToken?: string;
+}
+
+interface FeedProductEntry {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  slug: string;
+  lastmod: string;
+  priceRetail: number;
+  finalPrice: number;
+  discount: number;
+  stock: number | null;
+  images: string[];
 }
 
 const STATIC_ROUTES: StaticRoute[] = [
@@ -57,6 +65,25 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
+function slugifyTitle(value: string): string {
+  return (
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 100)
+      .replace(/-+$/g, '') || 'product'
+  );
+}
+
+function readNum(field?: { integerValue?: string; doubleValue?: number }): number {
+  if (!field) return 0;
+  if (field.integerValue !== undefined) return Number(field.integerValue) || 0;
+  if (field.doubleValue !== undefined) return Number(field.doubleValue) || 0;
+  return 0;
+}
+
 function toIsoDate(raw?: string): string {
   if (raw) {
     const parsed = new Date(raw);
@@ -67,8 +94,8 @@ function toIsoDate(raw?: string): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-async function fetchLiveProductEntries(): Promise<Array<{ slug: string; lastmod: string }>> {
-  const entries: Array<{ slug: string; lastmod: string }> = [];
+async function fetchLiveProductEntries(): Promise<FeedProductEntry[]> {
+  const entries: FeedProductEntry[] = [];
   const seenSlugs = new Set<string>();
   let pageToken = '';
 
@@ -92,14 +119,37 @@ async function fetchLiveProductEntries(): Promise<Array<{ slug: string; lastmod:
     const data = (await res.json()) as FirestoreListResponse;
     for (const doc of data.documents || []) {
       if (doc.fields?.status?.stringValue === 'draft') continue;
-      const title = doc.fields?.title?.stringValue?.trim();
+      const title = doc.fields?.title?.stringValue?.trim() || '';
       const rawSlug = doc.fields?.slug?.stringValue?.trim() || (title ? slugifyTitle(title) : '');
       const slug = rawSlug ? LEGACY_SLUG_ALIASES[rawSlug] || rawSlug : '';
       if (!slug || seenSlugs.has(slug)) continue;
       seenSlugs.add(slug);
+
+      const priceRetail = readNum(doc.fields?.price_retail);
+      const discount = readNum(doc.fields?.discount);
+      const finalPrice =
+        discount > 0 ? Math.round(priceRetail * (1 - Math.min(100, discount) / 100)) : priceRetail;
+      const images = (doc.fields?.images?.arrayValue?.values || [])
+        .map((v) => v.stringValue?.trim())
+        .filter((u): u is string => Boolean(u && u.startsWith('https://')));
+      const stockField = doc.fields?.stock;
+      const stock = stockField !== undefined ? readNum(stockField) : null;
+      const id = doc.name?.split('/').pop() || slug;
+
       entries.push({
+        id,
+        title: title || slug,
+        description:
+          doc.fields?.description?.stringValue?.replace(/\s+/g, ' ').trim() ||
+          `${title || 'Product'} from WR Smile & Supplies Sri Lanka.`,
+        category: doc.fields?.category?.stringValue?.trim() || 'General',
         slug,
         lastmod: toIsoDate(doc.updateTime || doc.fields?.createdAt?.stringValue),
+        priceRetail,
+        finalPrice,
+        discount,
+        stock,
+        images,
       });
     }
 
@@ -110,10 +160,55 @@ async function fetchLiveProductEntries(): Promise<Array<{ slug: string; lastmod:
   return entries;
 }
 
-export async function GET(): Promise<Response> {
+function buildMerchantFeedXml(entries: FeedProductEntry[]): string {
+  const itemsXml = entries
+    .filter((item) => item.priceRetail > 0 && item.images.length > 0)
+    .map((item) => {
+      const link = `${SITE_URL}/product/${encodeURIComponent(item.slug)}`;
+      const availability = item.stock === null || item.stock > 0 ? 'in_stock' : 'out_of_stock';
+      const extraImages = item.images
+        .slice(1, 10)
+        .map((img) => `      <g:additional_image_link>${escapeXml(img)}</g:additional_image_link>`)
+        .join('\n');
+      const salePriceLine =
+        item.discount > 0 && item.finalPrice > 0 && item.finalPrice < item.priceRetail
+          ? `\n      <g:sale_price>${item.finalPrice.toFixed(2)} LKR</g:sale_price>`
+          : '';
+
+      return `    <item>
+      <g:id>${escapeXml(item.id)}</g:id>
+      <g:title>${escapeXml(item.title.slice(0, 150))}</g:title>
+      <g:description>${escapeXml(item.description.slice(0, 5000))}</g:description>
+      <g:link>${escapeXml(link)}</g:link>
+      <g:image_link>${escapeXml(item.images[0])}</g:image_link>${extraImages ? `\n${extraImages}` : ''}
+      <g:availability>${availability}</g:availability>
+      <g:price>${item.priceRetail.toFixed(2)} LKR</g:price>${salePriceLine}
+      <g:condition>new</g:condition>
+      <g:brand>WR Smile &amp; Supplies</g:brand>
+      <g:identifier_exists>false</g:identifier_exists>
+      <g:product_type>${escapeXml(item.category)}</g:product_type>
+    </item>`;
+    })
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
+  <channel>
+    <title>WR Smile &amp; Supplies — Google Shopping Product Feed</title>
+    <link>${SITE_URL}/</link>
+    <description>Live LKR product catalog from WR Smile &amp; Supplies Sri Lanka.</description>
+${itemsXml}
+  </channel>
+</rss>`;
+}
+
+export async function GET(request?: Request): Promise<Response> {
   const startedAt = performance.now();
   const today = new Date().toISOString().slice(0, 10);
-  let productEntries: Array<{ slug: string; lastmod: string }> = [];
+  const reqUrl = request ? new URL(request.url) : null;
+  const isMerchantFeed = reqUrl?.searchParams.get('format') === 'merchant';
+
+  let productEntries: FeedProductEntry[] = [];
   let outcome: 'success' | 'fallback' = 'success';
 
   try {
@@ -124,6 +219,20 @@ export async function GET(): Promise<Response> {
       'Dynamic sitemap Firestore fetch failed, serving static routes:',
       error instanceof Error ? error.message : String(error)
     );
+  }
+
+  if (isMerchantFeed) {
+    const merchantXml = buildMerchantFeedXml(productEntries);
+    metric('merchant_feed.generated', 1, { outcome });
+    metric('merchant_feed.duration_ms', performance.now() - startedAt, { outcome });
+
+    return new Response(merchantXml, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'public, max-age=0, s-maxage=900, stale-while-revalidate=3600',
+      },
+    });
   }
 
   const staticXml = STATIC_ROUTES.map(
