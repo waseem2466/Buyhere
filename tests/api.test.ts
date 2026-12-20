@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST as cloudinarySignPost } from '../api/cloudinary/sign';
 import { POST as paypalCreatePost } from '../api/paypal/create-order';
 import { POST as paypalCapturePost } from '../api/paypal/capture-order';
-import { GET as sitemapGet } from '../api/sitemap';
+import { GET as sitemapGet, HEAD as sitemapHead } from '../api/sitemap';
 import { GET as fxRateGet } from '../api/fx/rate';
-import { GET as shareOgGet } from '../api/share';
+import { GET as shareOgGet, HEAD as shareOgHead } from '../api/share';
 import { clearFxCacheForTesting } from '../api/paypal/_client';
 
 describe('Vercel serverless API handlers', () => {
@@ -118,6 +118,9 @@ describe('Vercel serverless API handlers', () => {
     const xmlRes = await sitemapGet();
     expect(xmlRes.status).toBe(200);
     expect(xmlRes.headers.get('Content-Type')).toContain('application/xml');
+    const headRes = await sitemapHead();
+    expect(headRes.status).toBe(200);
+    expect(headRes.headers.get('Content-Type')).toContain('application/xml');
     const xml = await xmlRes.text();
     expect(xml).toContain('https://smileandsupplies.vercel.app/product/our-national-4-burner-gas-cooker');
     expect(xml).not.toContain('eco-wooden-blocks-playset');
@@ -210,6 +213,16 @@ describe('Vercel serverless API handlers', () => {
     expect(botHtml).toContain('<h1>Smart Watch &lt;Pro&gt;</h1>');
     expect(botHtml).toContain('https://schema.org/InStock');
     expect(botHtml).not.toContain('http-equiv="refresh"');
+
+    const botHeadRes = await shareOgHead(
+      new Request('https://smileandsupplies.vercel.app/api/share?slug=smart-watch', {
+        method: 'HEAD',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+        },
+      })
+    );
+    expect(botHeadRes.status).toBe(200);
 
     const missingBotRes = await shareOgGet(
       new Request('https://smileandsupplies.vercel.app/api/share?slug=does-not-exist', {
