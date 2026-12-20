@@ -4,8 +4,9 @@ vi.mock('@vercel/functions/oidc', () => ({
   getVercelOidcToken: vi.fn(),
 }));
 
+import { generateKeyPairSync } from 'node:crypto';
 import { getVercelOidcToken } from '@vercel/functions/oidc';
-import { createOrderRecord, getFirestoreAdminToken } from '../api/paypal/_firestoreAdmin';
+import { createOrderRecord, getFirestoreAdminToken, normalizePrivateKeyPem } from '../api/paypal/_firestoreAdmin';
 
 describe('server order storage credentials', () => {
   beforeEach(() => {
@@ -29,6 +30,34 @@ describe('server order storage credentials', () => {
       JSON.stringify({ client_email: 'service@example.com', private_key: 'not-a-key', project_id: 'wrong-project' })
     );
     await expect(getFirestoreAdminToken()).rejects.toThrow('configuration is invalid');
+  });
+
+  it('normalizes double-escaped and single-line PEM private keys for JWT signing in production', async () => {
+    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const rawPem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    const doubleEscapedPem = rawPem.replace(/\n/g, '\\n');
+    const flattenedPem = rawPem.replace(/\n/g, ' ');
+
+    expect(normalizePrivateKeyPem(flattenedPem)).toContain('-----BEGIN PRIVATE KEY-----\n');
+
+    vi.stubEnv(
+      'FIREBASE_SERVICE_ACCOUNT_JSON',
+      JSON.stringify({
+        client_email: 'firebase-adminsdk@wr-web-fec66.iam.gserviceaccount.com',
+        private_key: doubleEscapedPem,
+        project_id: 'wr-web-fec66',
+      })
+    );
+
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ access_token: 'prod-jwt-access-token' }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getFirestoreAdminToken()).resolves.toBe('prod-jwt-access-token');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://oauth2.googleapis.com/token');
   });
 
   it('exchanges Vercel OIDC JWT for a scoped wr-smile-test access token in sandbox preview', async () => {

@@ -1,4 +1,4 @@
-import { createHash, createSign } from 'node:crypto';
+import { createHash, createPrivateKey, createSign } from 'node:crypto';
 import { getVercelOidcToken } from '@vercel/functions/oidc';
 import { decodeFields } from './_catalog.js';
 import {
@@ -16,6 +16,17 @@ interface ServiceAccount {
   client_email: string;
   private_key: string;
   project_id: string;
+}
+
+export function normalizePrivateKeyPem(rawKey: string): string {
+  let key = rawKey.replace(/\\n/g, '\n').replace(/\r\n?/g, '\n').trim();
+  const match = key.match(/^(-----BEGIN [A-Z0-9 ]+-----)([\s\S]*?)(-----END [A-Z0-9 ]+-----)$/);
+  if (match && !match[2].includes('\n')) {
+    const body = match[2].replace(/\s+/g, '');
+    const lines = body.match(/.{1,64}/g) || [];
+    key = `${match[1]}\n${lines.join('\n')}\n${match[3]}\n`;
+  }
+  return key.endsWith('\n') ? key : `${key}\n`;
 }
 
 function serviceAccount(): ServiceAccount {
@@ -134,7 +145,11 @@ export async function getFirestoreAdminToken(): Promise<string> {
     exp: now + 3600,
   });
   const payload = `${header}.${claim}`;
-  const signature = createSign('RSA-SHA256').update(payload).end().sign(account.private_key, 'base64url');
+  const signingKey = createPrivateKey({
+    key: normalizePrivateKeyPem(account.private_key),
+    format: 'pem',
+  });
+  const signature = createSign('RSA-SHA256').update(payload).end().sign(signingKey, 'base64url');
   const body = new URLSearchParams({
     grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
     assertion: `${payload}.${signature}`,
