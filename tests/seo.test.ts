@@ -32,8 +32,11 @@ describe('SEO helpers and route configuration', () => {
 
     expect(ld.offers.price).toBe(16650);
     expect(ld.offers.priceCurrency).toBe('LKR');
+    expect(ld.offers.shippingDetails.shippingRate.value).toBe(450);
+    expect(ld.offers.shippingDetails.shippingRate.currency).toBe('LKR');
     expect(ld.offers.shippingDetails.shippingDestination.addressCountry).toBe('LK');
     expect(ld.offers.hasMerchantReturnPolicy.merchantReturnDays).toBe(7);
+    expect(ld.offers.hasMerchantReturnPolicy.returnFees).toBe('https://schema.org/FreeReturn');
     expect(ld.subjectOf['@type']).toBe('VideoObject');
     expect(ld.subjectOf.contentUrl).toBe('https://res.cloudinary.com/wrsmile/video/upload/v1/drill.mp4');
   });

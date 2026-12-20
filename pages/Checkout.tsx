@@ -4,7 +4,7 @@ import { Send, MapPin, CheckCircle2, ExternalLink, CreditCard, Banknote, QrCode,
 import { PayPalScriptProvider } from '@paypal/react-paypal-js';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { CURRENCY_SYMBOL, WHATSAPP_NUMBER, PAYPAL_CLIENT_ID, DEFAULT_LKR_PER_USD } from '../constants';
+import { CURRENCY_SYMBOL, FLAT_SHIPPING_FEE_LKR, WHATSAPP_NUMBER, PAYPAL_CLIENT_ID, DEFAULT_LKR_PER_USD } from '../constants';
 import { storeService } from '../services/storeService';
 import { StoreSettings, Coupon } from '../types';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
@@ -544,9 +544,10 @@ const Checkout: React.FC = () => {
               </div>
             )}
             <div className="flex justify-between text-gray-600 dark:text-gray-300 text-sm">
-              <span>Shipping</span>
-              <span className="text-green-600 dark:text-green-400 font-medium">Calculated via WhatsApp</span>
+              <span>Shipping (1–4 Business Days)</span>
+              <span className="text-green-600 dark:text-green-400 font-semibold">Flat Rate {CURRENCY_SYMBOL} {FLAT_SHIPPING_FEE_LKR}</span>
             </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Flat-rate {CURRENCY_SYMBOL} {FLAT_SHIPPING_FEE_LKR} Sri Lanka courier delivery is collected separately on delivery.</p>
             <div className="flex justify-between text-2xl font-bold text-gray-900 dark:text-white pt-4 border-t border-gray-100 dark:border-zinc-800">
               <span>Total</span>
               <span>{CURRENCY_SYMBOL} {finalTotal.toLocaleString()}</span>

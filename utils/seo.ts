@@ -35,7 +35,7 @@ export const ROUTE_SEO: Record<string, RouteSeoEntry> = {
   '/shipping-returns': {
     title: `Shipping & Returns — ${APP_NAME}`,
     description:
-      'Island-wide 1–4 business day delivery across Sri Lanka, 7-day returns/exchanges, Cash on Delivery, Lanka QR, and card/PayPal payments.',
+      'Flat-rate LKR 450 Sri Lanka delivery (1–4 business days), 7-day returns/exchanges on new unused items with zero restocking fee, COD, Lanka QR & Card/PayPal.',
     robots: 'index, follow',
     canonicalPath: '/shipping-returns',
   },
@@ -135,6 +135,11 @@ export function buildMerchantOfferPolicies() {
     priceValidUntil: `${new Date().getFullYear() + 1}-12-31`,
     shippingDetails: {
       '@type': 'OfferShippingDetails',
+      shippingRate: {
+        '@type': 'MonetaryAmount',
+        value: 450,
+        currency: 'LKR',
+      },
       shippingDestination: {
         '@type': 'DefinedRegion',
         addressCountry: 'LK',
@@ -144,7 +149,7 @@ export function buildMerchantOfferPolicies() {
         handlingTime: {
           '@type': 'QuantitativeValue',
           minValue: 0,
-          maxValue: 1,
+          maxValue: 0,
           unitCode: 'DAY',
         },
         transitTime: {
@@ -160,7 +165,9 @@ export function buildMerchantOfferPolicies() {
       applicableCountry: 'LK',
       returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
       merchantReturnDays: 7,
-      returnMethod: 'https://schema.org/ReturnByMail',
+      itemCondition: 'https://schema.org/NewCondition',
+      returnMethod: 'https://schema.org/ReturnInStore',
+      returnFees: 'https://schema.org/FreeReturn',
     },
   };
 }
