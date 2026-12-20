@@ -9,17 +9,38 @@ const LEGACY_SLUG_ALIASES: Record<string, string> = {
   'eco-wooden-blocks-playset': 'our-national-4-burner-gas-cooker',
 };
 
+const SEARCH_CRAWLER_RE =
+  /(Googlebot|AdsBot-Google|Google-InspectionTool|Storebot-Google|Bingbot|bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot)/i;
+const ANY_BOT_RE =
+  /(Googlebot|AdsBot-Google|Google-InspectionTool|Storebot-Google|Bingbot|bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Discordbot|Slackbot|Pinterest|Embedly|SkypeUriPreview|Applebot|bot|crawler|spider)/i;
+
 interface FirestoreProductDoc {
+  name?: string;
   fields?: {
     title?: { stringValue?: string };
     slug?: { stringValue?: string };
     description?: { stringValue?: string };
     category?: { stringValue?: string };
     status?: { stringValue?: string };
+    stock?: { integerValue?: string; doubleValue?: number };
     price_retail?: { integerValue?: string; doubleValue?: number };
     discount?: { integerValue?: string; doubleValue?: number };
     images?: { arrayValue?: { values?: Array<{ stringValue?: string }> } };
   };
+}
+
+interface ProductSeoRecord {
+  id: string;
+  title: string;
+  description: string;
+  images: string[];
+  image: string;
+  canonicalSlug: string;
+  priceLkr: number;
+  priceRetail: number;
+  discount: number;
+  stock: number | null;
+  category: string;
 }
 
 function escapeHtml(value: string): string {
@@ -31,9 +52,25 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function safeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
 function getCanonicalSlug(slug: string): string {
   const trimmed = slug.trim();
   return LEGACY_SLUG_ALIASES[trimmed] || trimmed;
+}
+
+function slugifyTitle(value: string): string {
+  return (
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 100)
+      .replace(/-+$/g, '') || 'product'
+  );
 }
 
 function readNum(field?: { integerValue?: string; doubleValue?: number }): number {
@@ -51,15 +88,13 @@ function optimizeOgImage(url?: string): string {
   return url;
 }
 
-async function findProductBySlug(requestedSlug: string): Promise<{
-  title: string;
-  description: string;
-  image: string;
-  canonicalSlug: string;
-  priceLkr: number;
-  discount: number;
-  category: string;
-} | null> {
+function truncateMeta(value: string, maxLen = 158): string {
+  const clean = value.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+async function findProductBySlug(requestedSlug: string): Promise<ProductSeoRecord | null> {
   const targetCanonical = getCanonicalSlug(requestedSlug);
   const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(getPublicFirestoreProjectId())}/databases/(default)/documents/products?pageSize=200`;
 
@@ -74,11 +109,10 @@ async function findProductBySlug(requestedSlug: string): Promise<{
   const data = (await res.json()) as { documents?: FirestoreProductDoc[] };
   for (const doc of data.documents || []) {
     if (doc.fields?.status?.stringValue === 'draft') continue;
-    const rawSlug = doc.fields?.slug?.stringValue?.trim();
-    if (!rawSlug) continue;
+    const title = doc.fields?.title?.stringValue?.trim() || 'WR Smile & Supplies';
+    const rawSlug = doc.fields?.slug?.stringValue?.trim() || slugifyTitle(title);
     const docCanonical = getCanonicalSlug(rawSlug);
     if (rawSlug === requestedSlug || docCanonical === targetCanonical) {
-      const title = doc.fields?.title?.stringValue?.trim() || 'WR Smile & Supplies';
       const description =
         doc.fields?.description?.stringValue?.replace(/\s+/g, ' ').trim() ||
         'Shop quality essentials with island-wide Sri Lanka delivery.';
@@ -86,15 +120,25 @@ async function findProductBySlug(requestedSlug: string): Promise<{
       const discount = readNum(doc.fields?.discount);
       const priceLkr =
         discount > 0 ? Math.round(priceRetail * (1 - Math.min(100, discount) / 100)) : priceRetail;
-      const image = optimizeOgImage(doc.fields?.images?.arrayValue?.values?.[0]?.stringValue);
+      const rawImages = (doc.fields?.images?.arrayValue?.values || [])
+        .map((v) => v.stringValue?.trim())
+        .filter((u): u is string => Boolean(u && u.startsWith('http')));
+      const images = rawImages.length > 0 ? rawImages.map(optimizeOgImage) : [DEFAULT_IMAGE];
+      const stockField = doc.fields?.stock;
+      const stock = stockField !== undefined ? readNum(stockField) : null;
       const category = doc.fields?.category?.stringValue?.trim() || 'Store';
+      const id = doc.name?.split('/').pop() || docCanonical;
       return {
+        id,
         title,
         description,
-        image,
+        images,
+        image: images[0],
         canonicalSlug: docCanonical,
         priceLkr,
+        priceRetail,
         discount,
+        stock,
         category,
       };
     }
@@ -105,29 +149,50 @@ async function findProductBySlug(requestedSlug: string): Promise<{
 export async function GET(request: Request): Promise<Response> {
   const startedAt = performance.now();
   const reqUrl = new URL(request.url);
+  const userAgent = request.headers.get('user-agent') || '';
+  const isSearchCrawler = SEARCH_CRAWLER_RE.test(userAgent);
+  const isAnyBot = ANY_BOT_RE.test(userAgent);
   const rawSlug = reqUrl.searchParams.get('slug')?.trim() || '';
   const canonicalSlug = rawSlug ? getCanonicalSlug(rawSlug) : '';
-  const targetUrl = canonicalSlug ? `${SITE_URL}/product/${encodeURIComponent(canonicalSlug)}` : SITE_URL;
 
-  let product: Awaited<ReturnType<typeof findProductBySlug>> = null;
-  let outcome: 'product' | 'fallback' = 'fallback';
+  let product: ProductSeoRecord | null = null;
+  let fetchFailed = false;
+  let outcome: 'product' | 'fallback' | 'not_found' = 'fallback';
 
   if (rawSlug) {
     try {
       product = await findProductBySlug(rawSlug);
-      if (product) outcome = 'product';
+      if (product) {
+        outcome = 'product';
+      } else {
+        outcome = 'not_found';
+      }
     } catch (error) {
+      fetchFailed = true;
       console.warn('OG share fetch failed:', error instanceof Error ? error.message : String(error));
     }
   }
 
+  const resolvedSlug = product?.canonicalSlug || canonicalSlug;
+  const targetUrl = resolvedSlug
+    ? `${SITE_URL}/product/${encodeURIComponent(resolvedSlug)}`
+    : SITE_URL;
+
+  const isNotFoundForSearch = Boolean(rawSlug && !product && !fetchFailed && isSearchCrawler);
+  const statusCode = isNotFoundForSearch ? 404 : 200;
+
   const ogTitle = product
     ? `${product.title}${product.priceLkr > 0 ? ` — LKR ${product.priceLkr.toLocaleString()}` : ''}${product.discount > 0 ? ` (${product.discount}% OFF)` : ''}`
-    : 'WR Smile & Supplies — Sri Lanka’s Modern Smart Marketplace';
-  const ogDescription = product
+    : isNotFoundForSearch
+      ? 'Product Not Found — WR Smile & Supplies'
+      : 'WR Smile & Supplies — Sri Lanka’s Modern Smart Marketplace';
+
+  const fullDescription = product
     ? `${product.description} · Island-wide COD, Lanka QR & Card/PayPal at WR Smile & Supplies.`
     : 'Shop pro-grade power tools, electronics, handbags, fashion, beauty & home essentials with island-wide Sri Lanka delivery.';
+  const metaDescription = truncateMeta(fullDescription);
   const ogImage = product?.image || DEFAULT_IMAGE;
+  const inStock = product ? product.stock === null || product.stock > 0 : true;
 
   const priceMeta =
     product && product.priceLkr > 0
@@ -136,29 +201,100 @@ export async function GET(request: Request): Promise<Response> {
   <meta property="product:price:currency" content="LKR" />`
       : '';
 
+  const productJsonLd = product
+    ? `
+  <script type="application/ld+json">${safeJsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.title,
+    image: product.images,
+    description: product.description,
+    sku: product.id,
+    category: product.category,
+    url: targetUrl,
+    brand: {
+      '@type': 'Brand',
+      name: 'WR Smile & Supplies',
+    },
+    offers: {
+      '@type': 'Offer',
+      url: targetUrl,
+      priceCurrency: 'LKR',
+      price: product.priceLkr,
+      itemCondition: 'https://schema.org/NewCondition',
+      availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      seller: {
+        '@type': 'Organization',
+        name: 'WR Smile & Supplies',
+      },
+    },
+  })}</script>
+  <script type="application/ld+json">${safeJsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+      { '@type': 'ListItem', position: 2, name: 'Shop', item: `${SITE_URL}/shop` },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: product.category,
+        item: `${SITE_URL}/shop?category=${encodeURIComponent(product.category)}`,
+      },
+      { '@type': 'ListItem', position: 4, name: product.title, item: targetUrl },
+    ],
+  })}</script>`
+    : '';
+
+  // Avoid emitting a meta-refresh loop to search crawlers or preview bots so Google indexes clean content & JSON-LD
+  const redirectMeta = !isAnyBot
+    ? `\n  <meta http-equiv="refresh" content="0;url=${escapeHtml(targetUrl)}" />`
+    : '';
+
+  const robotsContent = isNotFoundForSearch ? 'noindex, nofollow' : 'index, follow';
+
+  const bodyHtml = product
+    ? `<main>
+    <article>
+      <p>${escapeHtml(product.category)} · WR Smile &amp; Supplies Sri Lanka</p>
+      <h1>${escapeHtml(product.title)}</h1>
+      <img src="${escapeHtml(ogImage)}" alt="${escapeHtml(product.title)}" width="1200" height="1200" />
+      <p><strong>Price:</strong> LKR ${product.priceLkr.toLocaleString()}${product.discount > 0 ? ` (${product.discount}% OFF)` : ''}</p>
+      <p><strong>Availability:</strong> ${inStock ? (product.stock !== null ? `In Stock (${product.stock} available)` : 'In Stock') : 'Out of Stock'}</p>
+      <p>${escapeHtml(product.description)}</p>
+      <p>Island-wide delivery across Sri Lanka · Cash on Delivery (COD), LankaQR, Card &amp; PayPal · Kanthale &amp; Sri Lanka Dispatch</p>
+      <p><a href="${escapeHtml(targetUrl)}">View ${escapeHtml(product.title)}</a> · <a href="${SITE_URL}/shop">Browse Full Catalog</a></p>
+    </article>
+  </main>`
+    : `<main>
+    <h1>${escapeHtml(ogTitle)}</h1>
+    <p>${escapeHtml(fullDescription)}</p>
+    <p><a href="${SITE_URL}/shop">Browse WR Smile &amp; Supplies Shop</a></p>
+  </main>`;
+
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <title>${escapeHtml(ogTitle)}</title>
-  <meta name="description" content="${escapeHtml(ogDescription)}" />
+  <meta name="description" content="${escapeHtml(metaDescription)}" />
+  <meta name="robots" content="${robotsContent}" />
   <link rel="canonical" href="${escapeHtml(targetUrl)}" />
   <meta property="og:type" content="${product ? 'product' : 'website'}" />
   <meta property="og:site_name" content="WR Smile &amp; Supplies" />
   <meta property="og:title" content="${escapeHtml(ogTitle)}" />
-  <meta property="og:description" content="${escapeHtml(ogDescription)}" />
+  <meta property="og:description" content="${escapeHtml(fullDescription)}" />
   <meta property="og:image" content="${escapeHtml(ogImage)}" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="1200" />
   <meta property="og:url" content="${escapeHtml(targetUrl)}" />${priceMeta}
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(ogTitle)}" />
-  <meta name="twitter:description" content="${escapeHtml(ogDescription)}" />
-  <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
-  <meta http-equiv="refresh" content="0;url=${escapeHtml(targetUrl)}" />
+  <meta name="twitter:description" content="${escapeHtml(fullDescription)}" />
+  <meta name="twitter:image" content="${escapeHtml(ogImage)}" />${productJsonLd}${redirectMeta}
 </head>
 <body>
-  <p>Redirecting to <a href="${escapeHtml(targetUrl)}">${escapeHtml(ogTitle)}</a>...</p>
+  ${bodyHtml}
 </body>
 </html>`;
 
@@ -166,10 +302,13 @@ export async function GET(request: Request): Promise<Response> {
   metric('share.og.duration_ms', performance.now() - startedAt, { outcome });
 
   return new Response(html, {
-    status: 200,
+    status: statusCode,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': 'public, max-age=0, s-maxage=600, stale-while-revalidate=3600',
+      'Cache-Control': isNotFoundForSearch
+        ? 'public, max-age=0, s-maxage=60'
+        : 'public, max-age=0, s-maxage=600, stale-while-revalidate=3600',
+      Vary: 'User-Agent',
     },
   });
 }
