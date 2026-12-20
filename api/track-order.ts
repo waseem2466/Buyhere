@@ -1,10 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { metric } from '@vercel/functions';
-
-const FIREBASE_PROJECT_ID =
-  process.env.FIREBASE_PROJECT_ID?.trim() ||
-  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-  'wr-web-fec66';
+import { getPublicFirestoreProjectId } from './paypal/_environment.js';
 
 interface TrackOrderBody {
   orderId?: string;
@@ -77,7 +73,7 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/(default)/documents/orderTracking/${encodeURIComponent(orderId)}`;
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(getPublicFirestoreProjectId())}/databases/(default)/documents/orderTracking/${encodeURIComponent(orderId)}`;
     const firestoreRes = await fetch(url, {
       signal: AbortSignal.timeout(4500),
       headers: { Accept: 'application/json' },

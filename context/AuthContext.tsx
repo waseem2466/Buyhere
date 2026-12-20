@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { User } from '../types';
 import { authService } from '../services/authService';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db } from '../firebase';
 
 interface AuthContextType {
   user: User | null;
@@ -17,27 +20,39 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  // Check localStorage on mount to persist session
+  // Firebase, rather than a browser-stored profile, is the source of session identity.
   useEffect(() => {
-    const savedUser = localStorage.getItem('wr_user');
-    if (savedUser) {
-      try {
-        const parsed = JSON.parse(savedUser);
-        const email = parsed?.email?.toLowerCase() || '';
-        if (email === 'admin@wrsmile.com' || email === 'waseemkhan2466@gmail.com') {
-          if (parsed.role !== 'admin') {
-            parsed.role = 'admin';
-            localStorage.setItem('wr_user', JSON.stringify(parsed));
-          }
-        }
-        setUser(parsed);
-      } catch (err) {
-        console.error("Error parsing saved user:", err);
-        setUser(null);
+    let active = true;
+    let generation = 0;
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      const current = ++generation;
+      if (!firebaseUser) {
+        if (active) { setUser(null); setLoading(false); }
+        return;
       }
-    }
+      const email = firebaseUser.email || '';
+      const privilegedEmail = ['admin@wrsmile.com', 'waseemkhan2466@gmail.com'].includes(email.toLowerCase());
+      let name = firebaseUser.displayName || 'User';
+      let role: User['role'] = privilegedEmail && firebaseUser.emailVerified ? 'admin' : 'customer';
+      try {
+        const profile = await getDoc(doc(db, 'users', firebaseUser.uid));
+        if (profile.exists()) {
+          const data = profile.data();
+          if (typeof data.name === 'string' && data.name.trim()) name = data.name;
+          // Backend rules remain authoritative for every privileged operation.
+          if (!privilegedEmail && data.role === 'admin') role = 'admin';
+        }
+      } catch {
+        // A signed-in customer can still use the store if profile data is unavailable.
+      }
+      if (active && current === generation) {
+        setUser({ uid: firebaseUser.uid, name, email, role });
+        setLoading(false);
+      }
+    }, () => { if (active) { setUser(null); setLoading(false); } });
+    return () => { active = false; generation++; unsubscribe(); };
   }, []);
 
   const login = async (email: string, pass: string): Promise<User> => {
@@ -45,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const loggedUser = await authService.login(email, pass);
       setUser(loggedUser);
-      localStorage.setItem('wr_user', JSON.stringify(loggedUser));
+      try { localStorage.setItem('wr_user', JSON.stringify(loggedUser)); } catch { /* session remains active */ }
       return loggedUser;
     } finally {
       setLoading(false);
@@ -95,12 +110,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.warn("Firebase Auth logout failed/skipped");
     }
     setUser(null);
-    localStorage.removeItem('wr_user');
+    try { localStorage.removeItem('wr_user'); } catch { /* storage may be unavailable */ }
   };
 
-  const isAdmin = user?.role === 'admin' || 
-                  user?.email?.toLowerCase() === 'admin@wrsmile.com' || 
-                  user?.email?.toLowerCase() === 'waseemkhan2466@gmail.com';
+  const isAdmin = Boolean(user && auth.currentUser?.uid === user.uid && user.role === 'admin');
 
   return (
     <AuthContext.Provider value={{

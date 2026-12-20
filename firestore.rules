@@ -15,9 +15,10 @@ service cloud.firestore {
     // Admin override validated securely via verified login emails
     function isAdmin() {
       return isSignedIn() && 
-             (request.auth.token.email == 'Waseemkhan2466@gmail.com' || 
-              request.auth.token.email == 'waseemkhan2466@gmail.com' || 
-              request.auth.token.email == 'admin@wrsmile.com' || 
+             ((request.auth.token.get('email_verified', false) == true &&
+               (request.auth.token.email == 'Waseemkhan2466@gmail.com' ||
+                request.auth.token.email == 'waseemkhan2466@gmail.com' ||
+                request.auth.token.email == 'admin@wrsmile.com')) ||
               exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
@@ -36,7 +37,8 @@ service cloud.firestore {
              (!data.keys().hasAll(['status']) || (data.status == 'published' || data.status == 'draft')) &&
              (!data.keys().hasAll(['sku']) || (data.sku is string && data.sku.size() <= 120)) &&
              (!data.keys().hasAll(['brand']) || (data.brand is string && data.brand.size() <= 120)) &&
-             (!data.keys().hasAll(['sourceUrl']) || (data.sourceUrl is string && data.sourceUrl.size() <= 1000));
+             (!data.keys().hasAll(['sourceUrl']) || (data.sourceUrl is string && data.sourceUrl.size() <= 1000)) &&
+             (!data.keys().hasAll(['videoUrl']) || (data.videoUrl is string && data.videoUrl.size() <= 1000));
     }
 
     function isValidOrder(data) {
@@ -49,7 +51,9 @@ service cloud.firestore {
              data.status is string && (data.status == 'pending' || data.status == 'confirmed' || data.status == 'shipped' || data.status == 'delivered') &&
              data.createdAt is string &&
              (!data.keys().hasAll(['couponCode']) || (data.couponCode is string && data.couponCode.size() <= 100)) &&
-             (!data.keys().hasAll(['couponDiscount']) || data.couponDiscount is int) &&
+             (!data.keys().hasAll(['couponDiscount']) || (data.couponDiscount is int && data.couponDiscount >= 0)) &&
+             (!data.keys().hasAll(['userEmail']) || (data.userEmail is string && data.userEmail.size() <= 150)) &&
+             (!data.keys().hasAll(['stockDeducted']) || data.stockDeducted is bool) &&
              (!data.keys().hasAll(['paymentMethod']) || (data.paymentMethod == 'cod' || data.paymentMethod == 'paypal')) &&
              (!data.keys().hasAll(['paymentStatus']) || (data.paymentStatus == 'unpaid' || data.paymentStatus == 'paid')) &&
              (!data.keys().hasAll(['paypalOrderId']) || (data.paypalOrderId is string && data.paypalOrderId.size() <= 100)) &&
@@ -132,8 +136,12 @@ service cloud.firestore {
 
     // Order collection rule permissions
     match /orders/{orderId} {
-      // Anyone can checkout an order. If user is signed in, enforce match on their own email key if present.
-      allow create: if isValidOrder(incoming()) && 
+      // Client checkouts may only create unpaid pending COD orders; paid PayPal orders are created strictly server-side.
+      allow create: if isValidOrder(incoming()) &&
+                    incoming().status == 'pending' &&
+                    (!incoming().keys().hasAll(['paymentMethod']) || incoming().paymentMethod == 'cod') &&
+                    (!incoming().keys().hasAll(['paymentStatus']) || incoming().paymentStatus == 'unpaid') &&
+                    !incoming().keys().hasAny(['paypalOrderId', 'paypalCaptureId']) &&
                     (!incoming().keys().hasAll(['userEmail']) || !isSignedIn() || incoming().userEmail == request.auth.token.email);
       
       // Dynamic query enforcers checking resource.data context directly to prevent blanket read scraping
@@ -149,7 +157,13 @@ service cloud.firestore {
     match /orderTracking/{orderId} {
       allow get: if true;
       allow list: if false;
-      allow create: if isValidOrderTracking(incoming());
+      // Public clients may create tracking only for unpaid COD orders.
+      // Verified PayPal tracking is written by the server using IAM credentials.
+      allow create: if isValidOrderTracking(incoming()) &&
+                    incoming().status == 'pending' &&
+                    (!incoming().keys().hasAll(['paymentMethod']) || incoming().paymentMethod == 'cod') &&
+                    (!incoming().keys().hasAll(['paymentStatus']) || incoming().paymentStatus == 'unpaid') &&
+                    !incoming().keys().hasAny(['paypalOrderId', 'paypalCaptureId']);
       allow update: if isAdmin() && isValidOrderTracking(incoming());
       allow delete: if isAdmin();
     }
@@ -163,10 +177,12 @@ service cloud.firestore {
     // User Profile collection rule permissions
     match /users/{userId} {
       allow read: if isAdmin() || (isSignedIn() && userId == request.auth.uid);
-      allow create: if (isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) && 
-                       (incoming().role == 'customer' || incoming().email == 'admin@wrsmile.com' || incoming().email == 'Waseemkhan2466@gmail.com' || incoming().email == 'waseemkhan2466@gmail.com'));
-      allow update: if (isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) && 
-                       incoming().role == existing().role); // Cannot escalation-hack own roles
+      allow create: if isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) &&
+                    incoming().uid == request.auth.uid && incoming().email == request.auth.token.email &&
+                    (incoming().role == 'customer' || isAdmin());
+      allow update: if (isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) &&
+                       incoming().uid == existing().uid && incoming().email == existing().email &&
+                       incoming().role == existing().role); // Cannot escalate role or alter identity fields
       allow delete: if isAdmin();
     }
 

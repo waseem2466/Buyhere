@@ -1,8 +1,5 @@
 import { metric } from '@vercel/functions';
-const FIREBASE_PROJECT_ID =
-  process.env.FIREBASE_PROJECT_ID?.trim() ||
-  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-  'wr-web-fec66';
+import { getPublicFirestoreProjectId } from './paypal/_environment.js';
 
 const SITE_URL = 'https://smileandsupplies.vercel.app';
 const DEFAULT_IMAGE =
@@ -138,7 +135,7 @@ function mapProductDoc(doc: FirestoreProductDoc): ProductSeoRecord | null {
 }
 
 async function fetchPublishedProducts(): Promise<ProductSeoRecord[]> {
-  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/(default)/documents/products?pageSize=200`;
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(getPublicFirestoreProjectId())}/databases/(default)/documents/products?pageSize=200`;
   const res = await fetch(url, {
     signal: AbortSignal.timeout(4000),
     headers: { Accept: 'application/json' },

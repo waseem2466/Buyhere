@@ -1,20 +1,12 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { getPublicFirestoreProjectId } from '../paypal/_environment.js';
+import { verifyFirebaseIdToken } from '../paypal/_firebaseAuth.js';
 
 const ALLOWED_ADMIN_EMAILS = new Set([
   'admin@wrsmile.com',
   'waseemkhan2466@gmail.com',
 ]);
-
-const FIREBASE_PROJECT_ID =
-  process.env.FIREBASE_PROJECT_ID?.trim() ||
-  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-  'wr-web-fec66';
-
-const FIREBASE_WEB_API_KEY =
-  process.env.FIREBASE_WEB_API_KEY?.trim() ||
-  process.env.VITE_FIREBASE_API_KEY?.trim() ||
-  'AIzaSyBnqOaWSAg58FDuB2fP8Cb5zgBI00nHVQI';
 
 const BLOCKED_HOSTNAMES = new Set([
   'localhost',
@@ -299,17 +291,8 @@ export async function verifyAdminFirebaseToken(
   }
 
   try {
-    const verifyRes = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(5000),
-        body: JSON.stringify({ idToken }),
-      }
-    );
-
-    if (!verifyRes.ok) {
+    const fbUser = await verifyFirebaseIdToken(idToken);
+    if (!fbUser) {
       return {
         ok: false,
         status: 401,
@@ -317,24 +300,15 @@ export async function verifyAdminFirebaseToken(
       };
     }
 
-    const data = (await verifyRes.json()) as {
-      users?: Array<{ localId?: string; email?: string }>;
-    };
-    const fbUser = data.users?.[0];
-    const uid = fbUser?.localId?.trim() || '';
-    const email = fbUser?.email?.trim().toLowerCase() || '';
+    const { uid, email, emailVerified } = fbUser;
 
-    if (!uid || !email) {
-      return { ok: false, status: 401, error: 'Invalid Firebase user token.' };
-    }
-
-    if (ALLOWED_ADMIN_EMAILS.has(email)) {
+    if (ALLOWED_ADMIN_EMAILS.has(email) && emailVerified) {
       return { ok: true, email, uid };
     }
 
     // Fallback: verify `/admins/{uid}` allowlist in Firestore REST
     const adminDocRes = await fetch(
-      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/(default)/documents/admins/${encodeURIComponent(uid)}`,
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(getPublicFirestoreProjectId())}/databases/(default)/documents/admins/${encodeURIComponent(uid)}`,
       { signal: AbortSignal.timeout(4000) }
     );
     if (adminDocRes.ok) {

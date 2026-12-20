@@ -1,14 +1,17 @@
 import { createHash } from 'crypto';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as cloudinarySignPost } from '../api/cloudinary/sign';
 import { POST as paypalCreatePost } from '../api/paypal/create-order';
 import { POST as paypalCapturePost } from '../api/paypal/capture-order';
 import { GET as sitemapGet, HEAD as sitemapHead } from '../api/sitemap';
 import { GET as fxRateGet } from '../api/fx/rate';
 import { GET as shareOgGet, HEAD as shareOgHead } from '../api/share';
+import { GET as catalogGet } from '../api/catalog';
+import { POST as workspaceSyncPost, assertSafeGoogleAppsScriptUrl } from '../api/workspace/sync';
 import { clearFxCacheForTesting } from '../api/paypal/_client';
 
 describe('Vercel serverless API handlers', () => {
+  beforeEach(() => vi.stubEnv('VERCEL_ENV', 'production'));
   afterEach(() => {
     clearFxCacheForTesting();
     vi.unstubAllEnvs();
@@ -16,20 +19,7 @@ describe('Vercel serverless API handlers', () => {
   });
 
   it('returns 503 when Cloudinary env vars are missing and valid SHA1 signature when set', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation(async (url: string) => {
-        if (url.includes('identitytoolkit.googleapis.com')) {
-          return {
-            ok: true,
-            json: async () => ({
-              users: [{ localId: 'admin_1', email: 'waseemkhan2466@gmail.com', emailVerified: true }],
-            }),
-          };
-        }
-        return { ok: false, status: 404, json: async () => ({}) };
-      })
-    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ users: [{ localId: 'admin_uid', email: 'admin@wrsmile.com', emailVerified: true }] }) }));
     vi.stubEnv('CLOUDINARY_CLOUD_NAME', '');
     vi.stubEnv('CLOUDINARY_API_KEY', '');
     vi.stubEnv('CLOUDINARY_API_SECRET', '');
@@ -37,7 +27,7 @@ describe('Vercel serverless API handlers', () => {
     const unconfiguredRes = await cloudinarySignPost(
       new Request('https://smileandsupplies.vercel.app/api/cloudinary/sign', {
         method: 'POST',
-        headers: { Authorization: 'Bearer admin-token' },
+        headers: { Authorization: 'Bearer test-admin-token' },
         body: JSON.stringify({ folder: 'products' }),
       })
     );
@@ -50,7 +40,7 @@ describe('Vercel serverless API handlers', () => {
     const okRes = await cloudinarySignPost(
       new Request('https://smileandsupplies.vercel.app/api/cloudinary/sign', {
         method: 'POST',
-        headers: { Authorization: 'Bearer admin-token' },
+        headers: { Authorization: 'Bearer test-admin-token' },
         body: JSON.stringify({ folder: 'categories' }),
       })
     );
@@ -71,6 +61,33 @@ describe('Vercel serverless API handlers', () => {
       )
       .digest('hex');
     expect(data.signature).toBe(expectedSig);
+
+    const videoRes = await cloudinarySignPost(
+      new Request('https://smileandsupplies.vercel.app/api/cloudinary/sign', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test-admin-token' },
+        body: JSON.stringify({ resourceType: 'video' }),
+      })
+    );
+    expect(videoRes.status).toBe(200);
+    const videoData = (await videoRes.json()) as {
+      folder: string;
+      resourceType: string;
+      timestamp: number;
+      signature: string;
+    };
+    expect(videoData.resourceType).toBe('video');
+    expect(videoData.folder).toBe('wr-smile-supplies/videos');
+    expect(videoData.signature).toBe(
+      createHash('sha1')
+        .update(`folder=${videoData.folder}&timestamp=${videoData.timestamp}secret_abc`)
+        .digest('hex')
+    );
+  });
+
+  it('rejects anonymous requests for Cloudinary upload signatures', async () => {
+    const response = await cloudinarySignPost(new Request('https://example.com/api/cloudinary/sign', { method: 'POST' }));
+    expect(response.status).toBe(401);
   });
 
   it('rejects invalid PayPal create-order totals and malformed capture order IDs', async () => {
@@ -89,6 +106,16 @@ describe('Vercel serverless API handlers', () => {
       })
     );
     expect(badCapture.status).toBe(400);
+  });
+
+  it('rejects a client total that differs from the server catalogue price', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ fields: { price_retail: { integerValue: '1000' }, stock: { integerValue: '2' } } }) });
+    vi.stubGlobal('fetch', mockFetch);
+    const response = await paypalCreatePost(new Request('https://example.com/api/paypal/create-order', {
+      method: 'POST', body: JSON.stringify({ totalLkr: 1, items: [{ productId: 'product1', quantity: 1 }], customer: { name: 'Test', phone: '0000000000', address: 'Test address' } }),
+    }));
+    expect(response.status).toBe(409);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
   it('generates XML sitemap with canonical slugs and handles Firestore failure gracefully', async () => {
@@ -310,6 +337,105 @@ describe('Vercel serverless API handlers', () => {
     );
     expect(missingBotRes.status).toBe(404);
     expect(await missingBotRes.text()).toContain('noindex, nofollow');
+  });
+
+  it('serves edge-cached published products without drafts or supplier secrets', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: string) => {
+        if (input.includes('/documents/products')) {
+          return {
+            ok: true,
+            json: async () => ({
+              documents: [
+                {
+                  name: 'projects/wr-web-fec66/databases/(default)/documents/products/prod_pub',
+                  fields: {
+                    title: { stringValue: 'Steel Kettle' },
+                    slug: { stringValue: 'steel-kettle' },
+                    price_retail: { integerValue: '4900' },
+                    stock: { integerValue: '5' },
+                    status: { stringValue: 'published' },
+                    supplierPrice: { integerValue: '3100' },
+                    sourceUrl: { stringValue: 'https://supplier.example/kettle' },
+                  },
+                },
+                {
+                  name: 'projects/wr-web-fec66/databases/(default)/documents/products/prod_draft',
+                  fields: {
+                    title: { stringValue: 'Hidden Draft' },
+                    status: { stringValue: 'draft' },
+                  },
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            documents: [
+              {
+                name: 'projects/wr-web-fec66/databases/(default)/documents/categories/cat_2',
+                fields: { name: { stringValue: 'Kitchen' } },
+              },
+              {
+                name: 'projects/wr-web-fec66/databases/(default)/documents/categories/cat_dup',
+                fields: { name: { stringValue: 'kitchen ' } },
+              },
+              {
+                name: 'projects/wr-web-fec66/databases/(default)/documents/categories/cat_1',
+                fields: { name: { stringValue: 'Electronics' } },
+              },
+            ],
+          }),
+        };
+      })
+    );
+
+    const res = await catalogGet();
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toContain('s-maxage=15');
+    const body = (await res.json()) as {
+      products: Array<Record<string, unknown>>;
+      categories: Array<Record<string, unknown>>;
+    };
+    expect(body.products).toHaveLength(1);
+    expect(body.products[0]).toMatchObject({ id: 'prod_pub', title: 'Steel Kettle' });
+    expect(body.products[0]).not.toHaveProperty('supplierPrice');
+    expect(body.products[0]).not.toHaveProperty('sourceUrl');
+    expect(body.categories.map((c) => c.name)).toEqual(['Electronics', 'Kitchen']);
+  });
+
+  it('validates Google Apps Script webhooks and forwards verified sync events safely', async () => {
+    expect(() => assertSafeGoogleAppsScriptUrl('http://script.google.com/macros/s/abc/exec')).toThrow(/HTTPS/);
+    expect(() => assertSafeGoogleAppsScriptUrl('https://evil.example/hook')).toThrow(/script\.google\.com/);
+
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('identitytoolkit.googleapis.com')) {
+        return {
+          ok: true,
+          json: async () => ({ users: [{ localId: 'admin_1', email: 'admin@wrsmile.com', emailVerified: true }] }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await workspaceSyncPost(
+      new Request('https://smileandsupplies.vercel.app/api/workspace/sync', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'product.upsert',
+          webhookUrl: 'https://script.google.com/macros/s/test123/exec',
+          product: { id: 'p1', title: 'Drill' },
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe('https://script.google.com/macros/s/test123/exec');
   });
 });
 

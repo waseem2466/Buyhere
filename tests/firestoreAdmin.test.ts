@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@vercel/functions/oidc', () => ({
+  getVercelOidcToken: vi.fn(),
+}));
+
+import { getVercelOidcToken } from '@vercel/functions/oidc';
+import { createOrderRecord, getFirestoreAdminToken } from '../api/paypal/_firestoreAdmin';
+
+describe('server order storage credentials', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('VERCEL_ENV', 'production');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('fails closed in production when JSON credentials are not configured', async () => {
+    vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_JSON', '');
+    await expect(getFirestoreAdminToken()).rejects.toThrow('Server order storage is not configured.');
+  });
+
+  it('rejects credentials for a different Firebase project', async () => {
+    vi.stubEnv(
+      'FIREBASE_SERVICE_ACCOUNT_JSON',
+      JSON.stringify({ client_email: 'service@example.com', private_key: 'not-a-key', project_id: 'wrong-project' })
+    );
+    await expect(getFirestoreAdminToken()).rejects.toThrow('configuration is invalid');
+  });
+
+  it('exchanges Vercel OIDC JWT for a scoped wr-smile-test access token in sandbox preview', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('PAYPAL_ENVIRONMENT', 'sandbox');
+    vi.stubEnv('PAYMENT_TEST_FIREBASE_PROJECT_ID', 'wr-smile-test');
+    vi.stubEnv('VITE_FIREBASE_TARGET', 'test');
+    vi.stubEnv('GCP_PROJECT_NUMBER', '123456789012');
+    vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_ID', 'test');
+    vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID', 'vercel');
+    vi.stubEnv('GCP_SERVICE_ACCOUNT_EMAIL', 'vercel-paypal-test@wr-smile-test.iam.gserviceaccount.com');
+
+    vi.mocked(getVercelOidcToken).mockResolvedValueOnce('header.oidc.jwt');
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: 'sts-federated-token' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ accessToken: 'iam-scoped-datastore-token' }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const token = await getFirestoreAdminToken();
+    expect(token).toBe('iam-scoped-datastore-token');
+    expect(getVercelOidcToken).toHaveBeenCalledWith({
+      audience: 'https://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/test/providers/vercel',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://sts.googleapis.com/v1/token');
+    const stsParams = String(fetchMock.mock.calls[0][1]?.body || '');
+    expect(stsParams).toContain('projects%2F123456789012%2Flocations%2Fglobal%2FworkloadIdentityPools%2Ftest%2Fproviders%2Fvercel');
+
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/vercel-paypal-test%40wr-smile-test.iam.gserviceaccount.com:generateAccessToken'
+    );
+  });
+
+  it('rejects sandbox keyless auth when target project or service account points to live project', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('PAYPAL_ENVIRONMENT', 'sandbox');
+    vi.stubEnv('PAYMENT_TEST_FIREBASE_PROJECT_ID', 'wr-smile-test');
+    vi.stubEnv('VITE_FIREBASE_TARGET', 'test');
+    vi.stubEnv('GCP_PROJECT_NUMBER', '123456789012');
+    vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_ID', 'test');
+    vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID', 'vercel');
+    vi.stubEnv('GCP_SERVICE_ACCOUNT_EMAIL', 'live@wr-web-fec66.iam.gserviceaccount.com');
+
+    await expect(getFirestoreAdminToken()).rejects.toThrow(/wr-smile-test/);
+  });
+
+  it('fails closed when Vercel OIDC token is missing in sandbox preview', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('PAYPAL_ENVIRONMENT', 'sandbox');
+    vi.stubEnv('PAYMENT_TEST_FIREBASE_PROJECT_ID', 'wr-smile-test');
+    vi.stubEnv('VITE_FIREBASE_TARGET', 'test');
+    vi.stubEnv('GCP_PROJECT_NUMBER', '123456789012');
+    vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_ID', 'test');
+    vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID', 'vercel');
+    vi.stubEnv('GCP_SERVICE_ACCOUNT_EMAIL', 'vercel-paypal-test@wr-smile-test.iam.gserviceaccount.com');
+
+    vi.mocked(getVercelOidcToken).mockRejectedValueOnce(new Error('No OIDC token'));
+
+    await expect(getFirestoreAdminToken()).rejects.toThrow(/Vercel OIDC token is unavailable/i);
+  });
+
+  it('uses a create-only precondition to prevent overwriting an existing order', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 409 });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(createOrderRecord('PAYPAL123', { total: 1000 }, 'test-token')).resolves.toBe('exists');
+    expect(fetchMock.mock.calls[0][0]).toContain('currentDocument.exists=false');
+  });
+
+  it('supports keyless Vercel OIDC authentication in production strictly for wr-web-fec66', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('FIREBASE_SERVICE_ACCOUNT_JSON', '');
+    vi.stubEnv('GCP_PROJECT_NUMBER', '386363692786');
+    vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_ID', 'prod-pool');
+    vi.stubEnv('GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID', 'vercel');
+    vi.stubEnv('GCP_SERVICE_ACCOUNT_EMAIL', 'vercel-paypal-live@wr-web-fec66.iam.gserviceaccount.com');
+
+    vi.mocked(getVercelOidcToken).mockResolvedValueOnce('header.prod-oidc.jwt');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: 'sts-prod-token' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ accessToken: 'iam-prod-datastore-token' }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getFirestoreAdminToken()).resolves.toBe('iam-prod-datastore-token');
+    expect(fetchMock.mock.calls[1][0]).toContain('vercel-paypal-live%40wr-web-fec66.iam.gserviceaccount.com:generateAccessToken');
+  });
+});
