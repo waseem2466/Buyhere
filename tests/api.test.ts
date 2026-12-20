@@ -194,6 +194,32 @@ describe('Vercel serverless API handlers', () => {
     expect(html).toContain('Smart Watch &lt;Pro&gt; — LKR 7,650 (10% OFF)');
     expect(html).toContain('property="og:image" content="https://res.cloudinary.com/wrsmile/image/upload/f_jpg,q_auto:good,w_1200/v1/wr-smile-supplies/products/watch.png"');
     expect(html).toContain('property="product:price:amount" content="7650"');
+    expect(html).toContain('application/ld+json');
+    expect(html).toContain('"@type":"Product"');
+
+    const botRes = await shareOgGet(
+      new Request('https://smileandsupplies.vercel.app/api/share?slug=smart-watch', {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+        },
+      })
+    );
+    expect(botRes.status).toBe(200);
+    expect(botRes.headers.get('Vary')).toBe('User-Agent');
+    const botHtml = await botRes.text();
+    expect(botHtml).toContain('<h1>Smart Watch &lt;Pro&gt;</h1>');
+    expect(botHtml).toContain('https://schema.org/InStock');
+    expect(botHtml).not.toContain('http-equiv="refresh"');
+
+    const missingBotRes = await shareOgGet(
+      new Request('https://smileandsupplies.vercel.app/api/share?slug=does-not-exist', {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+        },
+      })
+    );
+    expect(missingBotRes.status).toBe(404);
+    expect(await missingBotRes.text()).toContain('noindex, nofollow');
   });
 });
 

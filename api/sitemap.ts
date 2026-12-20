@@ -1,13 +1,13 @@
 import { metric } from '@vercel/functions';
+const FIREBASE_PROJECT_ID =
+  process.env.FIREBASE_PROJECT_ID?.trim() ||
+  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
+  'wr-web-fec66';
 
 const SITE_URL = 'https://smileandsupplies.vercel.app';
 const LEGACY_SLUG_ALIASES: Record<string, string> = {
   'eco-wooden-blocks-playset': 'our-national-4-burner-gas-cooker',
 };
-const FIREBASE_PROJECT_ID =
-  process.env.FIREBASE_PROJECT_ID?.trim() ||
-  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-  'wr-web-fec66';
 
 interface StaticRoute {
   path: string;
@@ -19,10 +19,23 @@ interface FirestoreDocument {
   name?: string;
   updateTime?: string;
   fields?: {
+    title?: { stringValue?: string };
     slug?: { stringValue?: string };
     createdAt?: { stringValue?: string };
     status?: { stringValue?: string };
   };
+}
+
+function slugifyTitle(value: string): string {
+  return (
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 100)
+      .replace(/-+$/g, '') || 'product'
+  );
 }
 
 interface FirestoreListResponse {
@@ -82,7 +95,8 @@ async function fetchLiveProductEntries(): Promise<Array<{ slug: string; lastmod:
     const data = (await res.json()) as FirestoreListResponse;
     for (const doc of data.documents || []) {
       if (doc.fields?.status?.stringValue === 'draft') continue;
-      const rawSlug = doc.fields?.slug?.stringValue?.trim();
+      const title = doc.fields?.title?.stringValue?.trim();
+      const rawSlug = doc.fields?.slug?.stringValue?.trim() || (title ? slugifyTitle(title) : '');
       const slug = rawSlug ? LEGACY_SLUG_ALIASES[rawSlug] || rawSlug : '';
       if (!slug || seenSlugs.has(slug)) continue;
       seenSlugs.add(slug);
