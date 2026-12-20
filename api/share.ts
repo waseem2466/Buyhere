@@ -353,6 +353,11 @@ export async function GET(request: Request): Promise<Response> {
           },
           shippingDetails: {
             '@type': 'OfferShippingDetails',
+            shippingRate: {
+              '@type': 'MonetaryAmount',
+              value: 450,
+              currency: 'LKR',
+            },
             shippingDestination: {
               '@type': 'DefinedRegion',
               addressCountry: 'LK',
@@ -362,7 +367,7 @@ export async function GET(request: Request): Promise<Response> {
               handlingTime: {
                 '@type': 'QuantitativeValue',
                 minValue: 0,
-                maxValue: 1,
+                maxValue: 0,
                 unitCode: 'DAY',
               },
               transitTime: {
@@ -378,7 +383,9 @@ export async function GET(request: Request): Promise<Response> {
             applicableCountry: 'LK',
             returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
             merchantReturnDays: 7,
-            returnMethod: 'https://schema.org/ReturnByMail',
+            itemCondition: 'https://schema.org/NewCondition',
+            returnMethod: 'https://schema.org/ReturnInStore',
+            returnFees: 'https://schema.org/FreeReturn',
           },
         },
       }
@@ -429,7 +436,7 @@ export async function GET(request: Request): Promise<Response> {
       <p><strong>Price:</strong> LKR ${product.priceLkr.toLocaleString()}${product.discount > 0 ? ` (${product.discount}% OFF)` : ''}</p>
       <p><strong>Availability:</strong> ${inStock ? (product.stock !== null ? `In Stock (${product.stock} available)` : 'In Stock') : 'Out of Stock'}</p>
       <p>${escapeHtml(product.description)}</p>
-      <p>Island-wide delivery across Sri Lanka · Cash on Delivery (COD), LankaQR, Card &amp; PayPal · Kanthale &amp; Sri Lanka Dispatch</p>
+      <p>Island-wide delivery across Sri Lanka (Flat rate LKR 450, 1–4 business days) · 7-day returns · Cash on Delivery (COD), LankaQR, Card &amp; PayPal · Kanthale 31306 Dispatch</p>
       <p><a href="${escapeHtml(targetUrl)}">View ${escapeHtml(product.title)}</a> · <a href="${SITE_URL}/shop">Browse Full Catalog</a></p>
     </article>
   </main>`

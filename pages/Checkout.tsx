@@ -4,7 +4,7 @@ import { ShoppingBag, ChevronDown, Send, MapPin, CheckCircle2, ExternalLink, Cre
 import { PayPalScriptProvider } from '@paypal/react-paypal-js';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { CURRENCY_SYMBOL, WHATSAPP_NUMBER, PAYPAL_CLIENT_ID, DEFAULT_LKR_PER_USD } from '../constants';
+import { CURRENCY_SYMBOL, FLAT_SHIPPING_FEE_LKR, WHATSAPP_NUMBER, PAYPAL_CLIENT_ID, DEFAULT_LKR_PER_USD } from '../constants';
 import { storeService } from '../services/storeService';
 import { auth } from '../firebase';
 import { StoreSettings, Coupon } from '../types';
@@ -540,7 +540,7 @@ const Checkout: React.FC = () => {
         </summary>
         <div className="space-y-3 border-t border-slate-200/80 p-4 dark:border-white/10">
           {cart.map(item => <div key={getCartLineKey(item)} className="flex justify-between gap-3 text-sm text-slate-600 dark:text-slate-300"><span className="min-w-0 break-words">{item.title} × {item.qty}</span><span className="shrink-0 font-semibold">{CURRENCY_SYMBOL} {(getDiscountedUnitPrice(item.price_retail, item.discount) * item.qty).toLocaleString()}</span></div>)}
-          <p className="text-xs text-slate-500 dark:text-slate-400">Delivery is confirmed separately.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Standard Sri Lanka delivery: Flat rate {CURRENCY_SYMBOL} {FLAT_SHIPPING_FEE_LKR} (1–4 business days, collected on delivery).</p>
           <div className="flex flex-wrap gap-4 text-xs font-bold"><a href="#order-summary" className="text-violet-600 dark:text-cyan-400 underline">View totals &amp; promo code</a><button type="button" onClick={() => toggleCart(true)} className="text-violet-600 dark:text-cyan-400 underline">Edit bag</button></div>
         </div>
       </details>
@@ -643,10 +643,10 @@ const Checkout: React.FC = () => {
               </div>
             )}
             <div className="flex justify-between text-gray-600 dark:text-gray-300 text-sm">
-              <span>Shipping</span>
-              <span className="text-green-600 dark:text-green-400 font-medium">Calculated via WhatsApp</span>
+              <span>Shipping (1–4 Business Days)</span>
+              <span className="text-green-600 dark:text-green-400 font-semibold">Flat Rate {CURRENCY_SYMBOL} {FLAT_SHIPPING_FEE_LKR}</span>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400">Delivery charges are confirmed separately and are not included in the items total.</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Flat-rate {CURRENCY_SYMBOL} {FLAT_SHIPPING_FEE_LKR} Sri Lanka courier delivery is collected separately on delivery and is not included in the online items total.</p>
             <div className="flex justify-between text-2xl font-bold text-gray-900 dark:text-white pt-4 border-t border-gray-100 dark:border-zinc-800">
               <span>Items total</span>
               <span>{CURRENCY_SYMBOL} {finalTotal.toLocaleString()}</span>

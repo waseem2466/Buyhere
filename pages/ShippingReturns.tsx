@@ -1,19 +1,23 @@
 import React, { useState } from 'react';
 import { Truck, RotateCcw, ShieldCheck, CreditCard, ChevronDown, MessageCircle } from 'lucide-react';
-import { APP_NAME, WHATSAPP_NUMBER } from '../constants';
+import { APP_NAME, CONTACT_EMAIL, CONTACT_PHONES, CURRENCY_SYMBOL, FLAT_SHIPPING_FEE_LKR, RETURN_WINDOW_DAYS, STORE_ADDRESS, WHATSAPP_NUMBER } from '../constants';
 
 const faqs = [
   {
-    q: 'How long does delivery take across Sri Lanka?',
-    a: 'Orders within Colombo & suburbs typically arrive in 1–2 business days. Outstation deliveries across Sri Lanka take 2–4 business days via our courier partners.',
+    q: 'How much is delivery and how long does it take across Sri Lanka?',
+    a: `We offer island-wide delivery across Sri Lanka for a flat rate of ${CURRENCY_SYMBOL} ${FLAT_SHIPPING_FEE_LKR} per order. Same-day dispatch (0 handling days) with 1–2 business days delivery in Colombo & suburbs and 1–4 business days island-wide.`,
   },
   {
     q: 'What payment methods do you accept?',
     a: 'Checkout offers Cash on Delivery, Lanka QR / bank transfer arrangements through WhatsApp, and card or PayPal payment.',
   },
   {
-    q: 'Can I return or exchange an item?',
-    a: 'Yes! Unused items in original packaging with tags intact can be exchanged or returned within 7 days of delivery if there is a manufacturing defect or sizing issue.',
+    q: 'What is your return & exchange policy?',
+    a: `Yes! We accept returns and exchanges within ${RETURN_WINDOW_DAYS} days of delivery for new, unused products in their original packaging (covering both defective and non-defective eligible items). There is no restocking fee (LKR 0).`,
+  },
+  {
+    q: 'How and where do I return an item?',
+    a: `You can return eligible items in person at our Kanthale store (${STORE_ADDRESS}) or contact us on WhatsApp (${CONTACT_PHONES[0]}) or email (${CONTACT_EMAIL}) within ${RETURN_WINDOW_DAYS} days to arrange a courier return or exchange.`,
   },
   {
     q: 'How do promo codes work?',
@@ -38,30 +42,30 @@ const ShippingReturns: React.FC = () => {
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-14">
         <div className="glass-card p-6 rounded-3xl">
           <Truck className="text-cyan-500 mb-3" size={26} />
-          <h3 className="font-bold text-gray-900 dark:text-white mb-1">Fast Delivery</h3>
+          <h3 className="font-bold text-gray-900 dark:text-white mb-1">Flat Rate {CURRENCY_SYMBOL} {FLAT_SHIPPING_FEE_LKR}</h3>
           <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-            1–4 business days island-wide with doorstep courier tracking.
+            Island-wide Sri Lanka delivery in 1–4 business days (0-day dispatch handling).
           </p>
         </div>
         <div className="glass-card p-6 rounded-3xl">
           <CreditCard className="text-purple-500 mb-3" size={26} />
           <h3 className="font-bold text-gray-900 dark:text-white mb-1">Flexible Pay</h3>
           <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-            Pay with Cash on Delivery, Lanka QR, or bank transfer.
+            Pay with Cash on Delivery, Lanka QR, or card / PayPal checkout.
           </p>
         </div>
         <div className="glass-card p-6 rounded-3xl">
           <RotateCcw className="text-pink-500 mb-3" size={26} />
-          <h3 className="font-bold text-gray-900 dark:text-white mb-1">7-Day Returns</h3>
+          <h3 className="font-bold text-gray-900 dark:text-white mb-1">{RETURN_WINDOW_DAYS}-Day Returns</h3>
           <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-            Easy size exchanges or defect replacements within 7 days.
+            Returns &amp; exchanges on new, unused items within {RETURN_WINDOW_DAYS} days — zero restocking fee, in-store or via courier.
           </p>
         </div>
         <div className="glass-card p-6 rounded-3xl">
           <ShieldCheck className="text-emerald-500 mb-3" size={26} />
-          <h3 className="font-bold text-gray-900 dark:text-white mb-1">Verified Quality</h3>
+          <h3 className="font-bold text-gray-900 dark:text-white mb-1">Store Drop-Off &amp; Support</h3>
           <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-            Every order is inspected before dispatch from our Kanthale hub.
+            {STORE_ADDRESS} · {CONTACT_PHONES[0]} · {CONTACT_EMAIL}
           </p>
         </div>
       </div>
