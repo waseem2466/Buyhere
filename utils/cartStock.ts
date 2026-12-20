@@ -146,6 +146,23 @@ export function validateCartStock(
   };
 }
 
+/** Detect selections that no longer exist, or newly required choices missing from a bag line. */
+export function findInvalidCartOptions(cart: CartItem[], products: Product[]): CartItem[] {
+  const byId = new Map(products.map(product => [product.id, product]));
+  return cart.filter(item => {
+    const product = byId.get(item.id);
+    if (!product) return false;
+    return ([
+      [item.selectedSize, product.sizes],
+      [item.selectedColor, product.colors],
+      [item.selectedMaterial, product.materials],
+    ] as Array<[string | undefined, string[] | undefined]>).some(([selection, options]) => {
+      const valid = (options || []).filter(value => value.trim());
+      return selection ? !valid.includes(selection) : valid.length > 0;
+    });
+  });
+}
+
 /** Clamp cart quantities cleanly against fresh product stock, removing 0-stock items. */
 export function clampCartItemsToLiveStock(
   cart: CartItem[],

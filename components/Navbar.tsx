@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShoppingCart, Menu, X, Sun, Moon, User as UserIcon, LogOut, Search, Heart } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -7,13 +7,15 @@ import { useWishlist } from '../context/WishlistContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { APP_NAME, LOGO_URL } from '../constants';
-import CommandSearchModal from './CommandSearchModal';
+
+const CommandSearchModal = lazy(() => import('./CommandSearchModal'));
 
 const Navbar: React.FC = () => {
   const { cartCount, toggleCart } = useCart();
   const { wishlistCount, toggleWishlistDrawer } = useWishlist();
   const { isDarkMode, toggleTheme } = useTheme();
   const { user, isAdmin, logout } = useAuth();
+  const [logoFailed, setLogoFailed] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -44,6 +46,18 @@ const Navbar: React.FC = () => {
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
   }, []);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+        document.getElementById('mobile-menu-toggle')?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isMobileMenuOpen]);
 
   const handleLogout = async () => {
     await logout();
@@ -77,11 +91,12 @@ const Navbar: React.FC = () => {
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
             <div className="h-9 sm:h-12 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl bg-white/95 shadow-lg ring-1 ring-black/5 dark:ring-white/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-              <img
+              {logoFailed ? <span className="text-sm font-extrabold text-slate-900">WR</span> : <img
+                onError={() => setLogoFailed(true)}
                 src={LOGO_URL}
                 alt={APP_NAME}
                 className="h-full w-auto object-contain"
-              />
+              />}
             </div>
             <span className={`text-lg sm:text-xl font-bold tracking-tight transition-opacity duration-300 ${isScrolled ? 'opacity-100' : 'opacity-100'} text-gray-900 dark:text-white hidden sm:block`}>
               {APP_NAME}
@@ -122,7 +137,7 @@ const Navbar: React.FC = () => {
           <div className="flex items-center gap-0.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => setIsSearchOpen(true)}
+              onClick={() => { setIsMobileMenuOpen(false); setIsSearchOpen(true); }}
               className="hidden lg:flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-white/60 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 border border-slate-200/80 dark:border-white/10 text-xs font-medium text-slate-500 dark:text-gray-300 transition-all shadow-sm"
               aria-label="Open Spotlight Search"
             >
@@ -180,7 +195,7 @@ const Navbar: React.FC = () => {
             <div className="h-6 w-px bg-gray-200 dark:bg-gray-700 hidden sm:block"></div>
 
             {user ? (
-              <Link to="/profile" className="hidden sm:block">
+              <Link to="/profile" aria-label="My account" className="hidden sm:block">
                 <div className="w-10 h-10 rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 p-[2px] cursor-pointer hover:shadow-lg transition-all">
                   <div className="w-full h-full bg-white dark:bg-gray-900 rounded-full flex items-center justify-center text-sm font-bold text-gray-700 dark:text-white">
                     {user.name.charAt(0).toUpperCase()}
@@ -198,8 +213,12 @@ const Navbar: React.FC = () => {
 
             <button 
               className="md:hidden p-2 text-gray-700 dark:text-gray-200"
-              aria-label="Toggle Menu"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              id="mobile-menu-toggle"
+              type="button"
+              aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-menu"
+              onClick={() => setIsMobileMenuOpen(open => !open)}
             >
               {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
@@ -209,22 +228,25 @@ const Navbar: React.FC = () => {
 
       {/* Mobile Menu */}
       {isMobileMenuOpen && (
-        <div className="md:hidden absolute top-24 left-4 right-4 glass-panel rounded-3xl animate-fade-in-down shadow-2xl p-4 z-40 border border-white/20">
+        <div id="mobile-menu" className="md:hidden absolute top-24 left-4 right-4 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain glass-panel rounded-3xl animate-fade-in-down shadow-2xl p-4 z-40 border border-white/20">
           <div className="flex flex-col gap-2">
             <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/50 dark:bg-white/10 border border-gray-200 dark:border-white/10 mb-1">
               <Search size={16} className="text-gray-400" />
               <input
-                type="text"
+                type="search"
+                aria-label="Search products"
                 value={navSearch}
                 onChange={(e) => setNavSearch(e.target.value)}
                 placeholder="Search products..."
-                className="bg-transparent text-sm text-gray-900 dark:text-white outline-none flex-1"
+                className="bg-transparent text-sm text-gray-900 dark:text-white outline-none flex-1 min-w-0"
               />
             </form>
             {navLinks.map((link) => (
               <Link
                 key={link.path}
                 to={link.path}
+                aria-current={location.pathname === link.path ? 'page' : undefined}
+                onClick={() => setIsMobileMenuOpen(false)}
                 className={`p-4 rounded-2xl font-semibold transition-colors flex items-center justify-between ${
                   location.pathname === link.path
                     ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300'
@@ -273,7 +295,11 @@ const Navbar: React.FC = () => {
         </div>
       )}
 
-      <CommandSearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+      {isSearchOpen && (
+        <Suspense fallback={null}>
+          <CommandSearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 };

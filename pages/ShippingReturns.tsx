@@ -9,7 +9,7 @@ const faqs = [
   },
   {
     q: 'What payment methods do you accept?',
-    a: 'We support Cash on Delivery (COD), Lanka QR / bank transfers, and international PayPal arrangements confirmed directly with our agent on WhatsApp.',
+    a: 'Checkout offers Cash on Delivery, Lanka QR / bank transfer arrangements through WhatsApp, and card or PayPal payment.',
   },
   {
     q: 'Can I return or exchange an item?',
@@ -17,7 +17,7 @@ const faqs = [
   },
   {
     q: 'How do promo codes work?',
-    a: 'Enter an active promo code (such as WELCOME10) on the Checkout page before tapping Order via WhatsApp to apply the discount automatically.',
+    a: 'Enter an active promo code at checkout and select Apply. Any applicable discount will appear in your order summary.',
   },
 ];
 
@@ -74,17 +74,17 @@ const ShippingReturns: React.FC = () => {
             <div key={idx} className="rounded-2xl border border-gray-200/70 dark:border-white/10 overflow-hidden bg-white/40 dark:bg-white/5">
               <button
                 type="button"
+                aria-expanded={isOpen}
+                aria-controls={`shipping-faq-${idx}`}
                 onClick={() => setOpenIndex(isOpen ? null : idx)}
                 className="w-full flex items-center justify-between p-5 text-left font-semibold text-gray-900 dark:text-white"
               >
                 <span>{item.q}</span>
                 <ChevronDown size={18} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
               </button>
-              {isOpen && (
-                <div className="px-5 pb-5 text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-                  {item.a}
-                </div>
-              )}
+              <div id={`shipping-faq-${idx}`} hidden={!isOpen} className="px-5 pb-5 text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                {item.a}
+              </div>
             </div>
           );
         })}

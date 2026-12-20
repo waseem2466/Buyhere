@@ -44,6 +44,27 @@ export function getDiscountedUnitPrice(priceRetail: number, discountPercent?: nu
   return safeDiscount > 0 ? safePrice * (1 - safeDiscount / 100) : safePrice;
 }
 
+/** Identify bag lines whose current discounted unit price differs from the catalog. */
+export function findChangedCartPrices(cart: CartItem[], products: Product[]): CartItem[] {
+  const byId = new Map(products.map(product => [product.id, product]));
+  return cart.filter(item => {
+    const product = byId.get(item.id);
+    if (!product) return false;
+    const current = getDiscountedUnitPrice(getVariantBasePrice(product, item.selectedSize), product.discount);
+    const saved = getDiscountedUnitPrice(item.price_retail, item.discount);
+    return Math.abs(current - saved) > 0.001;
+  });
+}
+
+/** Refresh prices for known products while preserving the shopper's variants and quantities. */
+export function updateCartPrices(cart: CartItem[], products: Product[]): CartItem[] {
+  const byId = new Map(products.map(product => [product.id, product]));
+  return cart.map(item => {
+    const product = byId.get(item.id);
+    return product ? { ...item, price_retail: getVariantBasePrice(product, item.selectedSize), discount: product.discount } : item;
+  });
+}
+
 export function calculateCartTotal(items: Array<Pick<CartItem, 'price_retail' | 'discount' | 'qty'>>): number {
   return items.reduce((sum, item) => {
     const qty = Number.isFinite(item.qty) ? Math.max(0, item.qty) : 0;

@@ -127,7 +127,7 @@ function normalizeAvailability(raw?: string): { stock: number | null; text: stri
   if (clean.includes('instock') || clean.includes('in stock') || clean.includes('available')) {
     const qtyMatch = clean.match(/(\d+)\s*(?:left|available|in stock|units|pcs)/i);
     return {
-      stock: qtyMatch ? Math.max(1, Number(qtyMatch[1])) : 10,
+      stock: qtyMatch ? Math.max(0, Number(qtyMatch[1])) : null,
       text: qtyMatch ? `In Stock (${qtyMatch[1]} available)` : 'In Stock',
     };
   }

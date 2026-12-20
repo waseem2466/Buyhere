@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { CartProvider } from './context/CartContext';
@@ -7,14 +7,14 @@ import { WishlistProvider } from './context/WishlistContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/Navbar';
-import CartSidebar from './components/CartSidebar';
-import WishlistSidebar from './components/WishlistSidebar';
 import Footer from './components/Footer';
-import WhatsAppFloat from './components/WhatsAppFloat';
 import RouteErrorBoundary from './components/RouteErrorBoundary';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { APP_NAME } from './constants';
 import Home from './pages/Home';
+const CartSidebar = lazyWithRetry(() => import('./components/CartSidebar'));
+const WishlistSidebar = lazyWithRetry(() => import('./components/WishlistSidebar'));
+const WhatsAppFloat = lazyWithRetry(() => import('./components/WhatsAppFloat'));
 const Shop = lazyWithRetry(() => import('./pages/Shop'));
 const ProductDetails = lazyWithRetry(() => import('./pages/ProductDetails'));
 
@@ -61,6 +61,21 @@ const ScrollToTop: React.FC = () => {
 };
 
 const App: React.FC = () => {
+  // Warm common storefront route chunks during browser idle time so page transitions feel instant.
+  useEffect(() => {
+    const warmRoutes = () => {
+      void import('./pages/Shop').catch(() => undefined);
+      void import('./pages/ProductDetails').catch(() => undefined);
+    };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(warmRoutes, { timeout: 2500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warmRoutes, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <ThemeProvider>
       <AuthProvider>
@@ -69,15 +84,18 @@ const App: React.FC = () => {
             <BrowserRouter>
               <ScrollToTop />
               <div className="min-h-screen flex flex-col font-sans text-gray-900 dark:text-gray-100 transition-colors duration-300 overflow-x-hidden w-full relative">
+                <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-slate-900 focus:shadow-lg">Skip to main content</a>
                 <Navbar />
-                <CartSidebar />
-                <WishlistSidebar />
+                <Suspense fallback={null}>
+                  <CartSidebar />
+                  <WishlistSidebar />
+                </Suspense>
               
-              <main className="flex-grow pt-20">
+              <main id="main-content" tabIndex={-1} className="flex-grow pt-20">
                 <RouteErrorBoundary>
                   <Suspense
                     fallback={
-                      <div className="min-h-[60vh] flex items-center justify-center">
+                      <div role="status" aria-label="Loading page" className="min-h-[60vh] flex items-center justify-center">
                         <div className="w-10 h-10 rounded-full border-4 border-violet-200 dark:border-violet-900 border-t-violet-600 animate-spin" />
                       </div>
                     }
@@ -90,7 +108,7 @@ const App: React.FC = () => {
                         <Route path="/shop/:slug" element={<ProductDetails />} />
                         <Route path="/checkout" element={<Checkout />} />
                         <Route path="/admin" element={<Admin />} />
-                        <Route path="/admin-dashboard" element={<AdminDashboard />} />
+                        <Route path="/admin-dashboard" element={<Navigate to="/admin" replace />} />
                         <Route path="/contact" element={<Contact />} />
                         <Route path="/login" element={<Login />} />
                         <Route path="/profile" element={<Profile />} />
@@ -104,7 +122,9 @@ const App: React.FC = () => {
               </main>
 
               <Footer />
-              <WhatsAppFloat />
+              <Suspense fallback={null}>
+                <WhatsAppFloat />
+              </Suspense>
             </div>
           </BrowserRouter>
           <Analytics />

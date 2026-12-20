@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { CartItem, Product } from '../types';
-import { calculateCartTotal, getVariantBasePrice } from '../utils/pricing';
+import { calculateCartTotal, getVariantBasePrice, updateCartPrices } from '../utils/pricing';
 import {
   clampCartItemsToLiveStock,
   getCartLineKey,
@@ -19,6 +19,7 @@ interface CartContextType {
   removeFromCart: (productId: string, selectedSize?: string, selectedColor?: string, selectedMaterial?: string) => void;
   updateQty: (productId: string, qty: number, selectedSize?: string, selectedColor?: string, selectedMaterial?: string) => void;
   syncCartStock: (liveProducts: Product[]) => boolean;
+  syncCartPrices: (liveProducts: Product[]) => void;
   clearCart: () => void;
   cartTotal: number;
   cartCount: number;
@@ -35,25 +36,33 @@ interface CartProviderProps {
 }
 
 export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('wr_cart');
+      if (!saved) return [];
+      const parsed: unknown = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter((item): item is CartItem =>
+        item !== null && typeof item === 'object' &&
+        typeof item.id === 'string' && typeof item.title === 'string' &&
+        Array.isArray(item.images) && typeof item.price_retail === 'number' &&
+        Number.isFinite(item.price_retail) && typeof item.stock === 'number' &&
+        Number.isFinite(item.stock) && Number.isInteger(item.qty) && item.qty > 0
+      );
+    } catch {
+      return [];
+    }
+  });
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [stockNotice, setStockNotice] = useState<string | null>(null);
 
-  // Load cart from local storage on mount
+  // Keep the bag usable for this session even if browser storage is unavailable.
   useEffect(() => {
-    const savedCart = localStorage.getItem('wr_cart');
-    if (savedCart) {
-      try {
-        setCart(JSON.parse(savedCart));
-      } catch (e) {
-        console.error("Failed to parse cart", e instanceof Error ? e.message : String(e));
-      }
+    try {
+      localStorage.setItem('wr_cart', JSON.stringify(cart));
+    } catch {
+      console.warn('Unable to save the shopping bag in this browser.');
     }
-  }, []);
-
-  // Save cart to local storage whenever it changes
-  useEffect(() => {
-    localStorage.setItem('wr_cart', JSON.stringify(cart));
   }, [cart]);
 
   useEffect(() => {
@@ -198,6 +207,10 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
     return didAdjust;
   }, []);
 
+  const syncCartPrices = useCallback((liveProducts: Product[]) => {
+    setCart(previous => updateCartPrices(previous, liveProducts));
+  }, []);
+
   const clearCart = () => {
     setCart([]);
     setStockNotice(null);
@@ -213,7 +226,7 @@ export const CartProvider: React.FC<CartProviderProps> = ({ children }) => {
 
   return (
     <CartContext.Provider value={{ 
-      cart, addToCart, removeFromCart, updateQty, syncCartStock, clearCart, 
+      cart, addToCart, removeFromCart, updateQty, syncCartStock, syncCartPrices, clearCart,
       cartTotal, cartCount, isCartOpen, toggleCart, stockNotice, clearStockNotice
     }}>
       {children}

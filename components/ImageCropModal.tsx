@@ -162,12 +162,12 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/15 rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden">
-        <div className="p-5 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between">
+    <div className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-md flex items-start sm:items-center justify-center p-2 sm:p-4 overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/15 rounded-2xl sm:rounded-3xl w-full max-w-2xl max-h-[94dvh] flex flex-col shadow-2xl overflow-hidden my-auto">
+        <div className="shrink-0 p-4 sm:p-5 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Sliders size={18} className="text-violet-500" /> Crop &amp; Edit Product Photo
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Sliders size={18} className="text-violet-500 shrink-0" /> Crop &amp; Edit Product Photo
             </h3>
             <p className="text-xs text-slate-500 dark:text-gray-400">
               Frame, zoom, rotate, and save directly into your Cloudinary CDN storage.
@@ -176,14 +176,15 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 dark:text-gray-300"
+            aria-label="Close crop modal"
+            className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 dark:text-gray-300 shrink-0"
           >
             <X size={20} />
           </button>
         </div>
 
-        <div className="p-5 grid md:grid-cols-2 gap-6 items-start">
-          <div className="bg-slate-100 dark:bg-black/40 rounded-2xl p-3 border border-slate-200 dark:border-white/10 flex items-center justify-center min-h-[280px]">
+        <div className="p-4 sm:p-5 grid md:grid-cols-2 gap-4 sm:gap-6 items-start overflow-y-auto flex-1">
+          <div className="bg-slate-100 dark:bg-black/40 rounded-2xl p-3 border border-slate-200 dark:border-white/10 flex items-center justify-center min-h-[210px] sm:min-h-[280px]">
             {loadingSrc ? (
               <p className="text-xs text-slate-500 dark:text-gray-400">Importing image into studio canvas...</p>
             ) : loadError ? (
@@ -191,7 +192,7 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
             ) : (
               <canvas
                 ref={canvasRef}
-                className="max-w-full max-h-[300px] rounded-xl shadow-md object-contain"
+                className="max-w-full max-h-[220px] sm:max-h-[300px] rounded-xl shadow-md object-contain"
               />
             )}
           </div>
@@ -335,7 +336,7 @@ const ImageCropModal: React.FC<ImageCropModalProps> = ({
           </div>
         </div>
 
-        <div className="px-5 py-4 bg-slate-50 dark:bg-white/5 border-t border-slate-200/70 dark:border-white/10 flex justify-end gap-3">
+        <div className="shrink-0 px-4 sm:px-5 py-3.5 sm:py-4 bg-slate-50 dark:bg-white/5 border-t border-slate-200/70 dark:border-white/10 flex flex-wrap justify-end gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={onClose}

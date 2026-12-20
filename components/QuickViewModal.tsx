@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useDrawer } from './useDrawer';
 import { useNavigate } from 'react-router-dom';
 import { X, Plus, Minus, ShoppingBag, ArrowRight, Tag, ShieldCheck, Truck, Zap, Heart } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -19,13 +20,14 @@ interface QuickViewModalProps {
 /** Glassmorphic product Quick-View dialog so shoppers can inspect variants & add without leaving scroll position. */
 const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => {
   const navigate = useNavigate();
-  const { addToCart } = useCart();
+  const { addToCart, toggleCart } = useCart();
   const { isWishlisted, toggleWishlist, recordProductView } = useWishlist();
   const [activeImage, setActiveImage] = useState(0);
   const [qty, setQty] = useState(1);
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedMaterial, setSelectedMaterial] = useState('');
+  const panelRef = useDrawer(Boolean(product), onClose);
 
   useEffect(() => {
     if (!product) return;
@@ -36,16 +38,7 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
     setSelectedSize(availableSizes[0] || product.sizes?.find((s) => s.trim() !== '') || '');
     setSelectedColor(product.colors?.find((c) => c.trim() !== '') || '');
     setSelectedMaterial(product.materials?.find((m) => m.trim() !== '') || '');
-  }, [product, recordProductView]);
-
-  useEffect(() => {
-    if (!product) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [product, onClose]);
+  }, [product?.id]);
 
   if (typeof document === 'undefined' || !product) return null;
 
@@ -69,6 +62,7 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
     if (isOutOfStock || isSizeOut) return;
     addToCart(product, qty, selectedSize || undefined, selectedColor || undefined, selectedMaterial || undefined);
     onClose();
+    toggleCart(false);
     navigate('/checkout');
   };
 
@@ -89,6 +83,11 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
         />
 
         <motion.div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Quick view: ${product.title}`}
+          tabIndex={-1}
           initial={{ opacity: 0, scale: 0.94, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 12 }}
@@ -137,6 +136,8 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                   <button
                     key={idx}
                     type="button"
+                    aria-label={`View product image ${idx + 1}`}
+                    aria-pressed={activeImage === idx}
                     onClick={() => setActiveImage(idx)}
                     className={`w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
                       activeImage === idx
@@ -193,6 +194,7 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                           key={sz}
                           type="button"
                           disabled={out}
+                          aria-pressed={active}
                           onClick={() => setSelectedSize(sz)}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                             out
@@ -220,6 +222,7 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                       <button
                         key={color}
                         type="button"
+                        aria-pressed={selectedColor === color}
                         onClick={() => setSelectedColor(color)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                           selectedColor === color
@@ -244,6 +247,7 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                       <button
                         key={mat}
                         type="button"
+                        aria-pressed={selectedMaterial === mat}
                         onClick={() => setSelectedMaterial(mat)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                           selectedMaterial === mat
@@ -282,6 +286,7 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                     <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10">
                       <button
                         type="button"
+                        aria-label="Decrease quantity"
                         onClick={() => setQty((q) => Math.max(1, q - 1))}
                         disabled={qty <= 1}
                         className="p-1 hover:text-violet-600 dark:hover:text-cyan-400 disabled:opacity-40"
@@ -291,6 +296,7 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                       <span className="w-6 text-center text-sm font-bold">{qty}</span>
                       <button
                         type="button"
+                        aria-label="Increase quantity"
                         onClick={() => setQty((q) => Math.min(Math.max(1, product.stock), q + 1))}
                         disabled={product.stock <= 0 || qty >= product.stock}
                         className="p-1 hover:text-violet-600 dark:hover:text-cyan-400 disabled:opacity-40"
@@ -325,7 +331,8 @@ const QuickViewModal: React.FC<QuickViewModalProps> = ({ product, onClose }) => 
                 <button
                   type="button"
                   onClick={() => toggleWishlist(product.id)}
-                  aria-label="Toggle wishlist"
+                  aria-label={isWishlisted(product.id) ? 'Remove from saved items' : 'Save to wishlist'}
+                  aria-pressed={isWishlisted(product.id)}
                   className={`p-3 rounded-xl border transition-colors ${
                     isWishlisted(product.id)
                       ? 'bg-rose-500 text-white border-rose-500'

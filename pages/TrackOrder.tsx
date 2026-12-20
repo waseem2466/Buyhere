@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Package, Search, Truck, CheckCircle2, Clock, MessageCircle, Phone, ShieldCheck, Loader2, AlertCircle } from 'lucide-react';
 import { Order } from '../types';
@@ -34,6 +34,8 @@ const TrackOrder: React.FC = () => {
   const [orderQuery, setOrderQuery] = useState('');
   const [phoneQuery, setPhoneQuery] = useState('');
   const [allKnownOrders, setAllKnownOrders] = useState<Order[]>([]);
+  const ordersRef = useRef<Order[]>([]);
+  ordersRef.current = allKnownOrders;
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [matchedOrder, setMatchedOrder] = useState<TrackedOrderView | null>(null);
   const [loadingLive, setLoadingLive] = useState(false);
@@ -113,12 +115,12 @@ const TrackOrder: React.FC = () => {
       const cleanId = sanitizeOrderId(rawOrderQuery);
       const q = cleanId.toLowerCase();
       const phoneClean = rawPhoneQuery.trim();
-      if (!q && !phoneClean) return;
+      if (!q && !phoneClean) { setMatchedOrder(null); setSearched(true); setTrackError('Enter your order reference and checkout phone number.'); return; }
 
       setSearched(true);
       setTrackError('');
 
-      const pool = sourceOrders || (allKnownOrders.length > 0 ? allKnownOrders : readLocalOrders());
+      const pool = sourceOrders || (ordersRef.current.length > 0 ? ordersRef.current : readLocalOrders());
       const phoneDigits = phoneClean.replace(/\D/g, '');
       const foundLocal = pool.find((o) => {
         if (q && o.id.toLowerCase() === q) return true;
@@ -146,7 +148,7 @@ const TrackOrder: React.FC = () => {
         setTrackError('Enter your Order Reference ID alongside your phone number to look up remote orders.');
       }
     },
-    [allKnownOrders, fetchLiveTracking]
+    [fetchLiveTracking]
   );
 
   useEffect(() => {
@@ -216,6 +218,7 @@ const TrackOrder: React.FC = () => {
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
           <input
             type="text"
+            aria-label="Order reference ID"
             value={orderQuery}
             onChange={(e) => setOrderQuery(e.target.value)}
             placeholder="Order Reference ID (e.g. X7kP9m...)"
@@ -226,6 +229,8 @@ const TrackOrder: React.FC = () => {
           <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
           <input
             type="tel"
+            aria-label="Checkout phone number"
+            autoComplete="tel"
             value={phoneQuery}
             onChange={(e) => setPhoneQuery(e.target.value)}
             placeholder="Phone (077 123 4567)"
@@ -242,6 +247,7 @@ const TrackOrder: React.FC = () => {
         </button>
       </form>
 
+      {loadingLive && <p role="status" className="mb-4 text-sm text-gray-600 dark:text-gray-300">Checking your order status...</p>}
       {matchedOrder ? (
         <div className="glass-panel p-8 rounded-3xl space-y-6 mb-8 animate-fade-in-up">
           <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-gray-200/50 dark:border-white/10">
@@ -275,6 +281,7 @@ const TrackOrder: React.FC = () => {
             </div>
           </div>
 
+          {matchedOrder.source === 'local' && <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">Showing information saved on this device. The current order status may have changed.</p>}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {statusSteps.map((step, idx) => {
               const reached = idx <= currentStepIndex;
@@ -319,7 +326,7 @@ const TrackOrder: React.FC = () => {
           </div>
         </div>
       ) : searched ? (
-        <div className="glass-panel p-8 rounded-3xl text-center space-y-4 mb-8">
+        <div role="status" className="glass-panel p-8 rounded-3xl text-center space-y-4 mb-8">
           {trackError ? (
             <AlertCircle size={36} className="mx-auto text-amber-500" />
           ) : (

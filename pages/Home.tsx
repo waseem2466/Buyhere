@@ -50,7 +50,7 @@ const TRUST_TICKER_ITEMS = [
 ] as const;
 
 const Home: React.FC = () => {
-  const initialProducts = storeService.getCachedProductsSync();
+  const initialProducts = storeService.getStoredProductsSync();
   const initialFeatured = initialProducts.filter(p => p.featured);
   const [allProducts, setAllProducts] = useState<Product[]>(initialProducts);
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>(
@@ -59,6 +59,8 @@ const Home: React.FC = () => {
   const [categories, setCategories] = useState<CategoryItem[]>(() => uniqueCategories(storeService.getCachedCategoriesSync()));
   const [selectedHomeCategory, setSelectedHomeCategory] = useState<string>('All');
   const [loading, setLoading] = useState(initialProducts.length === 0);
+  const [catalogSource, setCatalogSource] = useState<'live' | 'cache' | 'unavailable'>(initialProducts.length ? 'cache' : 'live');
+  const [catalogRetry, setCatalogRetry] = useState(0);
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [isSpotlightPaused, setIsSpotlightPaused] = useState(false);
   const [selectedZone, setSelectedZone] = useState<string>('colombo');
@@ -67,25 +69,32 @@ const Home: React.FC = () => {
   const { recentlyViewedIds } = useWishlist();
 
   useEffect(() => {
+    let active = true;
     const loadData = async () => {
       try {
-        const [products, cats] = await Promise.all([
-          storeService.getProducts(),
+        const [result, cats] = await Promise.all([
+          storeService.getProductsWithStatus(),
           storeService.getCategories(),
         ]);
-        setAllProducts(products);
+        if (!active) return;
+        setCatalogSource(result.source);
+        setAllProducts(result.products);
         setCategories(uniqueCategories(cats));
-        // Filter featured products or get the first 6
-        const featured = products.filter(p => p.featured);
-        setFeaturedProducts(featured.length > 0 ? featured.slice(0, 6) : products.slice(0, 6));
+        const featured = result.products.filter(p => p.featured);
+        setFeaturedProducts(featured.length > 0 ? featured.slice(0, 6) : result.products.slice(0, 6));
+        setSpotlightIndex(0);
       } catch (error) {
-        console.error("Error loading products:", error instanceof Error ? error.message : String(error));
+        if (!active) return;
+        setCatalogSource('unavailable');
+        console.error('Error loading products:', error instanceof Error ? error.message : String(error));
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-    loadData();
-  }, []);
+    if (allProducts.length === 0) setLoading(true);
+    void loadData();
+    return () => { active = false; };
+  }, [catalogRetry]);
 
   useEffect(() => {
     if (featuredProducts.length <= 1 || isSpotlightPaused) return;
@@ -165,19 +174,19 @@ const Home: React.FC = () => {
         
         {/* HERO SECTION */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-14 sm:pb-20 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          <div className="home-liquid-intro lg:col-span-6 space-y-6 sm:space-y-7 animate-fade-in min-w-0">
+          <div className="home-liquid-intro lg:col-span-6 space-y-4 sm:space-y-7 animate-fade-in min-w-0">
             {/* Editorial Status Pill */}
             <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/80 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-slate-700 dark:text-slate-200 shadow-sm backdrop-blur-xl max-w-full">
               <span className="flex h-2 w-2 relative shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-              <span className="truncate">Curated in Sri Lanka · Island-Wide Dispatch</span>
+              <span>Sri Lanka · Island-wide delivery</span>
             </div>
 
             {/* Editorial Luxury Headline */}
-            <div className="space-y-4 home-reveal">
-              <h1 className="text-[2.6rem] sm:text-5xl xl:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.04em] text-slate-900 dark:text-white">
+            <div className="space-y-3 sm:space-y-4 home-reveal">
+              <h1 className="text-[2.25rem] sm:text-5xl xl:text-[4.25rem] font-extrabold leading-[1.04] tracking-[-0.04em] text-slate-900 dark:text-white">
                 Everyday finds.
                 <span className="block mt-1 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 dark:from-white dark:via-violet-300 dark:to-cyan-300 text-transparent bg-clip-text">
                   Made for you.
@@ -191,20 +200,15 @@ const Home: React.FC = () => {
 
             {/* Minimal Quick Department Links */}
             <div className="flex flex-wrap gap-2">
-              {[
-                { label: 'Power Tools', Icon: Wrench },
-                { label: 'Tech & Gadgets', Icon: Headphones },
-                { label: 'Kitchen', Icon: Utensils },
-                { label: 'Hand Bags', Icon: ShoppingBag },
-              ].map(({ label, Icon }) => (
+              {categories.slice(0, 4).map((category) => (
                 <button
-                  key={label}
+                  key={category.id}
                   type="button"
-                  onClick={() => handleCategoryClick(label)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/70 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-gray-200 hover:border-violet-400/60 hover:text-violet-600 dark:hover:text-cyan-300 transition-all backdrop-blur-md"
+                  onClick={() => handleCategoryClick(category.name)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-white/70 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-gray-200 hover:border-violet-400/60 hover:text-violet-600 dark:hover:text-cyan-300 transition-all backdrop-blur-md"
                 >
-                  <Icon size={12} className="opacity-80" />
-                  <span>{label}</span>
+                  <CategoryIcon icon={category.icon} name={category.name} size={13} />
+                  <span>{category.name}</span>
                 </button>
               ))}
             </div>
@@ -288,6 +292,8 @@ const Home: React.FC = () => {
                               src={optimizeCloudinaryUrl(item.images[0], { width: 1100 })}
                               alt={item.title}
                               loading={idx < 2 ? 'eager' : 'lazy'}
+                              decoding="async"
+                              fetchPriority={idx === 0 ? 'high' : 'auto'}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                             />
                           )}
@@ -410,10 +416,13 @@ const Home: React.FC = () => {
                 </>
               ) : (
                 <>
+                  <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_25%_20%,rgba(139,92,246,0.52),transparent_48%),radial-gradient(ellipse_at_75%_60%,rgba(6,182,212,0.34),transparent_45%),linear-gradient(135deg,#1e1b4b,#0f172a_60%,#312e81)]" />
+                  <div aria-hidden="true" className="absolute left-[18%] top-[14%] h-[56%] w-[64%] rounded-[40%] border border-white/20 rotate-[-18deg] shadow-[0_0_100px_rgba(139,92,246,0.25)]" />
                   <img
                     src="https://images.unsplash.com/photo-1523381210434-271e8be1f52b?q=80&w=1200&auto=format&fit=crop"
                     alt="WR Smile & Supplies Featured Collection"
-                    className="w-full h-full object-cover filter brightness-90 group-hover:scale-105 transition-transform duration-700 ease-out"
+                    onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }}
+                    className="relative w-full h-full object-cover filter brightness-90 group-hover:scale-105 transition-transform duration-700 ease-out"
                   />
                   <div className="absolute bottom-5 inset-x-5 bg-black/55 backdrop-blur-2xl rounded-2xl p-5 border border-white/15 shadow-2xl">
                     <div className="flex items-center justify-between gap-4">
@@ -570,11 +579,18 @@ const Home: React.FC = () => {
             </div>
           </div>
 
+          {!loading && catalogSource === 'cache' && <p role="status" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">Showing saved products. Prices and availability may have changed. <button type="button" onClick={() => setCatalogRetry(n => n + 1)} className="font-bold underline">Try again</button></p>}
           {loading ? (
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-8">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="h-96 rounded-[2.5rem] bg-slate-200/70 dark:bg-neutral-900 border border-slate-200 dark:border-white/5 animate-pulse"></div>
               ))}
+            </div>
+          ) : catalogSource === 'unavailable' ? (
+            <div role="alert" className="text-center py-16 px-6 bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-[32px]">
+              <p className="text-slate-700 dark:text-gray-200 text-lg font-semibold">We couldn't load products right now.</p>
+              <p className="mt-2 text-sm text-slate-500 dark:text-gray-400">Please check your connection and try again.</p>
+              <button type="button" onClick={() => setCatalogRetry(n => n + 1)} className="mt-5 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-bold text-white">Try again</button>
             </div>
           ) : filteredHomeProducts.length === 0 ? (
             <div className="text-center py-20 px-6 bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-[32px] backdrop-blur-2xl">
@@ -609,7 +625,7 @@ const Home: React.FC = () => {
 
         {/* RECENTLY VIEWED PRODUCTS */}
         {recentlyViewedProducts.length > 0 && (
-          <section className="max-w-7xl mx-auto px-6 pb-20">
+          <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-14 sm:pb-20">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-10 gap-3">
               <div>
                 <div className="text-sm font-bold tracking-widest text-cyan-600 dark:text-cyan-400 uppercase mb-1.5 flex items-center gap-1.5">

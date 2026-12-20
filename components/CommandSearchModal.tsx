@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useDrawer } from './useDrawer';
 import { Search, X, ArrowRight, Sparkles, Plus, Check, Tag } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { storeService } from '../services/storeService';
 import { CategoryItem, Product } from '../types';
-import { CURRENCY_SYMBOL, DEFAULT_CATEGORIES } from '../constants';
+import { CURRENCY_SYMBOL } from '../constants';
 import { useCart } from '../context/CartContext';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import CategoryIcon from './CategoryIcon';
@@ -18,37 +19,33 @@ interface CommandSearchModalProps {
 /** Instant Command-K product & category spotlight search overlay. */
 const CommandSearchModal: React.FC<CommandSearchModalProps> = ({ isOpen, onClose }) => {
   const [query, setQuery] = useState('');
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
+  const [products, setProducts] = useState<Product[]>(() => storeService.getStoredProductsSync());
+  const [categories, setCategories] = useState<CategoryItem[]>(() => storeService.getCachedCategoriesSync());
   const [loading, setLoading] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
+  const [catalogSource, setCatalogSource] = useState<'live' | 'cache' | 'unavailable'>('live');
+  const [retry, setRetry] = useState(0);
   const [addedId, setAddedId] = useState<string | null>(null);
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const panelRef = useDrawer(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen || hasLoaded) return;
-    setLoading(true);
-    Promise.all([storeService.getProducts(), storeService.getCategories()])
-      .then(([prods, cats]) => {
-        setProducts(prods);
+    if (products.length === 0) setLoading(true);
+    Promise.all([storeService.getProductsWithStatus(), storeService.getCategories()])
+      .then(([result, cats]) => {
+        setProducts(result.products);
+        setCatalogSource(result.source);
         if (cats.length > 0) setCategories(cats);
-        setHasLoaded(true);
+        setHasLoaded(result.source !== 'unavailable');
       })
       .catch((err) => {
+        setCatalogSource('unavailable');
         console.error('Search spotlight load failed:', err instanceof Error ? err.message : String(err));
       })
       .finally(() => setLoading(false));
-  }, [isOpen, hasLoaded]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
+  }, [isOpen, hasLoaded, retry]);
 
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -85,6 +82,11 @@ const CommandSearchModal: React.FC<CommandSearchModalProps> = ({ isOpen, onClose
 
   const handleQuickAdd = (e: React.MouseEvent, product: Product) => {
     e.stopPropagation();
+    if ([product.sizes, product.colors, product.materials].some(options => options?.some(option => option.trim()))) {
+      handleSelectProduct(product.slug);
+      return;
+    }
+    onClose();
     const availableSizes = product.sizes?.filter((s) => s.trim() !== '' && !product.outOfStockSizes?.includes(s)) || [];
     const defaultSize = availableSizes[0] || product.sizes?.[0] || undefined;
     addToCart(product, 1, defaultSize, product.colors?.[0] || undefined, product.materials?.[0] || undefined);
@@ -107,6 +109,11 @@ const CommandSearchModal: React.FC<CommandSearchModalProps> = ({ isOpen, onClose
           />
 
           <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search products"
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.96, y: -16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: -12 }}
@@ -118,6 +125,7 @@ const CommandSearchModal: React.FC<CommandSearchModalProps> = ({ isOpen, onClose
               <Search size={20} className="text-violet-600 dark:text-cyan-400 shrink-0" />
               <input
                 type="text"
+                aria-label="Search products"
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -183,11 +191,17 @@ const CommandSearchModal: React.FC<CommandSearchModalProps> = ({ isOpen, onClose
                   )}
                 </div>
 
+                {!loading && catalogSource === 'cache' && <p role="status" className="mb-3 text-xs text-amber-700 dark:text-amber-300">Showing saved products. Prices and availability may have changed.</p>}
                 {loading ? (
                   <div className="space-y-2.5">
                     {[1, 2, 3].map((i) => (
                       <div key={i} className="h-16 rounded-2xl bg-slate-100 dark:bg-white/5 animate-pulse" />
                     ))}
+                  </div>
+                ) : catalogSource === 'unavailable' ? (
+                  <div role="alert" className="py-8 text-center text-sm text-slate-600 dark:text-gray-300">
+                    <p>Search is temporarily unavailable. Please try again.</p>
+                    <button type="button" onClick={() => setRetry(n => n + 1)} className="mt-3 font-bold text-violet-600 dark:text-cyan-400 underline">Try again</button>
                   </div>
                 ) : filteredProducts.length === 0 ? (
                   <div className="py-10 text-center rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/70 dark:border-white/10">
@@ -209,14 +223,15 @@ const CommandSearchModal: React.FC<CommandSearchModalProps> = ({ isOpen, onClose
                       const finalPrice = product.discount
                         ? product.price_retail * (1 - product.discount / 100)
                         : product.price_retail;
-                      const outOfStock = product.stock <= 0;
+                      const sizes = product.sizes?.filter(size => size.trim()) || [];
+                      const outOfStock = product.stock <= 0 || (sizes.length > 0 && sizes.every(size => product.outOfStockSizes?.includes(size)));
+                      const hasOptions = [product.sizes, product.colors, product.materials].some(options => options?.some(option => option.trim()));
                       const justAdded = addedId === product.id;
 
                       return (
                         <div
                           key={product.id}
-                          onClick={() => handleSelectProduct(product.slug)}
-                          className="group flex items-center gap-3.5 p-2.5 rounded-2xl hover:bg-slate-100/90 dark:hover:bg-white/10 border border-transparent hover:border-slate-200 dark:hover:border-white/10 transition-all cursor-pointer"
+                          className="group flex items-center gap-3.5 p-2.5 rounded-2xl hover:bg-slate-100/90 dark:hover:bg-white/10 border border-transparent hover:border-slate-200 dark:hover:border-white/10 transition-all"
                         >
                           <img
                             src={optimizeCloudinaryUrl(product.images[0], { width: 120 })}
@@ -234,9 +249,9 @@ const CommandSearchModal: React.FC<CommandSearchModalProps> = ({ isOpen, onClose
                                 </span>
                               ) : null}
                             </div>
-                            <p className="font-bold text-sm text-slate-900 dark:text-white truncate group-hover:text-violet-600 dark:group-hover:text-cyan-300 transition-colors">
+                            <Link to={`/product/${product.slug}`} onClick={onClose} className="block font-bold text-sm text-slate-900 dark:text-white truncate hover:text-violet-600 dark:hover:text-cyan-300 transition-colors">
                               {product.title}
-                            </p>
+                            </Link>
                             <div className="flex items-center gap-2 mt-0.5">
                               <span className="text-xs font-extrabold text-slate-800 dark:text-gray-100">
                                 {CURRENCY_SYMBOL} {finalPrice.toLocaleString()}
@@ -257,10 +272,11 @@ const CommandSearchModal: React.FC<CommandSearchModalProps> = ({ isOpen, onClose
                                   ? 'bg-emerald-500 text-white'
                                   : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-violet-600 dark:hover:bg-violet-500 dark:hover:text-white'
                               }`}
-                              title="Quick add to bag"
+                              aria-label={hasOptions ? `Choose options for ${product.title}` : `Add ${product.title} to bag`}
+                              title={hasOptions ? "Choose options" : "Quick add to bag"}
                             >
                               {justAdded ? <Check size={14} /> : <Plus size={14} />}
-                              <span className="hidden sm:inline">{justAdded ? 'Added' : 'Add'}</span>
+                              <span className="hidden sm:inline">{justAdded ? 'Added' : hasOptions ? 'Choose' : 'Add'}</span>
                             </button>
                           ) : (
                             <span className="text-[10px] font-bold uppercase text-red-500 px-2">Sold out</span>

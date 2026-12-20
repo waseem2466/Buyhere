@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Phone, Mail, MessageCircle, ShieldCheck, Truck, CreditCard, QrCode, Banknote } from 'lucide-react';
 import { APP_NAME, CONTACT_EMAIL, CONTACT_PHONES, STORE_ADDRESS, WHATSAPP_NUMBER, LOGO_URL } from '../constants';
 
 const Footer: React.FC = () => {
+  const [logoFailed, setLogoFailed] = useState(false);
   return (
     <footer className="mt-20 border-t border-gray-200/50 dark:border-gray-700/50 bg-white/30 dark:bg-black/20 backdrop-blur-lg">
       <div className="max-w-7xl mx-auto px-6 py-12">
@@ -12,11 +13,12 @@ const Footer: React.FC = () => {
           <div className="col-span-1 md:col-span-2">
             <Link to="/" className="inline-flex items-center gap-3 mb-4">
               <div className="h-11 px-2.5 py-1.5 rounded-xl bg-white/95 shadow-md ring-1 ring-black/5 dark:ring-white/15 flex items-center justify-center">
-                <img
+                {logoFailed ? <span className="text-sm font-extrabold text-slate-900">WR</span> : <img
+                  onError={() => setLogoFailed(true)}
                   src={LOGO_URL}
                   alt={APP_NAME}
                   className="h-full w-auto object-contain"
-                />
+                />}
               </div>
               <span className="text-xl font-bold text-gray-900 dark:text-white">{APP_NAME}</span>
             </Link>
