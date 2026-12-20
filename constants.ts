@@ -6,6 +6,7 @@ export const WHATSAPP_NUMBER = "94719336848";
 export const CONTACT_EMAIL = "smileandsupplies@outlook.com";
 export const CONTACT_PHONES = ["+94 71 933 6848", "+94 77 933 6848"];
 export const STORE_ADDRESS = "411/7 Kandy Road, Mollipothana, Kanthale";
+export const GOOGLE_WORKSPACE_SHEET_URL = "https://docs.google.com/spreadsheets/d/1H3vRp2OtgFarOyEcNbNu16gKTv16oTSayEA0M6lm5p0/edit";
 export const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID || "";
 export const DEFAULT_LKR_PER_USD = Number(import.meta.env.VITE_LKR_PER_USD) || 332;
 

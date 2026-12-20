@@ -16,6 +16,20 @@ describe('Vercel serverless API handlers', () => {
   });
 
   it('returns 503 when Cloudinary env vars are missing and valid SHA1 signature when set', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('identitytoolkit.googleapis.com')) {
+          return {
+            ok: true,
+            json: async () => ({
+              users: [{ localId: 'admin_1', email: 'waseemkhan2466@gmail.com', emailVerified: true }],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      })
+    );
     vi.stubEnv('CLOUDINARY_CLOUD_NAME', '');
     vi.stubEnv('CLOUDINARY_API_KEY', '');
     vi.stubEnv('CLOUDINARY_API_SECRET', '');
@@ -23,6 +37,7 @@ describe('Vercel serverless API handlers', () => {
     const unconfiguredRes = await cloudinarySignPost(
       new Request('https://smileandsupplies.vercel.app/api/cloudinary/sign', {
         method: 'POST',
+        headers: { Authorization: 'Bearer admin-token' },
         body: JSON.stringify({ folder: 'products' }),
       })
     );
@@ -35,6 +50,7 @@ describe('Vercel serverless API handlers', () => {
     const okRes = await cloudinarySignPost(
       new Request('https://smileandsupplies.vercel.app/api/cloudinary/sign', {
         method: 'POST',
+        headers: { Authorization: 'Bearer admin-token' },
         body: JSON.stringify({ folder: 'categories' }),
       })
     );

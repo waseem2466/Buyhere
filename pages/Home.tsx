@@ -134,11 +134,11 @@ const Home: React.FC = () => {
     return counts;
   }, [allProducts]);
 
-  // Keep Home Categories grid balanced (max 8 active departments, no orphan 1-card rows or empty clutter)
+  // Keep Home Categories grid balanced with populated stocked departments prioritized first
   const featuredHomeCategories = useMemo(() => {
     const populated = categories.filter((c) => (categoryCounts[categoryKey(c.name)] || 0) > 0);
-    const ordered = populated.length >= 8 ? populated : categories;
-    return ordered.slice(0, 8);
+    const empty = categories.filter((c) => (categoryCounts[categoryKey(c.name)] || 0) === 0);
+    return [...populated, ...empty].slice(0, 8);
   }, [categories, categoryCounts]);
 
   const homeFilterTabs = useMemo(() => {

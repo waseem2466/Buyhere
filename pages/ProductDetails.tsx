@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap, Heart, Clock, Star, Trash2, ChevronRight, Truck, ShieldCheck, Banknote, Copy, MessageCircle, Send } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, ArrowLeft, Share2, Check, Zap, Heart, Clock, Star, Trash2, ChevronRight, Truck, ShieldCheck, Banknote, Copy, MessageCircle, Send, Play } from 'lucide-react';
 import { storeService } from '../services/storeService';
 import { Product, ProductReview } from '../types';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useAuth } from '../context/AuthContext';
-import { APP_NAME, CURRENCY_SYMBOL } from '../constants';
+import { APP_NAME, CURRENCY_SYMBOL, WHATSAPP_NUMBER } from '../constants';
 import StudioFrame from '../components/StudioFrame';
 import ProductCard from '../components/ProductCard';
+import ProductVideoPlayer from '../components/ProductVideoPlayer';
+import { isPlayableProductVideoUrl } from '../utils/video';
+import { buildProductInquiryWhatsAppUrl, getProductStockSummary } from '../utils/stockDisplay';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { LEGACY_PRODUCT_SLUG_ALIASES } from '../utils/slug';
 import {
@@ -39,6 +42,7 @@ const ProductDetails: React.FC = () => {
   const [retryCount, setRetryCount] = useState(0);
   const [qty, setQty] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
+  const [showingVideo, setShowingVideo] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
   const [copiedCaption, setCopiedCaption] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
@@ -58,6 +62,7 @@ const ProductDetails: React.FC = () => {
     let cancelled = false;
     setLoadError(false);
     setActiveImage(0);
+    setShowingVideo(false);
     setQty(1);
 
     const cachedCatalog = storeService.getStoredProductsSync();
@@ -254,6 +259,8 @@ const ProductDetails: React.FC = () => {
   const discountPrice = getDiscountedUnitPrice(activeBasePrice, product.discount);
 
   const hasStudioFrame = product.studioFrame && product.studioFrame !== 'none';
+  const hasVideo = isPlayableProductVideoUrl(product.videoUrl);
+  const stockSummary = getProductStockSummary(product, selectedSize || undefined);
   const averageRating = reviews.length > 0
     ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
     : null;
@@ -290,7 +297,14 @@ const ProductDetails: React.FC = () => {
         <div className="space-y-4 min-w-0">
           <div className="aspect-square max-h-[min(88vw,420px)] md:max-h-none rounded-[2rem] overflow-hidden glass-card p-0 bg-gradient-to-br from-violet-50 via-white to-cyan-50 dark:from-slate-800 dark:via-slate-900 dark:to-violet-950 relative shadow-xl shadow-violet-950/5">
             <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-violet-300/50 dark:text-violet-300/20"><ShoppingBag size={72} strokeWidth={1} /></div>
-            {hasStudioFrame ? (
+            {showingVideo && hasVideo && product.videoUrl ? (
+              <ProductVideoPlayer
+                url={product.videoUrl}
+                title={product.title}
+                poster={optimizeCloudinaryUrl(product.images?.[0] || '', { width: 1200 })}
+                className="relative w-full h-full"
+              />
+            ) : hasStudioFrame ? (
               <StudioFrame 
                 src={optimizeCloudinaryUrl(product.images?.[activeImage] || product.images?.[0] || '', { width: 1200 })} 
                 alt={product.title} 
@@ -309,18 +323,31 @@ const ProductDetails: React.FC = () => {
               />
             )}
           </div>
-          {(product.images?.length || 0) > 1 && <div className="flex gap-2 sm:gap-4 overflow-x-auto max-w-full pb-2" aria-label="Product images">
+          {((product.images?.length || 0) > 1 || hasVideo) && <div className="flex gap-2 sm:gap-4 overflow-x-auto max-w-full pb-2" aria-label="Product media">
             {(product.images || []).map((img, idx) => (
               <button 
                 key={idx}
-                onClick={() => setActiveImage(idx)}
+                type="button"
+                onClick={() => { setShowingVideo(false); setActiveImage(idx); }}
                 aria-label={`View product image ${idx + 1}`}
-                aria-pressed={activeImage === idx}
-                className={`w-14 h-14 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 transition-all flex-shrink-0 ${activeImage === idx ? 'border-purple-600 ring-2 ring-purple-600/20' : 'border-transparent opacity-70 hover:opacity-100'}`}
+                aria-pressed={!showingVideo && activeImage === idx}
+                className={`w-14 h-14 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 transition-all flex-shrink-0 ${!showingVideo && activeImage === idx ? 'border-purple-600 ring-2 ring-purple-600/20' : 'border-transparent opacity-70 hover:opacity-100'}`}
               >
                 <img src={optimizeCloudinaryUrl(img, { width: 200 })} alt="" className="w-full h-full object-cover" />
               </button>
             ))}
+            {hasVideo && (
+              <button
+                type="button"
+                onClick={() => setShowingVideo(true)}
+                aria-label="Play product video"
+                aria-pressed={showingVideo}
+                className={`w-14 h-14 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 transition-all flex-shrink-0 bg-slate-900 text-white flex flex-col items-center justify-center gap-1 ${showingVideo ? 'border-purple-600 ring-2 ring-purple-600/20' : 'border-white/15 opacity-80 hover:opacity-100'}`}
+              >
+                <Play size={18} className="fill-white" />
+                <span className="text-[10px] font-bold uppercase tracking-wider">Video</span>
+              </button>
+            )}
           </div>}
         </div>
 
@@ -438,7 +465,7 @@ const ProductDetails: React.FC = () => {
             </a>
           )}
           
-          <div className="flex flex-wrap items-center gap-3 mb-6">
+          <div className="flex flex-wrap items-center gap-3 mb-4">
             <span className="text-3xl sm:text-4xl font-extrabold text-purple-600 dark:text-purple-400">
               {CURRENCY_SYMBOL} {Math.round(discountPrice).toLocaleString()}
             </span>
@@ -452,6 +479,46 @@ const ProductDetails: React.FC = () => {
                 </span>
               </>
             ) : null}
+          </div>
+
+          {/* Live Stock Transparency & Urgency Meter */}
+          <div className="mb-6 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
+                  stockSummary.tone === 'out'
+                    ? 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/25'
+                    : stockSummary.tone === 'low'
+                      ? 'bg-red-500/15 text-red-600 dark:text-red-300 border-red-500/25'
+                      : stockSummary.tone === 'medium'
+                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/25'
+                        : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/25'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    stockSummary.tone === 'out'
+                      ? 'bg-red-500'
+                      : stockSummary.tone === 'low'
+                        ? 'bg-red-500 animate-pulse'
+                        : stockSummary.tone === 'medium'
+                          ? 'bg-amber-500'
+                          : 'bg-emerald-500'
+                  }`}
+                />
+                {stockSummary.detailText}
+              </span>
+            </div>
+            {stockSummary.available && stockSummary.remainingQty <= 15 && (
+              <div className="w-full max-w-xs h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    stockSummary.tone === 'low' ? 'bg-red-500' : 'bg-amber-500'
+                  }`}
+                  style={{ width: `${stockSummary.urgencyPercent}%` }}
+                />
+              </div>
+            )}
           </div>
 
 
@@ -553,22 +620,22 @@ const ProductDetails: React.FC = () => {
                 >
                   <Minus size={18} />
                 </button>
-                <span className="font-bold text-lg w-8 text-center text-gray-900 dark:text-white">{product.stock <= 0 ? 0 : qty}</span>
+                <span className="font-bold text-lg w-8 text-center text-gray-900 dark:text-white">{!stockSummary.available ? 0 : qty}</span>
                 <button 
                   aria-label="Increase quantity"
                   type="button"
                   onClick={() => setQty(Math.min(product.stock, qty + 1))}
-                  disabled={product.stock <= 0 || qty >= product.stock}
+                  disabled={!stockSummary.available || qty >= product.stock}
                   className="p-1 hover:text-purple-600 dark:hover:text-purple-400 dark:text-gray-200 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   <Plus size={18} />
                 </button>
               </div>
               <span className="text-sm text-gray-500 dark:text-gray-400">
-                {product.stock <= 0 ? (
-                  <span className="text-red-500 font-bold">Sold Out</span>
+                {!stockSummary.available ? (
+                  <span className="text-red-500 font-bold">{stockSummary.detailText}</span>
                 ) : (
-                  `${product.stock} pieces available`
+                  stockSummary.detailText
                 )}
               </span>
             </div>
@@ -577,23 +644,23 @@ const ProductDetails: React.FC = () => {
             <div className="flex flex-col sm:flex-row gap-3">
               <button 
                 onClick={() => addToCart(product, qty, selectedSize || undefined, selectedColor || undefined, selectedMaterial || undefined)}
-                disabled={product.stock <= 0 || (selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false)}
+                disabled={!stockSummary.available}
                 className={`flex-1 py-4 rounded-xl font-bold text-base shadow-xl transition-all flex items-center justify-center gap-2 ${
-                  (product.stock <= 0 || (selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false))
+                  !stockSummary.available
                     ? 'bg-gray-100 dark:bg-zinc-800 text-gray-400 dark:text-gray-600 cursor-not-allowed shadow-none'
                     : 'bg-gray-900 dark:bg-white/10 dark:border dark:border-white/20 text-white hover:bg-gray-800 dark:hover:bg-white/20 hover:shadow-2xl hover:-translate-y-0.5'
                 }`}
               >
                 <ShoppingBag size={20} />
-                {product.stock <= 0 
-                  ? 'Temporarily Sold Out' 
-                  : (selectedSize && product.outOfStockSizes?.includes(selectedSize)) 
-                    ? 'Selected Size Sold Out' 
+                {stockSummary.isProductOut
+                  ? 'Temporarily Sold Out'
+                  : stockSummary.isSizeOut
+                    ? `Size ${selectedSize} Sold Out`
                     : 'Add to Cart'
                 }
               </button>
 
-              {!(product.stock <= 0 || (selectedSize ? product.outOfStockSizes?.includes(selectedSize) : false)) && (
+              {stockSummary.available ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -605,8 +672,36 @@ const ProductDetails: React.FC = () => {
                 >
                   <Zap size={18} /> Buy Now
                 </button>
+              ) : (
+                <a
+                  href={buildProductInquiryWhatsAppUrl(WHATSAPP_NUMBER, product, {
+                    mode: 'restock',
+                    selectedSize: selectedSize || undefined,
+                    selectedColor: selectedColor || undefined,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-6 py-4 rounded-xl font-bold text-sm sm:text-base bg-[#25D366] text-white shadow-xl hover:opacity-95 transition-all flex items-center justify-center gap-2"
+                >
+                  <MessageCircle size={18} /> Notify Me on WhatsApp
+                </a>
               )}
             </div>
+
+            {stockSummary.available && (
+              <a
+                href={buildProductInquiryWhatsAppUrl(WHATSAPP_NUMBER, product, {
+                  mode: 'question',
+                  selectedSize: selectedSize || undefined,
+                  selectedColor: selectedColor || undefined,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                <MessageCircle size={14} /> Have a question about sizing, specs, or delivery? Ask on WhatsApp
+              </a>
+            )}
 
             {/* Store Assurance Bar */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3 border-t border-gray-200/50 dark:border-white/10 text-[11px] font-semibold text-gray-600 dark:text-gray-300">

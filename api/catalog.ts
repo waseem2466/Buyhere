@@ -69,9 +69,19 @@ export async function GET(): Promise<Response> {
       .filter((p) => p.status !== 'draft')
       .map(({ supplierPrice: _sp, sourceUrl: _su, ...publicFields }) => publicFields);
 
-    const categories = [...rawCategories].sort((a, b) =>
-      String(a.name || '').localeCompare(String(b.name || ''))
-    );
+    const seenCategories = new Set<string>();
+    const categories = [...rawCategories]
+      .filter((cat) => {
+        const normalized = String(cat.name || '')
+          .normalize('NFKC')
+          .trim()
+          .replace(/\s+/g, ' ')
+          .toLocaleLowerCase();
+        if (!normalized || seenCategories.has(normalized)) return false;
+        seenCategories.add(normalized);
+        return true;
+      })
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 
     return Response.json(
       { products, categories },

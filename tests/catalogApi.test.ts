@@ -47,6 +47,10 @@ describe('edge catalog endpoint', () => {
                 fields: { name: { stringValue: 'Kitchen' } },
               },
               {
+                name: 'projects/wr-web-fec66/databases/(default)/documents/categories/cat_dup',
+                fields: { name: { stringValue: 'kitchen ' } },
+              },
+              {
                 name: 'projects/wr-web-fec66/databases/(default)/documents/categories/cat_1',
                 fields: { name: { stringValue: 'Electronics' } },
               },
