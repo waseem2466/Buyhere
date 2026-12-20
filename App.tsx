@@ -11,6 +11,7 @@ import Footer from './components/Footer';
 import RouteErrorBoundary from './components/RouteErrorBoundary';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { APP_NAME } from './constants';
+import { ROUTE_SEO, SITE_ORIGIN, setDocumentMeta } from './utils/seo';
 import Home from './pages/Home';
 const CartSidebar = lazyWithRetry(() => import('./components/CartSidebar'));
 const WishlistSidebar = lazyWithRetry(() => import('./components/WishlistSidebar'));
@@ -29,20 +30,6 @@ const TrackOrder = lazyWithRetry(() => import('./pages/TrackOrder'));
 const ShippingReturns = lazyWithRetry(() => import('./pages/ShippingReturns'));
 const NotFound = lazyWithRetry(() => import('./pages/NotFound'));
 
-const ROUTE_TITLES: Record<string, string> = {
-  '/': `${APP_NAME} — Sri Lanka's Premium Smart Marketplace`,
-  '/shop': `Shop Catalog — ${APP_NAME}`,
-  '/checkout': `Checkout — ${APP_NAME}`,
-  '/track-order': `Track Order — ${APP_NAME}`,
-  '/shipping-returns': `Shipping & Returns — ${APP_NAME}`,
-  '/contact': `Contact Us — ${APP_NAME}`,
-  '/login': `Sign In — ${APP_NAME}`,
-  '/profile': `My Account — ${APP_NAME}`,
-  '/privacy': `Privacy Policy — ${APP_NAME}`,
-  '/admin': `Admin Console — ${APP_NAME}`,
-  '/admin-dashboard': `Admin Dashboard — ${APP_NAME}`,
-};
-
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -54,7 +41,22 @@ const ScrollToTop: React.FC = () => {
     }
     window.scrollTo(0, 0);
     if (!pathname.startsWith('/product/') && !pathname.startsWith('/shop/')) {
-      document.title = ROUTE_TITLES[pathname] || `${APP_NAME} — Smart Marketplace`;
+      const seo = ROUTE_SEO[pathname];
+      if (seo) {
+        setDocumentMeta({
+          title: seo.title,
+          description: seo.description,
+          canonicalUrl: `${SITE_ORIGIN}${seo.canonicalPath}`,
+          robots: seo.robots,
+        });
+      } else {
+        setDocumentMeta({
+          title: `${APP_NAME} — Page Not Found`,
+          description: 'Browse all live products at WR Smile & Supplies Sri Lanka.',
+          canonicalUrl: `${SITE_ORIGIN}/shop`,
+          robots: 'noindex, nofollow',
+        });
+      }
     }
   }, [pathname, navigate]);
   return null;
