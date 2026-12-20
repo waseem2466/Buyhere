@@ -60,12 +60,28 @@ const STATIC_ROUTES: StaticRoute[] = [
 ];
 
 function escapeXml(value: string): string {
-  return value
+  const unescaped = value
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'");
+  return unescaped
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
+}
+
+function normalizeMerchantImageUrl(url: string): string {
+  if (!url.includes('res.cloudinary.com/') || !url.includes('/image/upload/')) {
+    return url;
+  }
+  const [prefix, rest] = url.split('/image/upload/');
+  const withoutTransform = rest.replace(/^[^/]*,[^/]*\//, '');
+  const jpgRest = withoutTransform.replace(/\.avif(\?.*)?$/i, '.jpg$1');
+  return `${prefix}/image/upload/f_jpg,q_auto:good,w_1200/${jpgRest}`;
 }
 
 function slugifyTitle(value: string): string {
@@ -134,7 +150,8 @@ async function fetchLiveProductEntries(): Promise<FeedProductEntry[]> {
         discount > 0 ? Math.round(priceRetail * (1 - Math.min(100, discount) / 100)) : priceRetail;
       const images = (doc.fields?.images?.arrayValue?.values || [])
         .map((v) => v.stringValue?.trim())
-        .filter((u): u is string => Boolean(u && u.startsWith('https://')));
+        .filter((u): u is string => Boolean(u && u.startsWith('https://')))
+        .map(normalizeMerchantImageUrl);
       const stockField = doc.fields?.stock;
       const stock = stockField !== undefined ? readNum(stockField) : null;
       const id = doc.name?.split('/').pop() || slug;

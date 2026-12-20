@@ -145,7 +145,7 @@ describe('Vercel serverless API handlers', () => {
               fields: {
                 title: { stringValue: 'Smart Watch <Pro>' },
                 slug: { stringValue: 'smart-watch-pro' },
-                description: { stringValue: 'AMOLED fitness tracker' },
+                description: { stringValue: 'AMOLED &amp; fitness tracker' },
                 category: { stringValue: 'Tech & Gadgets' },
                 price_retail: { integerValue: '10000' },
                 discount: { integerValue: '15' },
@@ -153,7 +153,7 @@ describe('Vercel serverless API handlers', () => {
                 images: {
                   arrayValue: {
                     values: [
-                      { stringValue: 'https://res.cloudinary.com/wrsmile/image/upload/v1/watch1.jpg' },
+                      { stringValue: 'https://res.cloudinary.com/wrsmile/image/upload/f_auto,q_auto:good/v1/watch1.avif' },
                       { stringValue: 'https://res.cloudinary.com/wrsmile/image/upload/v1/watch2.jpg' },
                     ],
                   },
@@ -186,7 +186,10 @@ describe('Vercel serverless API handlers', () => {
     expect(xml).toContain('<g:sale_price>8500.00 LKR</g:sale_price>');
     expect(xml).toContain('<g:availability>in_stock</g:availability>');
     expect(xml).toContain('<g:identifier_exists>false</g:identifier_exists>');
-    expect(xml).toContain('<g:additional_image_link>https://res.cloudinary.com/wrsmile/image/upload/v1/watch2.jpg</g:additional_image_link>');
+    expect(xml).toContain('<g:image_link>https://res.cloudinary.com/wrsmile/image/upload/f_jpg,q_auto:good,w_1200/v1/watch1.jpg</g:image_link>');
+    expect(xml).toContain('<g:additional_image_link>https://res.cloudinary.com/wrsmile/image/upload/f_jpg,q_auto:good,w_1200/v1/watch2.jpg</g:additional_image_link>');
+    expect(xml).not.toContain('&amp;amp;');
+    expect(xml).not.toContain('.avif');
     expect(xml).not.toContain('Draft Hidden');
   });
 
