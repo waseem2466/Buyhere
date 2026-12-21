@@ -883,10 +883,35 @@ const Checkout: React.FC = () => {
             ) : (
               <div className="space-y-4">
                 {paypalError && (
-                  <div role="alert" className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400 space-y-2.5">
+                  <div role="alert" className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-700 dark:text-red-300 space-y-2.5">
                     <div className="flex items-start gap-2">
                       <AlertCircle size={16} className="shrink-0 mt-0.5" />
                       <span>{paypalError}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 pl-6">
+                      <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        Paying from Sri Lanka?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentMode('cod');
+                          setPaypalError('');
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition-colors"
+                      >
+                        Switch to Cash (COD)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentMode('lanka_qr');
+                          setPaypalError('');
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700 transition-colors"
+                      >
+                        Switch to Lanka QR
+                      </button>
                     </div>
                   </div>
                 )}
@@ -1082,9 +1107,20 @@ const Checkout: React.FC = () => {
                           setPaypalError(err instanceof Error ? err.message : 'Payment capture failed. Please try again.');
                         }
                       }}
+                      onCancelPayPalOrder={() => {
+                        try {
+                          sessionStorage.removeItem('wr_pending_paypal_checkout');
+                        } catch {
+                          // Ignore sessionStorage failures
+                        }
+                        setPendingPayPalRecovery(null);
+                        setLoading(false);
+                        setPaypalError('PayPal checkout was closed before payment was approved. No amount was charged.');
+                      }}
                       onPayPalError={(err) => {
                         console.error('PayPal SDK error:', err);
-                        setPaypalError((prev) => prev || 'Card / PayPal checkout encountered an error. Please check your details or try again.');
+                        setLoading(false);
+                        setPaypalError((prev) => prev || 'PayPal checkout could not be completed. Please try again or switch to Cash on Delivery / Lanka QR.');
                       }}
                     />
                   </PayPalScriptProvider>

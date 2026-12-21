@@ -6,7 +6,13 @@ vi.mock('@vercel/functions/oidc', () => ({
 
 import { generateKeyPairSync } from 'node:crypto';
 import { getVercelOidcToken } from '@vercel/functions/oidc';
-import { createOrderRecord, getFirestoreAdminToken, normalizePrivateKeyPem } from '../api/paypal/_firestoreAdmin';
+import {
+  createOrderRecord,
+  deductProductStockFromServer,
+  getFirestoreAdminToken,
+  normalizePrivateKeyPem,
+  syncPaidOrderToWorkspaceFromServer,
+} from '../api/paypal/_firestoreAdmin';
 
 describe('server order storage credentials', () => {
   beforeEach(() => {
@@ -30,6 +36,16 @@ describe('server order storage credentials', () => {
       JSON.stringify({ client_email: 'service@example.com', private_key: 'not-a-key', project_id: 'wrong-project' })
     );
     await expect(getFirestoreAdminToken()).rejects.toThrow('configuration is invalid');
+  });
+
+  it('uses the production OIDC connection when explicitly selected even if a legacy key exists', async () => {
+    const vars = { PAYMENT_AUTH_MODE: 'oidc', FIREBASE_SERVICE_ACCOUNT_JSON: 'legacy-invalid-key', GCP_PROJECT_NUMBER: '386363692786', GCP_WORKLOAD_IDENTITY_POOL_ID: 'prod', GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID: 'vercel', GCP_SERVICE_ACCOUNT_EMAIL: 'vercel-paypal-prod@wr-web-fec66.iam.gserviceaccount.com' };
+    for (const [key, value] of Object.entries(vars)) vi.stubEnv(key, value);
+    vi.mocked(getVercelOidcToken).mockResolvedValueOnce('test-oidc');
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ access_token: 'federated' }) }).mockResolvedValueOnce({ ok: true, json: async () => ({ accessToken: 'firestore' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(getFirestoreAdminToken()).resolves.toBe('firestore');
+    expect(fetchMock.mock.calls[1][0]).toContain('vercel-paypal-prod%40wr-web-fec66.iam.gserviceaccount.com:generateAccessToken');
   });
 
   it('normalizes double-escaped and single-line PEM private keys for JWT signing in production', async () => {
@@ -146,5 +162,57 @@ describe('server order storage credentials', () => {
 
     await expect(getFirestoreAdminToken()).resolves.toBe('iam-prod-datastore-token');
     expect(fetchMock.mock.calls[1][0]).toContain('vercel-paypal-live%40wr-web-fec66.iam.gserviceaccount.com:generateAccessToken');
+  });
+
+  it('deducts product stock once and marks the order stockDeducted=true', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ fields: { stock: { integerValue: '3' } } }),
+      })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await deductProductStockFromServer(
+      [
+        { id: 'prod_1', qty: 2 },
+        { id: 'prod_1', qty: 3 },
+      ],
+      'paypal_ORDER999',
+      'admin-token'
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/products/prod_1');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('/products/prod_1?updateMask.fieldPaths=stock');
+    const stockBody = JSON.parse(String(fetchMock.mock.calls[1][1]?.body || '{}'));
+    expect(stockBody.fields.stock.integerValue).toBe('0');
+    expect(String(fetchMock.mock.calls[2][0])).toContain('/orders/paypal_ORDER999?updateMask.fieldPaths=stockDeducted');
+  });
+
+  it('syncs a captured order only to a valid Google Apps Script webhook when enabled', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          fields: {
+            googleSheetsSyncEnabled: { booleanValue: true },
+            googleSheetsWebhookUrl: { stringValue: 'https://script.google.com/macros/s/abc123/exec' },
+          },
+        }),
+      })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await syncPaidOrderToWorkspaceFromServer('paypal_ORDER999', { total: 3500, paymentMethod: 'paypal' }, 'admin-token');
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe('https://script.google.com/macros/s/abc123/exec');
+    const webhookBody = JSON.parse(String(fetchMock.mock.calls[1][1]?.body || '{}'));
+    expect(webhookBody.event).toBe('order.upsert');
+    expect(webhookBody.order.id).toBe('paypal_ORDER999');
   });
 });

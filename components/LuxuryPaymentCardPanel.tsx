@@ -24,6 +24,7 @@ interface LuxuryPaymentCardPanelProps {
   onValidationError: (msg: string) => void;
   onCreatePayPalOrder: () => Promise<string>;
   onApprovePayPalOrder: (orderID: string) => Promise<void>;
+  onCancelPayPalOrder?: () => void;
   onPayPalError: (err: unknown) => void;
   processing: boolean;
 }
@@ -255,6 +256,7 @@ export const LuxuryPaymentCardPanel: React.FC<LuxuryPaymentCardPanelProps> = ({
   onValidationError,
   onCreatePayPalOrder,
   onApprovePayPalOrder,
+  onCancelPayPalOrder,
   onPayPalError,
   processing,
 }) => {
@@ -437,6 +439,7 @@ export const LuxuryPaymentCardPanel: React.FC<LuxuryPaymentCardPanelProps> = ({
             }}
             createOrder={onCreatePayPalOrder}
             onApprove={async (data) => onApprovePayPalOrder(data.orderID)}
+            onCancel={() => onCancelPayPalOrder?.()}
             onError={onPayPalError}
           />
         </div>
@@ -466,6 +469,7 @@ export const LuxuryPaymentCardPanel: React.FC<LuxuryPaymentCardPanelProps> = ({
         }}
         createOrder={onCreatePayPalOrder}
         onApprove={async (data) => onApprovePayPalOrder(data.orderID)}
+        onCancel={() => onCancelPayPalOrder?.()}
         onError={onPayPalError}
       />
 
