@@ -468,7 +468,11 @@ const Checkout: React.FC = () => {
     setStockError('');
     setPriceChanged(false);
     try {
-      const result = await storeService.getProductsWithStatus();
+      let result = await storeService.getProductsWithStatus();
+      if (result.source !== 'live') {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        result = await storeService.getProductsWithStatus();
+      }
       if (result.source !== 'live') {
         setStockIssues([]);
         setStockError('We could not check current stock. Please check your connection and try again.');
@@ -813,8 +817,16 @@ const Checkout: React.FC = () => {
                 >
                   <CreditCard size={18} className="text-amber-500 dark:text-amber-300 shrink-0" />
                   <div>
-                    <p className="text-xs font-bold leading-tight">Card / PayPal</p>
-                    <p className="text-[10px] opacity-75">Visa · MC · Amex</p>
+                    <p className="text-xs font-bold leading-tight">
+                      {import.meta.env.VITE_PAYPAL_CARD_ENABLED === 'true' || import.meta.env.VITE_FIREBASE_TARGET === 'test'
+                        ? 'Card / PayPal'
+                        : "PayPal (Int'l)"}
+                    </p>
+                    <p className="text-[10px] opacity-75">
+                      {import.meta.env.VITE_PAYPAL_CARD_ENABLED === 'true' || import.meta.env.VITE_FIREBASE_TARGET === 'test'
+                        ? 'Visa · MC · Amex'
+                        : 'Global wallet'}
+                    </p>
                   </div>
                 </button>
               </div>

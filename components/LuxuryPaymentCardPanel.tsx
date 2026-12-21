@@ -259,6 +259,9 @@ export const LuxuryPaymentCardPanel: React.FC<LuxuryPaymentCardPanelProps> = ({
   processing,
 }) => {
   const [{ isResolved, isRejected }] = usePayPalScriptReducer();
+  const allowGuestCardCheckout =
+    import.meta.env.VITE_PAYPAL_CARD_ENABLED === 'true' ||
+    import.meta.env.VITE_FIREBASE_TARGET === 'test';
   const [cardFieldsEligible, setCardFieldsEligible] = useState(false);
   const [detectedNetwork, setDetectedNetwork] = useState<CardNetwork>('VISA');
   const [manualNetwork, setManualNetwork] = useState<CardNetwork>('VISA');
@@ -326,26 +329,39 @@ export const LuxuryPaymentCardPanel: React.FC<LuxuryPaymentCardPanelProps> = ({
         </span>
       </div>
 
-      <LuxuryCardVisual
-        cardholderName={cardholderName}
-        network={activeNetwork}
-        isFlipped={isFlipped}
-        onToggleFlip={() => setIsFlipped((prev) => !prev)}
-        onSelectNetwork={setManualNetwork}
-        showNetworkSwitcher={!cardFieldsEligible}
-      />
+      {allowGuestCardCheckout && (
+        <>
+          <LuxuryCardVisual
+            cardholderName={cardholderName}
+            network={activeNetwork}
+            isFlipped={isFlipped}
+            onToggleFlip={() => setIsFlipped((prev) => !prev)}
+            onSelectNetwork={setManualNetwork}
+            showNetworkSwitcher={!cardFieldsEligible}
+          />
 
-      {hostedFieldError && (
-        <p className="text-xs font-semibold text-rose-500 dark:text-rose-400">{hostedFieldError}</p>
+          {hostedFieldError && (
+            <p className="text-xs font-semibold text-rose-500 dark:text-rose-400">{hostedFieldError}</p>
+          )}
+        </>
       )}
 
       {isRejected && (
         <p className="text-xs font-semibold text-amber-600 dark:text-amber-300">
-          Unable to load encrypted card checkout script. Please disable any ad-blocker or use Cash / Lanka QR.
+          Unable to load encrypted PayPal checkout script. Please disable any ad-blocker or use Cash / Lanka QR.
         </p>
       )}
 
-      {cardFieldsEligible ? (
+      {!allowGuestCardCheckout ? (
+        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs text-slate-700 dark:text-slate-200 space-y-1">
+          <p className="font-bold text-amber-700 dark:text-amber-300">
+            International PayPal Wallet Checkout (USD)
+          </p>
+          <p className="leading-relaxed opacity-90">
+            Accepts verified non-Sri Lanka PayPal accounts. For Sri Lankan cards, bank apps, or zero-fee transfers, select <strong>Lanka QR</strong> or <strong>Cash (COD)</strong> above.
+          </p>
+        </div>
+      ) : cardFieldsEligible ? (
         <PayPalCardFieldsProvider
           createOrder={onCreatePayPalOrder}
           onApprove={(data) => onApprovePayPalOrder(data.orderID)}
@@ -426,13 +442,15 @@ export const LuxuryPaymentCardPanel: React.FC<LuxuryPaymentCardPanelProps> = ({
         </div>
       )}
 
-      <div className="relative flex items-center py-1">
-        <div className="flex-grow border-t border-gray-200/60 dark:border-white/10" />
-        <span className="px-3 text-[10px] font-bold uppercase tracking-widest text-gray-400">
-          Or Express Wallet
-        </span>
-        <div className="flex-grow border-t border-gray-200/60 dark:border-white/10" />
-      </div>
+      {allowGuestCardCheckout && (
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-gray-200/60 dark:border-white/10" />
+          <span className="px-3 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+            Or Express Wallet
+          </span>
+          <div className="flex-grow border-t border-gray-200/60 dark:border-white/10" />
+        </div>
+      )}
 
       <PayPalButtons
         fundingSource={FUNDING.PAYPAL}
