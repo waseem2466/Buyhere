@@ -126,6 +126,9 @@ export async function getFirestoreAdminToken(): Promise<string> {
   }
 
   assertSafePaymentEnvironment();
+  if (process.env.PAYMENT_AUTH_MODE === 'oidc') {
+    return exchangeVercelOidcForFirestoreToken(getProductionOidcConfig(), 'production');
+  }
   if (!process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()) {
     if (hasOidcEnvConfigured()) {
       return exchangeVercelOidcForFirestoreToken(getProductionOidcConfig(), 'production');
@@ -313,4 +316,114 @@ export async function getPaymentIntent(
   const data = (await response.json()) as { fields?: Parameters<typeof decodeFields>[0] };
   if (!data.fields) throw new Error('Invalid payment details.');
   return decodeFields(data.fields);
+}
+
+/**
+ * Best-effort server-side stock decrement on first idempotent PayPal capture.
+ * Clamps stock at 0 and marks the saved order with stockDeducted=true when updated.
+ */
+export async function deductProductStockFromServer(
+  items: unknown,
+  orderId: string,
+  accessToken: string
+): Promise<void> {
+  if (!Array.isArray(items) || items.length === 0) return;
+  const qtyByProductId = new Map<string, number>();
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Record<string, unknown>;
+    const productId = typeof item.id === 'string' ? item.id.trim() : '';
+    const qty = typeof item.qty === 'number' && Number.isFinite(item.qty) ? Math.floor(item.qty) : 0;
+    if (!/^[A-Za-z0-9_-]{2,100}$/.test(productId) || qty <= 0) continue;
+    qtyByProductId.set(productId, (qtyByProductId.get(productId) || 0) + qty);
+  }
+  if (qtyByProductId.size === 0) return;
+
+  const root = getPaymentFirestoreRoot();
+  let anyUpdated = false;
+  for (const [productId, qtyToDeduct] of qtyByProductId.entries()) {
+    try {
+      const productUrl = `${root}/products/${encodeURIComponent(productId)}`;
+      const readRes = await fetch(productUrl, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!readRes.ok) continue;
+      const docData = (await readRes.json()) as { fields?: Parameters<typeof decodeFields>[0] };
+      if (!docData.fields) continue;
+      const decoded = decodeFields(docData.fields);
+      if (typeof decoded.stock !== 'number' || !Number.isFinite(decoded.stock)) continue;
+      const nextStock = Math.max(0, Math.round(decoded.stock) - qtyToDeduct);
+      const patchRes = await fetch(
+        `${productUrl}?updateMask.fieldPaths=stock&updateMask.fieldPaths=updatedAt`,
+        {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(4000),
+          body: JSON.stringify({
+            fields: toFields({
+              stock: nextStock,
+              updatedAt: new Date().toISOString(),
+            }),
+          }),
+        }
+      );
+      if (patchRes.ok) anyUpdated = true;
+    } catch {
+      // Stock sync is best-effort and must never block confirmed PayPal order completion
+    }
+  }
+
+  if (anyUpdated && /^[A-Za-z0-9_-]{6,100}$/.test(orderId)) {
+    await fetch(`${root}/orders/${encodeURIComponent(orderId)}?updateMask.fieldPaths=stockDeducted`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(3000),
+      body: JSON.stringify({ fields: toFields({ stockDeducted: true }) }),
+    }).catch(() => {
+      // Best-effort marker update
+    });
+  }
+}
+
+/**
+ * Best-effort server-side Google Workspace Sheet order sync on first PayPal capture.
+ */
+export async function syncPaidOrderToWorkspaceFromServer(
+  orderId: string,
+  order: Record<string, unknown>,
+  accessToken: string
+): Promise<void> {
+  try {
+    const settingsRes = await fetch(`${getPaymentFirestoreRoot()}/settings/whatsapp`, {
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!settingsRes.ok) return;
+    const settingsDoc = (await settingsRes.json()) as { fields?: Parameters<typeof decodeFields>[0] };
+    if (!settingsDoc.fields) return;
+    const settings = decodeFields(settingsDoc.fields);
+    if (settings.googleSheetsSyncEnabled !== true) return;
+    const rawWebhook = typeof settings.googleSheetsWebhookUrl === 'string' ? settings.googleSheetsWebhookUrl.trim() : '';
+    if (!rawWebhook) return;
+    const parsed = new URL(rawWebhook);
+    const host = parsed.hostname.toLowerCase();
+    if (parsed.protocol !== 'https:' || (host !== 'script.google.com' && host !== 'script.googleusercontent.com')) {
+      return;
+    }
+    await fetch(parsed.toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(6000),
+      body: JSON.stringify({
+        source: 'wr-smile-supplies',
+        event: 'order.upsert',
+        timestamp: new Date().toISOString(),
+        order: { id: orderId, ...order },
+      }),
+    });
+  } catch {
+    // Google Workspace sync is best-effort and must never fail confirmed PayPal capture
+  }
 }

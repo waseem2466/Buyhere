@@ -1,7 +1,15 @@
 import { metric } from '@vercel/functions';
 import { getPayPalAccessToken, getPayPalBaseUrl, getPayPalEnvironment } from './_client.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { createOrderRecord, getOrderRecord, getFirestoreAdminToken, getPaymentIntent, syncOrderTrackingFromServer } from './_firestoreAdmin.js';
+import {
+  createOrderRecord,
+  deductProductStockFromServer,
+  getFirestoreAdminToken,
+  getOrderRecord,
+  getPaymentIntent,
+  syncOrderTrackingFromServer,
+  syncPaidOrderToWorkspaceFromServer,
+} from './_firestoreAdmin.js';
 import { validateCapturedPayment } from './_captureValidation.js';
 import { assertSafePaymentEnvironment } from './_environment.js';
 
@@ -70,22 +78,29 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const capture = validateCapturedPayment(data, { orderId: orderID, currency: 'USD', amount: intent.expectedUsd });
-    const saved = await createOrderRecord(`paypal_${orderID}`, {
+    const storeOrderId = `paypal_${orderID}`;
+    const orderData = {
       items: intent.items, total: intent.totalLkr, customerName: intent.customerName, customerPhone: intent.customerPhone,
       shippingAddress: intent.shippingAddress, status: 'confirmed', createdAt: intent.createdAt,
       ...(typeof intent.userEmail === 'string' && intent.userEmail ? { userEmail: intent.userEmail } : {}),
       couponCode: intent.couponCode || undefined, paymentMethod: 'paypal', paymentStatus: 'paid',
       paypalOrderId: orderID, paypalCaptureId: capture.id,
-    }, firestoreToken);
+    };
+    const saved = await createOrderRecord(storeOrderId, orderData, firestoreToken);
     if (saved === 'exists') {
-      const existing = await getOrderRecord(`paypal_${orderID}`, firestoreToken);
+      const existing = await getOrderRecord(storeOrderId, firestoreToken);
       if (!existing || existing.paypalOrderId !== orderID || existing.paypalCaptureId !== capture.id || existing.total !== intent.totalLkr || existing.paymentMethod !== 'paypal' || existing.paymentStatus !== 'paid') {
         throw new Error('Unable to verify the existing order.');
       }
+    } else {
+      await Promise.allSettled([
+        deductProductStockFromServer(intent.items, storeOrderId, firestoreToken),
+        syncPaidOrderToWorkspaceFromServer(storeOrderId, orderData, firestoreToken),
+      ]);
     }
     // Create-only tracking can be retried if an earlier projection failed without overwriting later status updates.
     await syncOrderTrackingFromServer(
-        `paypal_${orderID}`,
+        storeOrderId,
         {
           customerPhone: String(intent.customerPhone || ''),
           status: 'confirmed',
