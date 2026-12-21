@@ -20,6 +20,10 @@ import {
   getDiscountedUnitPrice,
 } from '../utils/pricing';
 
+const allowGuestCardCheckout =
+  import.meta.env.VITE_PAYPAL_CARD_ENABLED === 'true' ||
+  import.meta.env.VITE_FIREBASE_TARGET === 'test';
+
 const Checkout: React.FC = () => {
   const { cart, cartTotal, clearCart, syncCartStock, syncCartPrices, toggleCart } = useCart();
   const { user } = useAuth();
@@ -818,14 +822,10 @@ const Checkout: React.FC = () => {
                   <CreditCard size={18} className="text-amber-500 dark:text-amber-300 shrink-0" />
                   <div>
                     <p className="text-xs font-bold leading-tight">
-                      {import.meta.env.VITE_PAYPAL_CARD_ENABLED === 'true' || import.meta.env.VITE_FIREBASE_TARGET === 'test'
-                        ? 'Card / PayPal'
-                        : "PayPal (Int'l)"}
+                      {allowGuestCardCheckout ? 'Card / PayPal' : "PayPal (Int'l)"}
                     </p>
                     <p className="text-[10px] opacity-75">
-                      {import.meta.env.VITE_PAYPAL_CARD_ENABLED === 'true' || import.meta.env.VITE_FIREBASE_TARGET === 'test'
-                        ? 'Visa · MC · Amex'
-                        : 'Global wallet'}
+                      {allowGuestCardCheckout ? 'Visa · MC · Amex' : 'Global wallet'}
                     </p>
                   </div>
                 </button>
@@ -972,7 +972,8 @@ const Checkout: React.FC = () => {
                       clientId: PAYPAL_CLIENT_ID,
                       currency: 'USD',
                       intent: 'capture',
-                      components: 'buttons,card-fields',
+                      components: allowGuestCardCheckout ? 'buttons,card-fields' : 'buttons',
+                      ...(allowGuestCardCheckout ? {} : { disableFunding: 'card' }),
                     }}
                   >
                     <LuxuryPaymentCardPanel
